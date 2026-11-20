@@ -102,7 +102,14 @@ See **[IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md)** for step-by-step inst
 
 - `npm start`: dev server (lite-server, live reload).
 - ESLint config in `.eslintrc.json` (globals `game`, `Phaser`, `BasicGame`, `PIXI`).
-- No test suite or build step yet. Code is served as native ES modules.
+- `npm test`: runs the unit tests in `test/` with Node's built-in runner (see below).
+- No build step. Code is served as native ES modules.
+
+## Testing
+
+Tests cover the logic that doesn't need Phaser: `PrefabFactory`, `EntityManager`, `EventBus` and `ServiceLocator`. Run them with `npm test` (Node 20+, no extra dependencies).
+
+`test/setup.js` stubs the `game`, `Phaser` and `BasicGame` globals and exposes `createWorld()` (a fresh `EventBus` + `EntityManager`) and `makeEntity()`. Use entities **without** a `SpriteComponent` in tests: `InitManager` skips sprite and physics creation for them, so Phaser is never touched. To test your own system, create a world, add entities, construct the system, and call `update()`. Anything that needs real sprites, physics or lighting is best checked by running the game.
 
 ## Known limitations
 
