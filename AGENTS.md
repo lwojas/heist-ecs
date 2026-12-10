@@ -1,0 +1,128 @@
+# Contributing to HEIST (guide for agents and humans)
+
+HEIST is a top-down systemic crime game built on this repo's 2D ECS engine (Phaser CE 2 + plain ES modules). Read [README.md](README.md) for what the game is and [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) for the underlying engine. This file covers how to add features without breaking the design.
+
+## Design rules (read these first)
+
+1. **Systems and data, not scripts.** There are no bespoke missions or per-role code paths. A clerk is not special-cased: `Roles.js` gives numbers, shared systems do the rest. If you write `if (role === "clerk")` in a system, stop and put it in data or a component.
+2. **No omniscience.** NPCs and police must never read the player's true position or crimes directly. Information reaches them only by:
+   - sight (`canSeePoint`, with range, field of view and wall line-of-sight),
+   - hearing (`hearing`, muffled by walls),
+   - events delivered to those who perceived them (`InformationSystem`),
+   - **reports** (`CrimeReportComponent`) filed by witnesses, alarms, CCTV or police statements.
+   Police act on a report's location and last-known position, and must *see* the player to identify them. Never teleport police onto the player.
+3. **A second establishment must not need new logic.** New locations are template entries in `data/heist/Establishments.js` plus a line in `CityLayout.js`.
+4. **Player-friendly tuning.** The player is deliberately tougher and faster than enemies (see "Balance" below). Do not add effects that slow, disarm or one-shot the player.
+
+## Layout
+
+```
+scripts/heist-world.js          Builds services, city, entities, systems; step() is the tick order
+scripts/level-heist.js          Phaser state (create/update/shutdown) wrapping heist-world
+scripts/data/heist/             Pure data: Roles, Establishments, CityLayout, Weapons, Wanted,
+                                Crimes, LootTables, RunConfig, Prefabs, HeistEvents
+scripts/components/heist/       Data-only components (one class per file)
+scripts/system/heist/           Systems (one class per file)
+scripts/system/utils/heist/     Helpers: world.js (spawn/log/emit), perception.js, decision.js,
+                                combat.js, reports.js, interactions.js, pathing.js, NavGrid.js,
+                                cityBuilder.js, textures.js, rng.js, geometry.js
+test/heist.sim.test.js          Headless simulation tests
+```
+
+## Run and test
+
+```
+npm install
+npm start            # serves the game (ES modules need http, not file://)
+npm test             # node --test: engine tests + headless heist simulation
+```
+
+URL param `?seed=123` changes the RNG seed. In the browser console `BasicGame.heist` exposes the world (`.entityManager`, `.systems`, `.player`, `.clock`). Press **F2** in game for the debug overlay (NPC states, police modes, sight cones, report markers).
+
+**Always run `npm test` before committing.** Tests must be deterministic; see Gotchas.
+
+## How to add a component
+
+1. Create `scripts/components/heist/FooComponent.js`, data only:
+   ```js
+   export class FooComponent {
+     constructor(entity, data = {}) {
+       this.entity = entity;
+       this.amount = data.amount ?? 1;
+       this.list = structuredClone(data.list ?? []); // copy arrays/objects!
+     }
+   }
+   ```
+2. Import it and add `FooComponent: FooComponent` to `scripts/services/ComponentClasses.js`. The key **must equal the class name**; a missing registration is silently ignored.
+3. Use it from a prefab in `data/heist/Prefabs.js` or in a `spawn()` call's component overrides.
+
+Keep components free of logic. Tag components can take `""` as data.
+
+## How to add a system
+
+1. Create `scripts/system/heist/FooSystem.js` extending `System`:
+   ```js
+   import { System } from "../System.js";
+   export class FooSystem extends System {
+     constructor() {
+       super();
+       this.entities = this.entityManager.registerSystem(this, ["FooComponent", "Position"]);
+     }
+     update(dt) {
+       for (const e of this.entities) { /* read this.entities fresh each frame */ }
+     }
+   }
+   ```
+2. Construct it in `heist-world.js` and call `update` from `step()`. **Call order is execution order.** Current order: input, precision, information, cctv, reaction, behaviour, police, dispatch, pathFollow, firearm, movement, vehicle, interaction, roof, run; then sprites, labels, fx, hud, debug. Decisions come before movement, and movement before things that read positions.
+3. If it needs Phaser (sprites, graphics, text, input), put it with the presentation systems (`input`, `precision`, `label`, `fx`, `hud`, `debug`), which are only constructed when not headless. Logic systems must stay Phaser-free so tests can run them.
+4. Cross-system communication: prefer components plus the helpers in `utils/heist`. For decoupled notifications use events (names in `HeistEvents.js`) via the `emit()` helper in `world.js`.
+
+## How to add other things
+
+- **Entity type**: add to `data/heist/Prefabs.js`; spawn at runtime with `spawn(type, overrides, uniqueId)` from `utils/heist/world.js` (never `new Entity` directly; `spawn` batches list rebuilds and strips sprites when headless).
+- **NPC role**: add to `data/heist/Roles.js` (personality ranges, weapon, alarm access, reaction `weights`, routine). Place it in an establishment template's `npcs`.
+- **Establishment**: add to `Establishments.js` (walls, doors, props, loot, alarms, cctv, npcs, searchables) and to `CityLayout.js`. Keep coordinates multiples of 20 (nav grid cell); walls are 20px thick (`WALL`).
+- **Weapon / equipment**: `Weapons.js` for weapons; item kinds are handled in `applyItem` in `utils/heist/interactions.js`; add world drops to `LootTables.js`.
+- **Interaction**: add an `action` handler to `interactionActions` (and optionally `interactionGuards`) in `utils/heist/interactions.js`, then reference the action name from an `InteractableComponent`.
+- **Crime type**: add severity and label in `data/heist/Crimes.js`, emit `HeistEvents.CRIME` where it happens. `InformationSystem` delivers it to witnesses; `ReactionSystem` decides who calls.
+- **Wanted escalation / police response**: `data/heist/Wanted.js` (levels, units, weapons, speed, search radius, timeouts, heat gains).
+- **NPC reactions**: tune `utils/heist/decision.js` (pure scoring functions, easy to unit test) rather than adding states to systems.
+
+## Style
+
+- Plain ES modules, 2-space indent, double quotes, semicolons, trailing commas in multi-line literals. Match the surrounding code.
+- One class per file, file name = class name. Components end in `Component`, systems in `System`.
+- Comments explain *why* or the design intent in a line or two. Do not narrate what the code does. No commented-out code.
+- Small composable systems and pure helper functions over large classes.
+- Tunable numbers belong in `data/heist/`, not buried in systems. If you must hardcode one in a system, keep it a named constant at the top of the file.
+- Use `log(text, kind)` from `world.js` for player-visible messages (kinds: info, good, alert, police, witness, combat).
+
+## Gotchas
+
+- **Time**: use the `dt` passed to `update`. It is scaled by precision mode's slow motion. Use `realDt` (second argument to `RunSystem`, first to presentation systems) for the collar timer and UI. `now()` is simulation time.
+- **Randomness**: use `random`, `randRange`, `pick` from `utils/heist/rng.js`. Never `Math.random()` in game logic; the world is seeded so tests are reproducible.
+- **Never hide a followed sprite with `sprite.visible = false`.** Phaser stops updating its transform and the camera follows a stale position. Use `alpha = 0` (the vehicle code does this).
+- **Prefab data is shared by reference** across entities of a type. Component constructors must copy arrays and objects (`structuredClone`) or entities will mutate each other.
+- **Component not working?** Check it is registered in `ComponentClasses.js`, and that the entity has every component a system requires.
+- **Lists refresh on component add/remove.** Changing `entity.isEnabled` requires `entityManager.updateEntityLists(entity)`. Do not add/remove components in hot loops. Wrap bulk spawns in `spawnMany(fn)`.
+- **EventBus warns** if you `emit` an event nobody listens to. Use the `emit()` helper in `world.js`, which skips events with no listeners.
+- **Nav grid**: `blocked` value 1 is a wall (blocks movement and sight), 2 is low furniture (blocks movement only). Sight and sound use walls only. Pathfinding (`findPath`) is A* on 20px cells with `roadOnly` for vehicles.
+- **Key presses**: the input system polls keys for edges instead of using Phaser signals, because signals stack up on level restart. Keep it that way. When a key both ends one action and could start another (E exits a car and would re-enter it), ignore it until release.
+- **Dead entities** stay in the world as corpses (`BodyComponent.dead`). Anything iterating actors must check `isAlive()`.
+- **Roofs hide interiors**: labels and effects must check `coveredByRoof()` so they don't leak what is happening inside a building.
+- **Police cars**: only a driven car (the player's) injures people; keep it that way or officers die stepping out.
+- Position is authoritative. `ActorSpriteSystem` copies it to sprites; never move a sprite directly.
+
+## Balance (deliberate, keep in mind)
+
+- Player: 100 health, takes half damage, no single hit over 25% of max health, never slowed or disarmed by hits (`RunConfig.js`, `combat.js`). Walks 112, runs 185.
+- Cops and all NPCs: 40 health (head shot or two body shots). Police walk about 66, sprint only when far, advance in short bounds, stop at about 45% of weapon range and fire in bursts.
+- Cash is risk/reward: only deposited cash survives death or arrest.
+
+## Testing guidance
+
+`test/heist.sim.test.js` runs the whole world headless: `createHeistWorld({ headless: true, seed })`, then `world.step(1/30)`. Useful patterns: teleport the player, hold the weapon raised and aimed at an NPC to intimidate, call `interactionActions.take_loot(...)`, then step the world and assert on reports, police modes and wanted state. When fixing a behaviour bug, add a test that reproduces it. Tests that depend on NPC facing or timing should set that up explicitly.
+
+## Known gaps / ideas
+
+Cover-taking and flanking police, a real nav mesh for vehicles, vehicle-vs-vehicle collisions, more roles and establishments (office, warehouse), disguises that change the player's description, and audio. Browser rendering, vehicle driving, the arrest meter and precision mode have had little automated coverage; test them by playing.

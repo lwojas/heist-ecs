@@ -119,11 +119,33 @@ Tests cover the logic that doesn't need Phaser: `PrefabFactory`, `EntityManager`
 
 ## HEIST prototype
 
-The default level is now `Heist` (`scripts/level-heist.js`); the ship demo is still registered as `Whiteroom` in `boot.js`.
+HEIST is a top-down systemic crime game built on this engine. You must raise a target amount of cash before a bomb collar detonates. The police do not know where you are: crime creates information that spreads through witnesses, hearing, alarms and CCTV into reports, and police only pursue once they have seen and identified you. The default level is `Heist` (`scripts/level-heist.js`); the original ship demo is still registered as `Whiteroom` in `boot.js`.
 
-Controls: WASD move, Shift run, mouse aim, LMB shoot, RMB raise weapon (this is what intimidates), E interact (hold), R reload, Q precision mode, F2 debug overlay, R after game over to restart.
+**Run it:** `npm install && npm start`, or serve the folder with any static server. **Test it:** `npm test`.
 
-- `scripts/heist-world.js` builds services, the city, entities and systems. `createHeistWorld({ headless: true })` runs without Phaser (used by `test/heist.sim.test.js`).
-- Data only: `scripts/data/heist/` (Roles, Establishments, CityLayout, Weapons, Wanted, LootTables, Prefabs). A new establishment is a template entry plus a line in `CityLayout.js`.
+### Controls
+
+| Input | Action |
+|---|---|
+| WASD / arrows | Move; drive and steer in a vehicle |
+| Shift | Run |
+| Mouse | Aim |
+| Left click | Shoot |
+| Right click (hold) | Raise weapon (this is what intimidates) |
+| E (hold) | Interact: take cash, search, deposit, enter or break into a vehicle; exits a vehicle |
+| R | Reload; restart after game over |
+| Q | Slow-motion precision mode: hover a target and a body region (or press 1 head, 2 torso, 3 hands, 4 legs), click to shoot it |
+| F2 | Debug overlay |
+
+### Typical robbery
+
+Enter a shop, hold right click on the clerk until "HANDS UP" appears, hold E at the till, leave before witnesses call the police, and deposit cash at a stash locker to secure it. Undeposited cash is lost on death or arrest.
+
+### Architecture
+
+- `scripts/heist-world.js` wires services, the city, entities and systems; `createHeistWorld({ headless: true })` runs without Phaser for tests (`test/heist.sim.test.js`).
+- Data only: `scripts/data/heist/` (roles, establishment templates, city layout, weapons, wanted levels, loot tables, prefabs).
 - Components: `scripts/components/heist/`. Systems: `scripts/system/heist/`. Helpers: `scripts/system/utils/heist/`.
 - Engine changes: batched list refresh and `getEntityById` in `EntityManager`, `ServiceLocator.shutDown` now actually clears, `HealthComponent.maxHealth`.
+
+**Contributing: see [AGENTS.md](AGENTS.md)** for design rules, how to add components, systems, roles and establishments, style rules and gotchas.
