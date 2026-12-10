@@ -1,0 +1,126 @@
+import { ServiceLocator } from "./services/ServiceLocator.js";
+import { EventBus } from "./services/EventBus.js";
+import { EntityManager } from "./services/EntityManager.js";
+import { PrefabFactory } from "./services/PrefabFactory.js";
+import { heistDefaults, stripSprites } from "./data/heist/Prefabs.js";
+import { cityLayout } from "./data/heist/CityLayout.js";
+import { establishmentTemplates } from "./data/heist/Establishments.js";
+import { runConfig } from "./data/heist/RunConfig.js";
+import { seedRandom } from "./system/utils/heist/rng.js";
+import { buildNav, renderCity, spawnCity } from "./system/utils/heist/cityBuilder.js";
+import { generateTextures } from "./system/utils/heist/textures.js";
+import { spriteLayers } from "./system/utils/spriteLayers.js";
+import { InformationSystem } from "./system/heist/InformationSystem.js";
+import { CCTVSystem } from "./system/heist/CCTVSystem.js";
+import { ReactionSystem } from "./system/heist/ReactionSystem.js";
+import { BehaviourSystem } from "./system/heist/BehaviourSystem.js";
+import { PoliceSystem } from "./system/heist/PoliceSystem.js";
+import { DispatchSystem } from "./system/heist/DispatchSystem.js";
+import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
+import { FirearmSystem } from "./system/heist/FirearmSystem.js";
+import { MovementSystem } from "./system/heist/MovementSystem.js";
+import { VehicleSystem } from "./system/heist/VehicleSystem.js";
+import { InteractionSystem } from "./system/heist/InteractionSystem.js";
+import { RoofSystem } from "./system/heist/RoofSystem.js";
+import { RunSystem } from "./system/heist/RunSystem.js";
+import { ActorSpriteSystem } from "./system/heist/ActorSpriteSystem.js";
+import { HeistInputSystem } from "./system/heist/HeistInputSystem.js";
+import { PrecisionSystem } from "./system/heist/PrecisionSystem.js";
+import { LabelSystem } from "./system/heist/LabelSystem.js";
+import { FxSystem } from "./system/heist/FxSystem.js";
+import { HudSystem } from "./system/heist/HudSystem.js";
+import { HeistDebugSystem } from "./system/heist/HeistDebugSystem.js";
+
+// Builds the whole heist simulation: services, city, entities and systems.
+// With { headless: true } nothing touches Phaser, so tests can run the full
+// robbery -> witness -> report -> police loop in Node. The presentation
+// systems (input, HUD, fx) only touch Phaser when constructed.
+export function createHeistWorld({ headless = false, seed = runConfig.seed } = {}) {
+  seedRandom(seed);
+  new EventBus("game");
+  const entityManager = new EntityManager();
+  const clock = { now: 0, dt: 0, realDt: 0, scale: 1, headless };
+  const reg = (name, value) => ServiceLocator.register("game", name, value);
+  reg("Clock", clock);
+  reg("City", { layout: cityLayout, police: cityLayout.police, alarmIds: {} });
+  reg("Roofs", { covers: [] });
+  reg("Debug", { enabled: false });
+  reg("NavGrid", buildNav(cityLayout, establishmentTemplates));
+  reg("Prefabs", new PrefabFactory(entityManager, headless ? stripSprites(heistDefaults) : heistDefaults, { entities: [] }));
+
+  if (!headless) {
+    generateTextures(game.width, game.height);
+    game.cache.addImage("city", "", renderCity(cityLayout, establishmentTemplates));
+    const bg = game.add.sprite(0, 0, "city");
+    spriteLayers.bg0.add(bg);
+  }
+
+  const player = spawnCity(cityLayout, establishmentTemplates);
+
+  const systems = {
+    information: new InformationSystem(),
+    cctv: new CCTVSystem(),
+    reaction: new ReactionSystem(),
+    behaviour: new BehaviourSystem(),
+    police: new PoliceSystem(),
+    dispatch: new DispatchSystem(),
+    pathFollow: new PathFollowSystem(),
+    firearm: new FirearmSystem(),
+    movement: new MovementSystem(),
+    vehicle: new VehicleSystem(),
+    interaction: new InteractionSystem(),
+    roof: new RoofSystem(),
+    run: new RunSystem(),
+    actorSprite: new ActorSpriteSystem(),
+  };
+  reg("FirearmSystem", systems.firearm);
+  reg("VehicleSystem", systems.vehicle);
+
+  if (!headless) {
+    systems.input = new HeistInputSystem();
+    systems.precision = new PrecisionSystem();
+    systems.label = new LabelSystem();
+    systems.fx = new FxSystem();
+    systems.hud = new HudSystem();
+    systems.debug = new HeistDebugSystem();
+
+    const vignette = game.add.sprite(0, 0, "vignette");
+    vignette.fixedToCamera = true;
+    spriteLayers.lighting.add(vignette);
+  }
+
+  const run = () => entityManager.getEntityById("run").getComponent("RunStateComponent");
+
+  // One simulation tick. System order is execution order (see README).
+  function step(realDt) {
+    clock.realDt = realDt;
+    clock.dt = realDt * clock.scale;
+    clock.now += clock.dt;
+    const dt = clock.dt;
+    const s = systems;
+    if (run().status === "playing") {
+      s.input?.update();
+      s.precision?.update(realDt);
+      s.information.update(dt);
+      s.cctv.update(dt);
+      s.reaction.update();
+      s.behaviour.update(dt);
+      s.police.update(dt);
+      s.dispatch.update();
+      s.pathFollow.update();
+      s.firearm.update(dt);
+      s.movement.update(dt);
+      s.vehicle.update(dt);
+      s.interaction.update(dt);
+      s.roof.update(realDt);
+      s.run.update(dt, realDt);
+    }
+    s.actorSprite.update();
+    s.label?.update();
+    s.fx?.update(dt);
+    s.hud?.update();
+    s.debug?.update();
+  }
+
+  return { entityManager, systems, clock, player, step, nav: ServiceLocator.resolve("game", "NavGrid"), run };
+}

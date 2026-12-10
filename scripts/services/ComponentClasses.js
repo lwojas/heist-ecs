@@ -39,6 +39,38 @@ import { PatrolComponent } from "../components/PatrolComponent.js";
 import { GoalComponent } from "../components/GoalComponent.js";
 import { TargetComponent } from "../components/TargetComponent.js";
 import { ControlIntentComponent } from "../components/ControlIntentComponent.js";
+import { ActorComponent } from "../components/heist/ActorComponent.js";
+import { AimComponent } from "../components/heist/AimComponent.js";
+import { AlarmAccessComponent } from "../components/heist/AlarmAccessComponent.js";
+import { AlarmComponent } from "../components/heist/AlarmComponent.js";
+import { AppearanceComponent } from "../components/heist/AppearanceComponent.js";
+import { BodyComponent } from "../components/heist/BodyComponent.js";
+import { BombCollarComponent } from "../components/heist/BombCollarComponent.js";
+import { CCTVComponent } from "../components/heist/CCTVComponent.js";
+import { CrimeReportComponent } from "../components/heist/CrimeReportComponent.js";
+import { EstablishmentComponent } from "../components/heist/EstablishmentComponent.js";
+import { HearingComponent } from "../components/heist/HearingComponent.js";
+import { HittableComponent } from "../components/heist/HittableComponent.js";
+import { InteractableComponent } from "../components/heist/InteractableComponent.js";
+import { InteractorComponent } from "../components/heist/InteractorComponent.js";
+import { KnowledgeComponent } from "../components/heist/KnowledgeComponent.js";
+import { LabelComponent } from "../components/heist/LabelComponent.js";
+import { LootComponent } from "../components/heist/LootComponent.js";
+import { MindComponent } from "../components/heist/MindComponent.js";
+import { MoveComponent } from "../components/heist/MoveComponent.js";
+import { PathFollowComponent } from "../components/heist/PathFollowComponent.js";
+import { PersonalityComponent } from "../components/heist/PersonalityComponent.js";
+import { PickupItemComponent } from "../components/heist/PickupItemComponent.js";
+import { PoliceTaskComponent } from "../components/heist/PoliceTaskComponent.js";
+import { PrecisionComponent } from "../components/heist/PrecisionComponent.js";
+import { RoofComponent } from "../components/heist/RoofComponent.js";
+import { RunStateComponent } from "../components/heist/RunStateComponent.js";
+import { SearchableComponent } from "../components/heist/SearchableComponent.js";
+import { SightComponent } from "../components/heist/SightComponent.js";
+import { VehicleComponent } from "../components/heist/VehicleComponent.js";
+import { WalletComponent } from "../components/heist/WalletComponent.js";
+import { WantedComponent } from "../components/heist/WantedComponent.js";
+import { WeaponHolderComponent } from "../components/heist/WeaponHolderComponent.js";
 
 export const componentClasses = {
   InputComponent: InputComponent,
@@ -82,4 +114,36 @@ export const componentClasses = {
   GoalComponent: GoalComponent,
   TargetComponent: TargetComponent,
   ControlIntentComponent: ControlIntentComponent,
+  ActorComponent: ActorComponent,
+  AimComponent: AimComponent,
+  AlarmAccessComponent: AlarmAccessComponent,
+  AlarmComponent: AlarmComponent,
+  AppearanceComponent: AppearanceComponent,
+  BodyComponent: BodyComponent,
+  BombCollarComponent: BombCollarComponent,
+  CCTVComponent: CCTVComponent,
+  CrimeReportComponent: CrimeReportComponent,
+  EstablishmentComponent: EstablishmentComponent,
+  HearingComponent: HearingComponent,
+  HittableComponent: HittableComponent,
+  InteractableComponent: InteractableComponent,
+  InteractorComponent: InteractorComponent,
+  KnowledgeComponent: KnowledgeComponent,
+  LabelComponent: LabelComponent,
+  LootComponent: LootComponent,
+  MindComponent: MindComponent,
+  MoveComponent: MoveComponent,
+  PathFollowComponent: PathFollowComponent,
+  PersonalityComponent: PersonalityComponent,
+  PickupItemComponent: PickupItemComponent,
+  PoliceTaskComponent: PoliceTaskComponent,
+  PrecisionComponent: PrecisionComponent,
+  RoofComponent: RoofComponent,
+  RunStateComponent: RunStateComponent,
+  SearchableComponent: SearchableComponent,
+  SightComponent: SightComponent,
+  VehicleComponent: VehicleComponent,
+  WalletComponent: WalletComponent,
+  WantedComponent: WantedComponent,
+  WeaponHolderComponent: WeaponHolderComponent,
 };

@@ -1,0 +1,149 @@
+import { HeistEvents } from "../../../data/heist/HeistEvents.js";
+import { lootTables } from "../../../data/heist/LootTables.js";
+import { weapons } from "../../../data/heist/Weapons.js";
+import { now, emit, log, svc, isAlive, entityManager } from "./world.js";
+import { pickWeighted } from "./rng.js";
+import { canSeePoint } from "./perception.js";
+import { endRun } from "./combat.js";
+
+// Interaction handlers, keyed by InteractableComponent.action. A new kind of
+// interaction is one more entry here plus a prefab that names it.
+export const interactionActions = {
+  take_loot: takeLoot,
+  deposit,
+  search,
+  pickup,
+  enter_vehicle: (player, target) => svc("VehicleSystem").enter(player, target),
+};
+
+// Can this interaction start right now? Returns a reason string when blocked.
+export const interactionGuards = {
+  take_loot(player, target) {
+    const loot = target.getComponent("LootComponent");
+    if (loot.taken) return "EMPTY";
+    if (loot.guard === "none") return null;
+    const watcher = attentiveStaff(player, loot.establishmentId);
+    return watcher ? `${watcher.getComponent("ActorComponent").name} IS WATCHING` : null;
+  },
+  deposit(player) {
+    return player.getComponent("WalletComponent").cash > 0 ? null : "NO CASH TO DEPOSIT";
+  },
+  enter_vehicle(player, target) {
+    return target.getComponent("VehicleComponent").disabled ? "WRECKED" : null;
+  },
+};
+
+// Staff stop you taking money while they're free to act and can see you.
+// Compliant, fleeing, frozen, dead or disarmed staff don't.
+function attentiveStaff(player, establishmentId) {
+  const pp = player.getComponent("Position");
+  for (const e of entityManager().world) {
+    const actor = e.getComponent("ActorComponent");
+    if (!actor?.staff || !isAlive(e)) continue;
+    const mind = e.getComponent("MindComponent");
+    if (mind?.establishmentId !== establishmentId) continue;
+    if (["comply", "flee", "hide", "freeze"].includes(mind.state)) continue;
+    if (canSeePoint(e, pp.x, pp.y)) return e;
+  }
+  return null;
+}
+
+function takeLoot(player, target) {
+  const loot = target.getComponent("LootComponent");
+  const inter = target.getComponent("InteractableComponent");
+  if (loot.taken) return;
+  loot.taken = true;
+  inter.enabled = false;
+  player.getComponent("WalletComponent").cash += loot.amount;
+  const tp = target.getComponent("Position");
+  log(`Took $${loot.amount.toLocaleString("en-US")} from ${loot.name}`, "good");
+  if (loot.noise) emit(HeistEvents.NOISE, { x: tp.x, y: tp.y, loudness: loot.noise, kind: "glass", sourceId: player.id });
+
+  const staffPresent = loot.guard !== "none";
+  emit(HeistEvents.CRIME, {
+    type: staffPresent ? "robbery" : "burglary",
+    x: tp.x,
+    y: tp.y,
+    perpetratorId: player.id,
+    victimId: null,
+    establishmentId: loot.establishmentId,
+    severity: staffPresent ? 1 : 0.7,
+  });
+  const sprite = target.getComponent("SpriteComponent")?.sprite;
+  if (sprite) sprite.visible = false;
+}
+
+function deposit(player, target) {
+  const wallet = player.getComponent("WalletComponent");
+  if (wallet.cash <= 0) return;
+  wallet.banked += wallet.cash;
+  log(`Deposited $${wallet.cash.toLocaleString("en-US")}. Secured: $${wallet.banked.toLocaleString("en-US")}`, "good");
+  wallet.cash = 0;
+  const run = entityManager().getEntityById("run")?.getComponent("RunStateComponent");
+  if (run && wallet.banked >= run.targetCash) endRun("won", "TARGET REACHED");
+}
+
+function search(player, target) {
+  const s = target.getComponent("SearchableComponent");
+  if (s.searched) return;
+  s.searched = true;
+  target.getComponent("InteractableComponent").enabled = false;
+  const roll = pickWeighted(lootTables[s.table] ?? [{ weight: 1, item: null }]);
+  if (!roll.item) {
+    log(`${s.name}: nothing useful`, "info");
+    return;
+  }
+  applyItem(player, roll.item);
+}
+
+function pickup(player, target) {
+  const item = target.getComponent("PickupItemComponent").item;
+  applyItem(player, item);
+  target.getComponent("InteractableComponent").enabled = false;
+  const sprite = target.getComponent("SpriteComponent")?.sprite;
+  if (sprite) sprite.visible = false;
+}
+
+export function applyItem(player, item) {
+  const holder = player.getComponent("WeaponHolderComponent");
+  const body = player.getComponent("BodyComponent");
+  const health = player.getComponent("HealthComponent");
+  const wallet = player.getComponent("WalletComponent");
+  switch (item.kind) {
+    case "ammo":
+      holder.reserve += item.amount;
+      log(`Found ammo (+${item.amount})`, "good");
+      break;
+    case "medkit":
+      health.health = Math.min(health.maxHealth, health.health + item.amount);
+      log(`Used medkit (+${item.amount} health)`, "good");
+      break;
+    case "armor":
+      body.armor = Math.min(100, body.armor + item.amount);
+      log("Found body armour", "good");
+      break;
+    case "silencer":
+      holder.silenced = true;
+      log("Fitted a silencer: shots are much quieter", "good");
+      break;
+    case "cash":
+      wallet.cash += item.amount;
+      log(`Found $${item.amount}`, "good");
+      break;
+    case "weapon": {
+      const def = weapons[item.weaponId];
+      if (!def) break;
+      if (holder.weaponId === item.weaponId) {
+        holder.reserve += item.ammo ?? def.magSize;
+      } else {
+        holder.weaponId = item.weaponId;
+        holder.mag = Math.min(def.magSize, item.ammo ?? def.magSize);
+        holder.reserve = Math.max(0, (item.ammo ?? def.magSize) - holder.mag);
+        holder.reload = 0;
+      }
+      log(`Picked up ${def.name}`, "good");
+      break;
+    }
+  }
+}
+void now;

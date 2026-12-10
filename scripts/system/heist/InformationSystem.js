@@ -1,0 +1,160 @@
+import { System } from "../System.js";
+import { ServiceLocator } from "../../services/ServiceLocator.js";
+import { HeistEvents } from "../../data/heist/HeistEvents.js";
+import { now, getPlayer, isAlive, entityManager } from "../utils/heist/world.js";
+import { canSeePoint, hearing, describeAppearance, addFact, fuzzPosition } from "../utils/heist/perception.js";
+import { dist } from "../utils/heist/geometry.js";
+
+// Information propagation. Nothing in the world is globally known: crimes and
+// noises are delivered only to NPCs who could see or hear them, and each of
+// them stores what they personally perceived (KnowledgeComponent).
+export class InformationSystem extends System {
+  constructor() {
+    super();
+    this.entities = this.entityManager.registerSystem(this, [
+      "KnowledgeComponent",
+      "Position",
+      "ActorComponent",
+    ]);
+    const events = ServiceLocator.resolve("game", "EventSystem");
+    events.on(HeistEvents.CRIME, (ev) => this.onCrime(ev));
+    events.on(HeistEvents.NOISE, (ev) => this.onNoise(ev));
+  }
+
+  // Continuous observation: who can currently see the player (and their weapon)
+  update(dt) {
+    const player = getPlayer();
+    if (!player) return;
+    const pp = player.getComponent("Position");
+    const holder = player.getComponent("WeaponHolderComponent");
+    const t = now();
+    const scenes = this.crimeScenes();
+    for (const observer of this.entities) {
+      if (observer === player || !isAlive(observer)) continue;
+      const sight = observer.getComponent("SightComponent");
+      if (!sight) continue;
+      sight.scanTimer -= dt;
+      if (sight.scanTimer > 0) continue;
+      sight.scanTimer = 0.25;
+      const knowledge = observer.getComponent("KnowledgeComponent");
+      if (observer.getComponent("ActorComponent").faction === "civilian") this.noticeScenes(observer, knowledge, scenes, t);
+      if (!canSeePoint(observer, pp.x, pp.y)) continue;
+      knowledge.lastSeen.player = { x: pp.x, y: pp.y, t };
+      if (holder.raised && holder.weaponId) {
+        knowledge.lastSawArmed = t;
+        const op = observer.getComponent("Position");
+        if (observer.getComponent("ActorComponent").faction === "civilian") {
+          addFact(knowledge, {
+            type: "armed_person",
+            how: "saw",
+            x: pp.x,
+            y: pp.y,
+            t,
+            perpId: player.id,
+            tags: describeAppearance(player, dist(op.x, op.y, pp.x, pp.y)),
+            weaponId: holder.weaponId,
+            vehicleId: player.getComponent("AppearanceComponent").vehicleId,
+          });
+        }
+      }
+    }
+  }
+
+  // Evidence left lying around: dead bodies and police cars with nobody in them
+  crimeScenes() {
+    const scenes = [];
+    const em = entityManager();
+    const manned = new Set();
+    for (const e of em.world) {
+      const task = e.getComponent("PoliceTaskComponent");
+      if (task?.carId && isAlive(e)) manned.add(task.carId);
+    }
+    for (const e of em.world) {
+      const pos = e.getComponent("Position");
+      const body = e.getComponent("BodyComponent");
+      if (body?.dead && !e.hasComponent("PlayerComponent")) {
+        const police = e.getComponent("ActorComponent")?.faction === "police";
+        scenes.push({ id: e.id, type: police ? "officer_down" : "body", x: pos.x, y: pos.y });
+        continue;
+      }
+      const v = e.getComponent("VehicleComponent");
+      if (v?.kind === "police" && v.arrived && !v.leaving && !v.driverId && !manned.has(e.id)) {
+        scenes.push({ id: e.id, type: "officer_down", x: pos.x, y: pos.y });
+      }
+    }
+    return scenes;
+  }
+
+  noticeScenes(observer, knowledge, scenes, t) {
+    knowledge.seenScenes ??= new Set();
+    for (const s of scenes) {
+      if (knowledge.seenScenes.has(s.id) || !canSeePoint(observer, s.x, s.y)) continue;
+      knowledge.seenScenes.add(s.id);
+      addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [] });
+    }
+  }
+
+  onCrime(ev) {
+    const perp = ev.perpetratorId ? entityManager().getEntityById(ev.perpetratorId) : null;
+    const t = now();
+    for (const observer of this.entities) {
+      if (observer.id === ev.perpetratorId || !isAlive(observer)) continue;
+      if (observer.getComponent("ActorComponent").faction === "player") continue;
+      const op = observer.getComponent("Position");
+      const isVictim = observer.id === ev.victimId;
+      const sees = isVictim || canSeePoint(observer, ev.x, ev.y);
+      if (!sees) continue;
+      const perpVisible = perp && (isVictim || canSeePoint(observer, perp.getComponent("Position").x, perp.getComponent("Position").y));
+      const holder = perp?.getComponent("WeaponHolderComponent");
+      addFact(observer.getComponent("KnowledgeComponent"), {
+        type: ev.type,
+        how: "saw",
+        x: ev.x,
+        y: ev.y,
+        t,
+        perpId: perpVisible ? ev.perpetratorId : null,
+        tags: perpVisible ? describeAppearance(perp, dist(op.x, op.y, ev.x, ev.y)) : [],
+        weaponId: perpVisible && holder?.raised ? holder.weaponId : null,
+        vehicleId: ev.vehicleId ?? (perpVisible ? perp.getComponent("AppearanceComponent")?.vehicleId : null),
+        establishmentId: ev.establishmentId ?? null,
+        severity: ev.severity,
+      });
+    }
+  }
+
+  onNoise(ev) {
+    const source = ev.sourceId ? entityManager().getEntityById(ev.sourceId) : null;
+    const t = now();
+    for (const listener of this.entities) {
+      if (listener === source) continue;
+      if (listener.getComponent("ActorComponent").faction === "player") continue;
+      const heard = hearing(listener, ev.x, ev.y, ev.loudness);
+      if (!heard) continue;
+      const knowledge = listener.getComponent("KnowledgeComponent");
+      const lp = listener.getComponent("Position");
+      if (ev.kind === "gunshot") {
+        knowledge.lastHeardShot = { x: ev.x, y: ev.y, t, dist: heard.dist };
+        const sourceVisible = source && canSeePoint(listener, ev.x, ev.y);
+        if (sourceVisible) {
+          addFact(knowledge, {
+            type: "shooting",
+            how: "saw",
+            x: ev.x,
+            y: ev.y,
+            t,
+            perpId: source.id,
+            tags: describeAppearance(source, dist(lp.x, lp.y, ev.x, ev.y)),
+            weaponId: source.getComponent("WeaponHolderComponent")?.weaponId ?? null,
+          });
+        } else {
+          // Heard but not seen: the position is only a rough guess
+          const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.25 + heard.walls * 60);
+          addFact(knowledge, { type: "gunshot", how: "heard", x: guess.x, y: guess.y, t });
+        }
+      } else if (ev.kind === "glass") {
+        const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.2 + heard.walls * 40);
+        addFact(knowledge, { type: "burglary", how: "heard", x: guess.x, y: guess.y, t });
+      }
+    }
+  }
+}

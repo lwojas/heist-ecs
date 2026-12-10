@@ -9,6 +9,7 @@ export class EntityManager {
     this.world = [];
     this.worldHash = new Map();
     this.entities = new Set();
+    this.byId = new Map();
     this.systemEntityLists = new Map();
     this.isBatching = false; // Flag to delay updates
     this.dirtyEntities = new Set(); // Track changed entities
@@ -24,6 +25,13 @@ export class EntityManager {
     // console.log(entity);
     this.world.push(entity);
     this.worldHash.set(entity, this.world.length - 1);
+    this.byId.set(entity.id, entity);
+    // Entities spawned at runtime must show up in already-registered systems
+    this.updateEntityLists(entity);
+  }
+
+  getEntityById(id) {
+    return this.byId.get(id);
   }
 
   removeEntity(entity) {
@@ -31,6 +39,7 @@ export class EntityManager {
     if (index === undefined) return;
     this.world.splice(index, 1);
     this.worldHash.delete(entity);
+    this.byId.delete(entity.id);
     // Indices after the removed entity have shifted down by one
     for (let i = index; i < this.world.length; i++) {
       this.worldHash.set(this.world[i], i);
@@ -40,8 +49,11 @@ export class EntityManager {
   }
 
   updateEntityLists(entity) {
+    if (this.isBatching) {
+      this.dirtyEntities.add(entity);
+      return;
+    }
     for (let [system, entityList] of this.systemEntityLists.entries()) {
-      console.log(system);
       const newList = [];
       this.world.forEach((worldEnity) => {
         const requiredComponents = system.requiredComponents;
@@ -71,7 +83,6 @@ export class EntityManager {
 
   registerSystem(system, requiredComponents) {
     system.requiredComponents = requiredComponents;
-    console.log(requiredComponents);
     const filteredEntities = [...this.world].filter((entity) =>
       requiredComponents.every(
         (comp) => entity.hasComponent(comp) && entity.isEnabled,
@@ -115,9 +126,10 @@ export class EntityManager {
   /** Ends batching and updates only the affected entities. */
   endBatch() {
     this.isBatching = false;
-    for (const entity of this.dirtyEntities) {
-      this.updateEntityLists(entity);
-    }
+    if (this.dirtyEntities.size === 0) return;
+    // A rebuild covers every system, so one pass is enough for the whole batch
+    const [first] = this.dirtyEntities;
     this.dirtyEntities.clear();
+    this.updateEntityLists(first);
   }
 }

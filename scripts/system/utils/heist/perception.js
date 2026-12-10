@@ -1,0 +1,97 @@
+import { nav, now, isAlive } from "./world.js";
+import { dist, angleTo, angleDiff } from "./geometry.js";
+import { crimeSeverity } from "../../../data/heist/Crimes.js";
+import { random, pick } from "./rng.js";
+
+// Can this observer see a point? Range, field of view and walls all matter.
+export function canSeePoint(observer, x, y, rangeOverride) {
+  const sight = observer.getComponent("SightComponent");
+  if (!sight || !sight.enabled || !isAlive(observer)) return false;
+  const pos = observer.getComponent("Position");
+  const d = dist(pos.x, pos.y, x, y);
+  if (d > (rangeOverride ?? sight.range)) return false;
+  if (d > 26) {
+    const facing = observer.getComponent("MoveComponent")?.facing ?? 0;
+    if (Math.abs(angleDiff(facing, angleTo(pos.x, pos.y, x, y))) > sight.fov / 2) return false;
+  }
+  return nav().lineClear(pos.x, pos.y, x, y);
+}
+
+// Sound travels in all directions but walls muffle it.
+// Returns null if inaudible, otherwise how far/clear it was.
+export function hearing(listener, x, y, loudness) {
+  if (!isAlive(listener)) return null;
+  const pos = listener.getComponent("Position");
+  const sensitivity = listener.getComponent("HearingComponent")?.sensitivity ?? 1;
+  const d = dist(pos.x, pos.y, x, y);
+  const walls = nav().wallsAlong(pos.x, pos.y, x, y);
+  const effective = loudness * sensitivity * Math.pow(0.45, walls);
+  if (d > effective) return null;
+  return { dist: d, walls, clarity: 1 - d / effective };
+}
+
+// A witness only remembers part of what you look like, and less from afar.
+export function describeAppearance(actor, distance) {
+  const tags = actor.getComponent("AppearanceComponent")?.tags ?? [];
+  if (!tags.length) return [];
+  const count = distance < 140 ? tags.length : distance < 260 ? Math.min(2, tags.length) : 1;
+  const pool = [...tags];
+  const out = [];
+  while (out.length < count && pool.length) {
+    out.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  }
+  return out;
+}
+
+let factCounter = 0;
+
+// Adds an observation to an NPC's memory, merging near-duplicates
+export function addFact(knowledge, fact) {
+  const t = fact.t ?? now();
+  const severity = fact.severity ?? crimeSeverity[fact.type] ?? 0.3;
+  const same = knowledge.facts.find(
+    (f) =>
+      f.type === fact.type &&
+      f.how === fact.how &&
+      f.perpId === fact.perpId &&
+      t - f.t < 4 &&
+      dist(f.x, f.y, fact.x, fact.y) < 80,
+  );
+  if (same) {
+    same.t = t;
+    same.x = fact.x;
+    same.y = fact.y;
+    for (const tag of fact.tags ?? []) if (!same.tags.includes(tag)) same.tags.push(tag);
+    same.weaponId = fact.weaponId ?? same.weaponId;
+    return same;
+  }
+  const stored = {
+    id: `fact_${factCounter++}`,
+    type: fact.type,
+    how: fact.how,
+    x: fact.x,
+    y: fact.y,
+    t,
+    perpId: fact.perpId ?? null,
+    tags: [...(fact.tags ?? [])],
+    weaponId: fact.weaponId ?? null,
+    vehicleId: fact.vehicleId ?? null,
+    establishmentId: fact.establishmentId ?? null,
+    severity,
+    reported: false,
+  };
+  knowledge.facts.push(stored);
+  if (["violence", "murder", "shooting", "body", "officer_down"].includes(stored.type))
+    knowledge.seenViolence = true;
+  return stored;
+}
+
+export function fuzzPosition(x, y, radius) {
+  const a = random() * Math.PI * 2;
+  const r = random() * radius;
+  return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
+}
+
+export function pickOne(list) {
+  return pick(list);
+}

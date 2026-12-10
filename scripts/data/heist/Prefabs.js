@@ -1,0 +1,138 @@
+// Entity types for the heist prototype. Same format as SharedData.js: each
+// type maps component class names to constructor data. Roles layer their own
+// numbers on top at spawn time (see Roles.js and the establishment spawner).
+export const heistDefaults = {
+  player: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "pawn_player", layer: "fg3" },
+    PlayerComponent: "",
+    InputComponent: "",
+    CameraFollowComponent: "",
+    ActorComponent: { role: "player", faction: "player", name: "YOU", radius: 9 },
+    MoveComponent: { speed: 112, runMult: 1.65 },
+    HealthComponent: { health: 100 },
+    BodyComponent: {},
+    WeaponHolderComponent: { weaponId: "pistol", mag: 7, reserve: 21 },
+    AimComponent: {},
+    AppearanceComponent: { tags: ["dark_jacket", "jeans", "male"] },
+    WalletComponent: {},
+    WantedComponent: {},
+    InteractorComponent: {},
+    PrecisionComponent: {},
+    KnowledgeComponent: {},
+  },
+
+  npc: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "pawn_customer", layer: "fg2" },
+    ActorComponent: { role: "customer", faction: "civilian", name: "NPC", radius: 9 },
+    MoveComponent: { speed: 70, runMult: 1.9 },
+    HealthComponent: { health: 40 },
+    BodyComponent: {},
+    PersonalityComponent: {},
+    MindComponent: {},
+    SightComponent: { range: 360, fov: 2.3 },
+    HearingComponent: {},
+    KnowledgeComponent: {},
+    WeaponHolderComponent: { weaponId: null },
+    AimComponent: {},
+    AppearanceComponent: { tags: [] },
+    PathFollowComponent: {},
+    AlarmAccessComponent: {},
+    LabelComponent: {},
+  },
+
+  officer: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "pawn_police", layer: "fg3" },
+    ActorComponent: { role: "officer", faction: "police", name: "OFFICER", radius: 9 },
+    MoveComponent: { speed: 66, runMult: 1.45 },
+    // Deliberately fragile: one head shot or two body shots (the player is far tougher)
+    HealthComponent: { health: 40 },
+    BodyComponent: {},
+    SightComponent: { range: 420, fov: 2.2 },
+    HearingComponent: { sensitivity: 1.2 },
+    KnowledgeComponent: {},
+    WeaponHolderComponent: { weaponId: "pistol", mag: 7, reserve: 99 },
+    AimComponent: {},
+    AppearanceComponent: { tags: ["uniform"] },
+    PathFollowComponent: {},
+    PoliceTaskComponent: {},
+    LabelComponent: { color: "#9fc4ff" },
+  },
+
+  vehicle: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "car_0", layer: "fg1" },
+    VehicleComponent: {},
+    HittableComponent: { radius: 22, kind: "vehicle" },
+    InteractableComponent: { action: "enter_vehicle", prompt: "ENTER VEHICLE", range: 48 },
+  },
+
+  establishment: {
+    Position: { x: 0, y: 0 },
+    EstablishmentComponent: {},
+  },
+
+  roof: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "roof", layer: "fg5" },
+    RoofComponent: {},
+  },
+
+  loot: {
+    Position: { x: 0, y: 0 },
+    LootComponent: {},
+    InteractableComponent: { action: "take_loot", prompt: "TAKE", range: 58 },
+  },
+
+  searchable: {
+    Position: { x: 0, y: 0 },
+    SearchableComponent: {},
+    InteractableComponent: { action: "search", prompt: "SEARCH", range: 44, holdTime: 1.2 },
+  },
+
+  deposit: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "locker", layer: "fg1" },
+    InteractableComponent: { action: "deposit", prompt: "DEPOSIT CASH", range: 54, holdTime: 0.9 },
+  },
+
+  pickup: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "pickup", layer: "fg1" },
+    PickupItemComponent: {},
+    InteractableComponent: { action: "pickup", prompt: "PICK UP", range: 38 },
+  },
+
+  alarm: {
+    Position: { x: 0, y: 0 },
+    AlarmComponent: {},
+  },
+
+  cctv: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "cctv", layer: "fg4" },
+    CCTVComponent: {},
+    HealthComponent: { health: 15 },
+    HittableComponent: { radius: 9, kind: "cctv" },
+  },
+
+  crime_report: {
+    CrimeReportComponent: {},
+  },
+
+  run_state: {
+    RunStateComponent: {},
+  },
+};
+
+// Same prefabs without Phaser sprites, for headless simulation and tests
+export function stripSprites(defaults) {
+  const out = {};
+  for (const [type, comps] of Object.entries(defaults)) {
+    out[type] = { ...comps };
+    delete out[type].SpriteComponent;
+  }
+  return out;
+}

@@ -1,0 +1,124 @@
+// Establishment templates. Everything a robbery needs is described here as
+// data: walls, doors, furniture, staff, cash, valuables, alarms, CCTV and
+// searchable containers. Coordinates are relative to the template origin and
+// aligned to the 20px nav grid. Adding a new establishment type means adding
+// an entry here and placing it in CityLayout.js; no system code changes.
+export const WALL = 20;
+
+export const establishmentTemplates = {
+  convenience_store: {
+    kind: "shop",
+    name: "CONVENIENCE STORE",
+    w: 440,
+    h: 300,
+    palette: "shop",
+    doors: [
+      { side: "s", at: 220, width: 60, label: "FRONT" },
+      { side: "n", at: 60, width: 40, label: "ALLEY" },
+    ],
+    props: [
+      { kind: "counter", x: 120, y: 60, w: 160, h: 20 },
+      { kind: "shelf", x: 140, y: 140, w: 20, h: 100 },
+      { kind: "shelf", x: 260, y: 140, w: 20, h: 100 },
+      { kind: "shelf", x: 20, y: 120, w: 20, h: 120 },
+      { kind: "fridge", x: 360, y: 40, w: 60, h: 20 },
+    ],
+    loot: [{ kind: "cash", name: "TILL", at: { x: 200, y: 70 }, amount: [300, 700], takeTime: 1.6, guard: "staff" }],
+    alarms: [{ at: { x: 160, y: 50 }, silent: true }],
+    cctv: [{ at: { x: 410, y: 36 }, angle: 2.6 }],
+    npcs: [
+      { role: "clerk", at: { x: 200, y: 50 }, facing: 1.57 },
+      { role: "customer", at: { x: 210, y: 190 }, route: [{ x: 210, y: 190 }, { x: 210, y: 120 }] },
+      { role: "customer", at: { x: 330, y: 230 } },
+    ],
+    searchables: [],
+  },
+
+  petrol_station: {
+    kind: "petrol",
+    name: "PETROL STATION",
+    w: 260,
+    h: 180,
+    palette: "shop",
+    doors: [
+      { side: "s", at: 100, width: 60, label: "FORECOURT" },
+      { side: "e", at: 100, width: 40, label: "SIDE" },
+    ],
+    props: [
+      { kind: "counter", x: 60, y: 60, w: 120, h: 20 },
+      { kind: "shelf", x: 200, y: 100, w: 20, h: 60 },
+      { kind: "shelf", x: 40, y: 120, w: 20, h: 40 },
+    ],
+    extras: [
+      { kind: "pump", x: 60, y: 240, w: 20, h: 40 },
+      { kind: "pump", x: 140, y: 240, w: 20, h: 40 },
+      { kind: "pump", x: 220, y: 240, w: 20, h: 40 },
+    ],
+    loot: [{ kind: "cash", name: "TILL", at: { x: 120, y: 70 }, amount: [500, 1000], takeTime: 1.6, guard: "staff" }],
+    alarms: [{ at: { x: 80, y: 50 }, silent: true }],
+    cctv: [{ at: { x: 230, y: 36 }, angle: 2.4 }],
+    npcs: [
+      { role: "attendant", at: { x: 120, y: 50 }, facing: 1.57 },
+      { role: "customer", at: { x: 140, y: 130 } },
+      { role: "customer", at: { x: 100, y: 224 } },
+    ],
+    searchables: [],
+  },
+
+  jewellery_store: {
+    kind: "jewellery",
+    name: "JEWELLERY STORE",
+    w: 420,
+    h: 280,
+    palette: "luxe",
+    doors: [
+      { side: "n", at: 210, width: 60, label: "FRONT" },
+      { side: "s", at: 340, width: 40, label: "SERVICE" },
+    ],
+    props: [
+      { kind: "counter", x: 140, y: 60, w: 140, h: 20 },
+      { kind: "case", x: 60, y: 120, w: 100, h: 20 },
+      { kind: "case", x: 260, y: 120, w: 100, h: 20 },
+      { kind: "case", x: 160, y: 180, w: 100, h: 20 },
+    ],
+    loot: [
+      { kind: "cash", name: "TILL", at: { x: 210, y: 70 }, amount: [400, 900], takeTime: 1.6, guard: "staff" },
+      { kind: "valuable", name: "DIAMOND CASE", at: { x: 110, y: 130 }, amount: [600, 1200], takeTime: 3, noise: 260, guard: "staff" },
+      { kind: "valuable", name: "WATCH CASE", at: { x: 310, y: 130 }, amount: [500, 1000], takeTime: 3, noise: 260, guard: "staff" },
+      { kind: "valuable", name: "GOLD CASE", at: { x: 210, y: 190 }, amount: [700, 1400], takeTime: 3, noise: 260, guard: "staff" },
+    ],
+    alarms: [{ at: { x: 170, y: 50 }, silent: true }],
+    cctv: [
+      { at: { x: 40, y: 36 }, angle: 0.7 },
+      { at: { x: 390, y: 36 }, angle: 2.4 },
+    ],
+    npcs: [
+      { role: "clerk", at: { x: 210, y: 50 }, facing: 1.57 },
+      { role: "guard", at: { x: 340, y: 220 }, route: [{ x: 340, y: 220 }, { x: 100, y: 230 }, { x: 340, y: 150 }] },
+      { role: "customer", at: { x: 240, y: 150 } },
+    ],
+    searchables: [],
+  },
+
+  residential: {
+    kind: "residential",
+    name: "RESIDENTIAL",
+    w: 280,
+    h: 240,
+    palette: "home",
+    doors: [
+      { side: "s", at: 140, width: 40, label: "FRONT" },
+      { side: "n", at: 200, width: 40, label: "BACK" },
+    ],
+    walls: [{ x: 140, y: 20, w: 20, h: 100 }],
+    props: [
+      { kind: "sofa", x: 40, y: 140, w: 80, h: 20 },
+      { kind: "table", x: 180, y: 120, w: 40, h: 40 },
+    ],
+    loot: [{ kind: "valuable", name: "JEWELLERY BOX", at: { x: 60, y: 50 }, amount: [150, 400], takeTime: 1.5, noise: 0, guard: "none" }],
+    alarms: [],
+    cctv: [],
+    npcs: [{ role: "resident", at: { x: 80, y: 180 } }],
+    searchables: [{ table: "drawer", name: "DRAWER", at: { x: 200, y: 50 } }],
+  },
+};

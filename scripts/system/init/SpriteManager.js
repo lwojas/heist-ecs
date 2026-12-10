@@ -11,7 +11,6 @@ export class SpriteManager {
     let existingSprite = this.entities.get(entity);
     if (existingSprite) {
       existingSprite.destroy();
-      console.log("Destroying sprite");
     }
     let position = entity.getComponent("Position") || { x: 100, y: 100 };
     // console.log(position);
@@ -23,7 +22,6 @@ export class SpriteManager {
 
     sprite.scale.setTo(spriteComponent.scale);
     sprite.fixedToCamera = spriteComponent.fixed;
-    console.log(entity.id, spriteComponent.fixed);
 
     spriteLayers[spriteComponent.layer].add(sprite);
 

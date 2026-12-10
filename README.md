@@ -116,3 +116,14 @@ Tests cover the logic that doesn't need Phaser: `PrefabFactory`, `EntityManager`
 - Level and prefab data live in JS files, not JSON, so they can use comments and imports but are not loaded at runtime.
 - The `EntityManager` rebuilds every system's entity list whenever a component is added or removed, so avoid adding/removing components in hot loops.
 - `EntityManager.removeEntity` removes an entity from the world and every system list, but the demo doesn't call it (`KillSystem` kills sprites but leaves the entity in the world). Call `initManager.killEntity(entity)` first if you also want its sprite destroyed.
+
+## HEIST prototype
+
+The default level is now `Heist` (`scripts/level-heist.js`); the ship demo is still registered as `Whiteroom` in `boot.js`.
+
+Controls: WASD move, Shift run, mouse aim, LMB shoot, RMB raise weapon (this is what intimidates), E interact (hold), R reload, Q precision mode, F2 debug overlay, R after game over to restart.
+
+- `scripts/heist-world.js` builds services, the city, entities and systems. `createHeistWorld({ headless: true })` runs without Phaser (used by `test/heist.sim.test.js`).
+- Data only: `scripts/data/heist/` (Roles, Establishments, CityLayout, Weapons, Wanted, LootTables, Prefabs). A new establishment is a template entry plus a line in `CityLayout.js`.
+- Components: `scripts/components/heist/`. Systems: `scripts/system/heist/`. Helpers: `scripts/system/utils/heist/`.
+- Engine changes: batched list refresh and `getEntityById` in `EntityManager`, `ServiceLocator.shutDown` now actually clears, `HealthComponent.maxHealth`.

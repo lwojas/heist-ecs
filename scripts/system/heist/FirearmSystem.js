@@ -1,0 +1,150 @@
+import { System } from "../System.js";
+import { HeistEvents } from "../../data/heist/HeistEvents.js";
+import { weapons, freeAimRegionOdds, SILENCER_NOISE_FACTOR } from "../../data/heist/Weapons.js";
+import { now, nav, emit, entityManager, isAlive, log } from "../utils/heist/world.js";
+import { applyDamage } from "../utils/heist/combat.js";
+import { pointSegment, dist } from "../utils/heist/geometry.js";
+import { random, pickWeighted } from "../utils/heist/rng.js";
+
+// One firearm implementation for everyone: the player, armed staff and police
+// all drive it through AimComponent.wantsFire + WeaponHolderComponent.
+export class FirearmSystem extends System {
+  constructor() {
+    super();
+    this.entities = this.entityManager.registerSystem(this, [
+      "WeaponHolderComponent",
+      "AimComponent",
+      "Position",
+      "ActorComponent",
+    ]);
+  }
+
+  update(dt) {
+    const t = now();
+    for (const shooter of this.entities) {
+      const holder = shooter.getComponent("WeaponHolderComponent");
+      const aim = shooter.getComponent("AimComponent");
+      holder.cooldown = Math.max(0, holder.cooldown - dt);
+      if (holder.reload > 0) {
+        holder.reload -= dt;
+        if (holder.reload <= 0) this.finishReload(holder);
+      }
+      const def = weapons[holder.weaponId];
+      // Only the player needs a fresh click per shot; AI fire is paced by cooldown
+      const isPlayer = shooter.hasComponent("PlayerComponent");
+      const wants = aim.wantsFire && (def?.auto || !isPlayer || !aim.fireHeld);
+      aim.fireHeld = aim.wantsFire;
+      if (!def || !wants || !isAlive(shooter)) continue;
+      if (shooter.getComponent("BodyComponent")?.handsDisabled) continue;
+      if (holder.reload > 0 || holder.cooldown > 0) continue;
+      if (holder.mag <= 0) {
+        this.startReload(holder);
+        continue;
+      }
+      this.fire(shooter, holder, aim, def, t);
+    }
+  }
+
+  startReload(holder) {
+    const def = weapons[holder.weaponId];
+    if (!def || holder.reload > 0 || holder.reserve <= 0 || holder.mag >= def.magSize) return;
+    holder.reload = def.reload;
+  }
+
+  finishReload(holder) {
+    const def = weapons[holder.weaponId];
+    if (!def) return;
+    const need = def.magSize - holder.mag;
+    const take = Math.min(need, holder.reserve);
+    holder.mag += take;
+    holder.reserve -= take;
+  }
+
+  fire(shooter, holder, aim, def, t) {
+    holder.mag--;
+    holder.cooldown = def.cooldown;
+    holder.raised = true;
+    holder.raisedUntil = t + 1.6;
+    const pos = shooter.getComponent("Position");
+    const actor = shooter.getComponent("ActorComponent");
+    const body = shooter.getComponent("BodyComponent");
+    if (body) body.lastCombatAt = t;
+
+    const precision = aim.forcedTargetId ? 0.25 : 1;
+    const muzzleX = pos.x + Math.cos(aim.angle) * 14;
+    const muzzleY = pos.y + Math.sin(aim.angle) * 14;
+    for (let i = 0; i < def.pellets; i++) {
+      const angle = aim.angle + (random() - 0.5) * 2 * def.spread * aim.spreadMult * precision;
+      this.trace(shooter, muzzleX, muzzleY, angle, def, aim);
+    }
+    const loudness = def.noise * (holder.silenced ? SILENCER_NOISE_FACTOR : 1);
+    emit(HeistEvents.SHOT, { shooterId: shooter.id, x: muzzleX, y: muzzleY, angle: aim.angle, weaponId: holder.weaponId, silenced: holder.silenced });
+    emit(HeistEvents.NOISE, { x: pos.x, y: pos.y, loudness, kind: "gunshot", sourceId: shooter.id });
+    void actor;
+  }
+
+  // Hitscan: walk the ray in short steps, stopping at walls and the first body
+  trace(shooter, x, y, angle, def, aim) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    let endX = x + dx * def.range;
+    let endY = y + dy * def.range;
+    const step = 8;
+    for (let d = 0; d < def.range; d += step) {
+      if (nav().isBlockedAt(x + dx * d, y + dy * d)) {
+        endX = x + dx * d;
+        endY = y + dy * d;
+        break;
+      }
+    }
+    let best = null;
+    let bestT = Infinity;
+    for (const e of entityManager().world) {
+      if (e === shooter) continue;
+      const hit = e.getComponent("HittableComponent");
+      const actor = e.getComponent("ActorComponent");
+      if (!hit && !actor) continue;
+      if (actor && !isAlive(e)) continue;
+      const ep = e.getComponent("Position");
+      if (!ep) continue;
+      // A driver is shielded by the car around them
+      if (e.hasComponent("PlayerComponent") && e.getComponent("PlayerComponent").inVehicle) continue;
+      const radius = (hit?.radius ?? actor.radius) + 2;
+      const seg = pointSegment(ep.x, ep.y, x, y, endX, endY);
+      if (seg.dist <= radius && seg.t < bestT) {
+        bestT = seg.t;
+        best = e;
+      }
+    }
+    if (best) {
+      const bp = best.getComponent("Position");
+      const at = dist(x, y, endX, endY) * bestT;
+      endX = x + dx * at;
+      endY = y + dy * at;
+      this.applyHit(shooter, best, def, aim);
+      void bp;
+    }
+    emit("G_TRACER", { x1: x, y1: y, x2: endX, y2: endY, hit: !!best });
+  }
+
+  applyHit(shooter, target, def, aim) {
+    const hittable = target.getComponent("HittableComponent");
+    if (target.hasComponent("ActorComponent")) {
+      let region;
+      if (aim.forcedTargetId === target.id && aim.forcedRegion && random() < 0.9) region = aim.forcedRegion;
+      else region = pickWeighted(freeAimRegionOdds).region;
+      applyDamage(target, shooter, region, def.damage);
+    } else if (hittable?.kind === "vehicle") {
+      const v = target.getComponent("VehicleComponent");
+      v.health -= def.damage * 0.6;
+      emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter.id, region: "vehicle", damage: def.damage });
+    } else if (hittable?.kind === "cctv") {
+      const health = target.getComponent("HealthComponent");
+      health.health -= def.damage;
+      if (health.health <= 0) {
+        target.getComponent("CCTVComponent").destroyed = true;
+        log("CCTV camera destroyed", "combat");
+      }
+    }
+  }
+}

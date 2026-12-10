@@ -1,4 +1,5 @@
 import { Whiteroom } from "./level-whiteroom.js";
+import { Heist } from "./level-heist.js";
 
 BasicGame.Boot = function (game) {};
 
@@ -39,7 +40,7 @@ BasicGame.Boot.prototype = {
     game.camera.roundPx = false; // stops the sprite from jittering.
     // game.camera.lerp = 0.5;
 
-    game.state.start("Whiteroom"); // Load the first level
+    game.state.start("Heist"); // Load the first level (use "Whiteroom" for the ship demo)
   },
 };
 
@@ -63,6 +64,7 @@ BasicGame.Boot.prototype = {
 window.onload = function () {
   game.state.add("Boot", BasicGame.Boot);
   game.state.add("Whiteroom", Whiteroom);
+  game.state.add("Heist", Heist);
   game.state.start("Boot");
 };
 
