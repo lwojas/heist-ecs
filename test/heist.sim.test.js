@@ -232,7 +232,7 @@ test("collar detonation ends the run", () => {
 });
 
 test("civilians who find a dead body call the police, and a wiped-out squad is replaced", () => {
-  const { world } = boot(13);
+  const { world, log } = boot(13);
   robCornerStore(world);
   lowerWeapon(world);
   teleportPlayer(world, 860, 880);
@@ -245,9 +245,476 @@ test("civilians who find a dead body call the police, and a wiped-out squad is r
   const sent = allReports()[0].getComponent("CrimeReportComponent");
   const before = sent.unitsSent;
   for (const o of officers) applyDamage(o, world.player, "head", 40);
+  const downAt = officers[0].getComponent("Position");
+  assert.ok(sent.leads.some((l) => l.kind === "officer_down" && Math.hypot(l.x - downAt.x, l.y - downAt.y) < 1), "officer down is radioed as a lead");
   // someone walking past sees the bodies / empty car and the squad gets replaced
   run(world, 40);
   assert.ok(sent.unitsSent > before, "replacement unit dispatched after the squad died");
   const bodyFacts = world.entityManager.world.flatMap((e) => e.getComponent("KnowledgeComponent")?.facts ?? []).filter((f) => f.type === "officer_down" || f.type === "body");
   assert.ok(bodyFacts.length > 0, "someone noticed the scene");
+  assert.ok(log.some((l) => /found (a body|a downed officer)/.test(l)), "the finder is named in the feed");
+});
+
+// ---- Sound propagation and investigation ----
+
+const { scoreReactions, chooseReaction, unexplainedSound } = await import("../scripts/system/utils/heist/decision.js");
+const { emit } = await import("../scripts/system/utils/heist/world.js");
+const { weapons } = await import("../scripts/data/heist/Weapons.js");
+
+const baseCtx = { canInvestigate: true, courage: 0.5, aggression: 0.1, compliance: 0.5, weights: {}, dist: 300, gunshot: 0.7 };
+const muffled = { t: 0, dist: 170, walls: 1, seen: false, estimate: { x: 0, y: 0 } };
+
+test("unexplained sounds need walls, distance and no line of sight", () => {
+  const ok = (s, o = {}) => unexplainedSound(s, { now: 0.2, ...o });
+  assert.ok(ok(muffled) > 0.9);
+  assert.equal(ok({ ...muffled, walls: 0 }), 0, "open-air shot is not ambiguous");
+  assert.equal(ok({ ...muffled, dist: 40 }), 0, "very close is immediate danger");
+  assert.equal(ok({ ...muffled, seen: true }), 0);
+  assert.equal(ok(muffled, { threatened: true }), 0);
+  assert.equal(unexplainedSound(muffled, { now: 20 }), 0, "stale");
+});
+
+test("the same gunshot means different things in different contexts", () => {
+  const pick = (ctx) => chooseReaction(scoreReactions(ctx).scores, "carryOn", 0.2);
+  assert.equal(pick({ ...baseCtx, unexplained: 0.95 }), "investigate");
+  assert.equal(pick({ ...baseCtx, unexplained: 0 }), "flee", "same shot in the open");
+  assert.notEqual(pick({ ...baseCtx, unexplained: 0.95, canInvestigate: false }), "investigate", "busy or already looked");
+  assert.equal(pick({ ...baseCtx, courage: 0.05, unexplained: 0.95 }), "flee", "a timid NPC still runs");
+});
+
+function pedestrianNear(world, x, y) {
+  return world.entityManager.world
+    .filter((e) => e.getComponent("ActorComponent")?.role === "pedestrian")
+    .sort((a, b) => Math.hypot(a.getComponent("Position").x - x, a.getComponent("Position").y - y) - Math.hypot(b.getComponent("Position").x - x, b.getComponent("Position").y - y))[0];
+}
+
+function shotAt(world, x, y) {
+  teleportPlayer(world, x, y);
+  emit(HeistEvents.NOISE, { x, y, loudness: weapons.pistol.noise, kind: "gunshot", sourceId: "player" });
+}
+
+test("a pedestrian outside investigates a muffled shot from inside a shop, finds nothing and carries on", () => {
+  const { world } = boot();
+  const ped = pedestrianNear(world, 300, 790);
+  ped.getComponent("PersonalityComponent").courage = 0.5;
+  const mind = ped.getComponent("MindComponent");
+  shotAt(world, 380, 620);
+  run(world, 0.6);
+  assert.equal(mind.state, "investigate");
+  assert.ok(!ped.getComponent("KnowledgeComponent").facts.some((f) => f.reported), "no phone call for an unexplained bang");
+  const target = mind.investigation;
+  const shot = ped.getComponent("KnowledgeComponent").lastHeardShot;
+  assert.ok(target && shot.estimate, "has a fuzzy estimate to head for");
+  assert.notDeepEqual({ x: target.x, y: target.y }, { x: 380, y: 620 }, "not told the exact source");
+  // The player leaves the area so nothing is discovered
+  teleportPlayer(world, 1500, 1500);
+  run(world, 12);
+  assert.equal(mind.state, "idle");
+  const facts = ped.getComponent("KnowledgeComponent").facts;
+  assert.ok(facts.length > 0 && facts.every((f) => f.dismissed), "the unexplained bang was written off after looking");
+});
+
+test("a shot in the open scares a nearby pedestrian instead of drawing them in", () => {
+  const { world } = boot();
+  const ped = pedestrianNear(world, 300, 790);
+  ped.getComponent("PersonalityComponent").courage = 0.5;
+  shotAt(world, 300, 880);
+  run(world, 1);
+  assert.notEqual(ped.getComponent("MindComponent").state, "investigate");
+  assert.notEqual(ped.getComponent("MindComponent").state, "idle");
+});
+
+test("investigating NPCs react to what they actually see: an armed player ends the investigation", () => {
+  const { world } = boot();
+  const ped = pedestrianNear(world, 300, 790);
+  ped.getComponent("PersonalityComponent").courage = 0.5;
+  const mind = ped.getComponent("MindComponent");
+  shotAt(world, 380, 620);
+  run(world, 0.6);
+  assert.equal(mind.state, "investigate");
+  const pp = ped.getComponent("Position");
+  teleportPlayer(world, pp.x + 80, pp.y);
+  ped.getComponent("MoveComponent").facing = 0;
+  threaten(world, ped, 2);
+  assert.notEqual(mind.state, "investigate");
+  assert.notEqual(mind.state, "idle");
+});
+
+// ---- Police pressure after carnage ----
+
+const { fileReport, addLead, pressurePoint } = await import("../scripts/system/utils/heist/reports.js");
+
+test("a dead officer becomes a lead: the search moves to it and spreads along the trail", () => {
+  const { world } = boot();
+  const report = fileReport({ source: "witness", facts: [{ type: "robbery", how: "saw", x: 380, y: 620, t: 0, perpId: "player", tags: [], severity: 0.8 }], establishmentId: "corner_store" });
+  const r = report.getComponent("CrimeReportComponent");
+  const first = { x: 380, y: 620 };
+  run(world, 20);
+  addLead(r, 700, 800, world.clock.now, "officer_down");
+  addLead(r, 900, 800, world.clock.now + 5, "officer_down");
+  assert.deepEqual({ x: pressurePoint(r).x, y: pressurePoint(r).y }, { x: 900, y: 800 }, "freshest lead wins");
+  r.searchRadius = 180;
+  world.systems.police.buildSearchPoints(r);
+  const far = r.searchPoints.filter((p) => Math.hypot(p.x - first.x, p.y - first.y) > 400);
+  const ahead = r.searchPoints.filter((p) => p.x > 1000);
+  assert.ok(far.length >= 4, "the search is anchored on the new carnage, not the old scene");
+  assert.ok(ahead.length >= 1, "points are projected ahead of the trail");
+  assert.ok(r.searchPoints.some((p) => Math.hypot(p.x - 900, p.y - 800) > 180 * 1.2), "wider than the old tight ring");
+});
+
+// ---- Police behaviour fixes ----
+
+const { spawn } = await import("../scripts/system/utils/heist/world.js");
+
+function squadOnScene(seed = 13) {
+  const { world } = boot(seed);
+  robCornerStore(world);
+  lowerWeapon(world);
+  teleportPlayer(world, 860, 880);
+  let officers = [];
+  for (let i = 0; i < 90 / DT && officers.length < 2; i++) {
+    world.step(DT);
+    officers = police(world);
+  }
+  assert.ok(officers.length >= 2, "squad arrived");
+  return { world, officers };
+}
+
+test("police shots pass through other police", () => {
+  const { world, officers } = squadOnScene();
+  const [a, b] = officers;
+  const pa = a.getComponent("Position");
+  const pb = b.getComponent("Position");
+  pb.x = pa.x + 80;
+  pb.y = pa.y;
+  const hp = b.getComponent("HealthComponent").health;
+  const aim = a.getComponent("AimComponent");
+  aim.angle = 0;
+  for (let i = 0; i < 20; i++) world.systems.firearm.trace(a, pa.x, pa.y, 0, weapons.pistol, aim);
+  assert.equal(b.getComponent("HealthComponent").health, hp, "no friendly fire");
+  // while the player in the same line is still hit
+  const pp = world.player.getComponent("Position");
+  pp.x = pa.x + 160;
+  pp.y = pa.y;
+  const php = world.player.getComponent("HealthComponent").health;
+  for (let i = 0; i < 20; i++) world.systems.firearm.trace(a, pa.x, pa.y, 0, { ...weapons.pistol, range: 400 }, aim);
+  assert.ok(world.player.getComponent("HealthComponent").health < php, "the player behind them is still hittable");
+});
+
+test("a police car wedged against a building backs out, then lets the officers out", () => {
+  const { world } = boot();
+  // Drives north into the corner store's south wall (y 760)
+  spawn(
+    "vehicle",
+    {
+      Position: { x: 300, y: 830 },
+      SpriteComponent: { spriteKey: "car_police", layer: "fg1" },
+      VehicleComponent: { kind: "police", health: 220, angle: -Math.PI / 2, cargo: [{ weaponId: "pistol", speed: 1, magSize: 7 }, { weaponId: "pistol", speed: 1, magSize: 7 }], unit: 99, speedMult: 1 },
+      InteractableComponent: { enabled: false },
+    },
+    "unit_99",
+  );
+  const car = world.entityManager.getEntityById("unit_99");
+  const v = car.getComponent("VehicleComponent");
+  v.path = [{ x: 300, y: 700 }];
+  run(world, 20);
+  assert.equal(v.cargo.length, 0, "stuck car gave up and the officers got out instead of idling forever");
+  assert.ok(v.recoveries >= 1, "it tried to back out first");
+});
+
+const reportOf = (world, officer) =>
+  world.entityManager.getEntityById(officer.getComponent("PoliceTaskComponent").reportId).getComponent("CrimeReportComponent");
+
+// Put the whole team into the hunt posture around a point, the way a radio call would
+function startHunt(world, officers, target) {
+  const report = reportOf(world, officers[0]);
+  report.leads = [];
+  report.lastKnown = { ...target, t: world.clock.now };
+  report.hostileAt = world.clock.now;
+  world.systems.police.setPosture(report, "hunt", world.clock.now);
+  return report;
+}
+
+test("a hunting team fans out and sweeps instead of hovering, then returns to the scene phase", () => {
+  const { world, officers } = squadOnScene();
+  const target = { x: 860, y: 700 };
+  teleportPlayer(world, 1500, 1500); // well out of sight: nobody makes contact
+  const report = startHunt(world, officers, target);
+  const seen = officers.map(() => []);
+  for (let i = 0; i < 25 / DT; i++) {
+    world.step(DT);
+    officers.forEach((o, k) => {
+      const p = o.getComponent("Position");
+      seen[k].push(Math.hypot(p.x - target.x, p.y - target.y));
+    });
+  }
+  officers.forEach((o, k) => {
+    assert.equal(o.getComponent("PoliceTaskComponent").mode, "hunt", "everyone follows the team posture");
+    assert.ok(Math.max(...seen[k].slice(-400)) > 100, `officer ${k} swept away from the target, not hovering on it`);
+  });
+  run(world, 25);
+  assert.equal(report.posture, "scene", "no contact: the hunt ends");
+  officers.forEach((o) => assert.equal(o.getComponent("PoliceTaskComponent").mode === "hunt", false));
+});
+
+test("officers standing on the same spot are pushed apart", () => {
+  const { world, officers } = squadOnScene();
+  const [a, b] = officers;
+  const pa = a.getComponent("Position");
+  const pb = b.getComponent("Position");
+  startHunt(world, officers, { x: pa.x, y: pa.y });
+  for (const o of officers) o.getComponent("PoliceTaskComponent").slotAngle = 0; // identical slots
+  pb.x = pa.x + 2;
+  pb.y = pa.y;
+  run(world, 3);
+  assert.ok(Math.hypot(pa.x - pb.x, pa.y - pb.y) > 20, "no stacking");
+});
+
+test("killing an officer puts the partner and later units into the hunt, not a stale search", () => {
+  const { world, officers } = squadOnScene();
+  const [victim, partner] = officers;
+  const report = reportOf(world, partner);
+  assert.equal(report.posture, "scene");
+  applyDamage(victim, world.player, "head", 100);
+  run(world, 0.5);
+  assert.equal(report.posture, "hunt");
+  assert.equal(partner.getComponent("PoliceTaskComponent").mode, "hunt");
+  assert.ok(partner.getComponent("WeaponHolderComponent").raised, "weapons up");
+  const vp = victim.getComponent("Position");
+  assert.ok(report.leads.some((l) => l.kind === "officer_down" && Math.hypot(l.x - vp.x, l.y - vp.y) < 1));
+});
+
+test("once one officer identifies the suspect the whole team pursues, and colleagues' gunfire doesn't redirect them", () => {
+  const { world, officers } = squadOnScene();
+  const report = reportOf(world, officers[0]);
+  // One officer positively identifies the player
+  const o = officers[0];
+  const op = o.getComponent("Position");
+  teleportPlayer(world, op.x + 90, op.y);
+  const holder = world.player.getComponent("WeaponHolderComponent");
+  holder.raised = true;
+  holder.raisedUntil = 1e9;
+  for (let i = 0; i < 6 / DT && report.posture !== "pursue"; i++) {
+    o.getComponent("MoveComponent").facing = 0; // watching the player
+    world.step(DT);
+  }
+  assert.equal(report.posture, "pursue");
+  world.step(DT);
+  for (const officer of officers) {
+    const task = officer.getComponent("PoliceTaskComponent");
+    assert.equal(task.mode, "pursue", "every officer follows the posture");
+    assert.ok(!/GUNSHOT|SEARCHING AREA|RESPONDING/.test(task.label), `consistent label (${task.label})`);
+  }
+  // A colleague firing doesn't make the others "investigate a gunshot"
+  emit(HeistEvents.NOISE, { x: op.x, y: op.y, loudness: 500, kind: "gunshot", sourceId: o.id });
+  run(world, 1);
+  officers.forEach((officer) => assert.equal(officer.getComponent("PoliceTaskComponent").mode, "pursue"));
+});
+
+test("no CCTV review is announced unless a working camera recorded something", () => {
+  const { world, officers } = squadOnScene();
+  const report = reportOf(world, officers[0]);
+  report.cctvReviewed = false;
+  const modes = new Set();
+  for (let i = 0; i < 40 / DT; i++) {
+    world.step(DT);
+    for (const o of officers) {
+      const t = o.getComponent("PoliceTaskComponent");
+      if (t.mode === "question" && t.action === "cctv") modes.add("cctv");
+    }
+  }
+  const est = world.entityManager.getEntityById(report.establishmentId);
+  const footage = world.systems.police.hasFootage(est);
+  assert.equal(modes.has("cctv"), footage, "CCTV review happens only when there is footage");
+});
+
+test("police called about a killing inside a shop search that shop first, and stay near it", () => {
+  const { world, log } = boot();
+  const inside = world.entityManager.world.filter((e) => e.getComponent("MindComponent")?.establishmentId === "petrol");
+  teleportPlayer(world, 1130, 570);
+  for (const e of inside) applyDamage(e, world.player, "head", 100);
+  emit(HeistEvents.NOISE, { x: 1130, y: 570, loudness: weapons.pistol.noise, kind: "gunshot", sourceId: "player" });
+  const b = { x: 1000, y: 480, w: 260, h: 180 };
+  let enteredBuilding = false;
+  let farthest = 0;
+  for (let i = 0; i < 75 / DT; i++) {
+    world.step(DT);
+    for (const o of police(world)) {
+      const p = o.getComponent("Position");
+      if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) enteredBuilding = true;
+      farthest = Math.max(farthest, Math.hypot(p.x - (b.x + b.w / 2), p.y - (b.y + b.h / 2)));
+    }
+  }
+  assert.ok(allReports().length >= 1, `reported: ${log.join(" | ")}`);
+  assert.equal(allReports()[0].getComponent("CrimeReportComponent").establishmentId, "petrol", "building inferred from the evidence");
+  assert.ok(enteredBuilding, "the first unit went inside");
+  assert.ok(farthest < 520, `first search stayed near the scene (farthest ${Math.round(farthest)}px)`);
+});
+
+test("repeat calls about the same body raise urgency, not the wanted level or unit count", () => {
+  const { world } = boot();
+  const wanted = world.player.getComponent("WantedComponent");
+  const body = (x, y) => [{ type: "body", how: "saw", x, y, t: world.clock.now, perpId: null, tags: [], severity: 0.7 }];
+  const first = fileReport({ source: "witness", facts: body(1100, 704), reporterName: "A" });
+  const r = first.getComponent("CrimeReportComponent");
+  const heat = wanted.heat;
+  for (const [i, who] of ["B", "C", "D", "E", "F", "G"].entries()) {
+    fileReport({ source: "witness", facts: body(1100 + i * 4, 704), reporterName: who });
+  }
+  assert.equal(wanted.heat, heat, "same evidence does not add heat");
+  assert.ok(r.urgency >= 1 && r.corroborations === 6);
+  fileReport({ source: "witness", facts: body(1100, 880), reporterName: "H" });
+  assert.ok(wanted.heat > heat, "a body somewhere new is new information");
+  run(world, 60);
+  assert.ok(r.unitsSent <= 1, `one body, one unit (sent ${r.unitsSent})`);
+});
+
+test("urgent reports make officers near the scene identify the player faster", () => {
+  const { world, officers } = squadOnScene();
+  const o = officers[0];
+  const task = o.getComponent("PoliceTaskComponent");
+  const r = world.entityManager.getEntityById(task.reportId).getComponent("CrimeReportComponent");
+  const time = (urgency) => {
+    r.urgency = urgency;
+    task.ident = 0;
+    task.identified = false;
+    const pp = o.getComponent("Position");
+    teleportPlayer(world, pp.x + 60, pp.y);
+    lowerWeapon(world);
+    const appearance = world.player.getComponent("AppearanceComponent");
+    const saved = [...appearance.tags];
+    appearance.tags.length = 0; // no description match: only proximity to the scene counts
+    let ticks = 0;
+    while (!task.identified && ticks < 600) {
+      world.systems.police.identify(o, task, r, world.player, world.player.getComponent("WantedComponent"), DT, 60, false, false, world.clock.now);
+      ticks++;
+    }
+    appearance.tags.push(...saved);
+    return ticks;
+  };
+  assert.ok(time(1) < time(0), "urgent reports zero in faster");
+});
+
+test("an officer reviewing CCTV is labelled as such, not as questioning a witness", () => {
+  const { world, officers } = squadOnScene();
+  const task = officers[0].getComponent("PoliceTaskComponent");
+  task.mode = "question";
+  task.action = "cctv";
+  task.timer = 4;
+  world.step(DT);
+  assert.equal(task.label, "REVIEWING CCTV");
+});
+
+function assignWitness(world, officer, witness) {
+  const task = officer.getComponent("PoliceTaskComponent");
+  const op = officer.getComponent("Position");
+  const spot = world.nav.nearestFree(op.x + 110, op.y);
+  const wp = witness.getComponent("Position");
+  wp.x = spot.x;
+  wp.y = spot.y;
+  task.mode = "question";
+  task.action = "witness";
+  task.witnessId = witness.id;
+  task.questionStart = world.clock.now;
+  task.timer = 2;
+  task.target = null;
+  return task;
+}
+
+test("a fleeing witness stops when an officer addresses them and gives a statement", () => {
+  const { world, officers } = squadOnScene();
+  const witness = pedestrianNear(world, 300, 790);
+  witness.getComponent("KnowledgeComponent").facts.push({ id: "f_t", type: "body", how: "saw", x: 0, y: 0, t: 0, perpId: null, tags: [], weaponId: null, severity: 0.7, reported: false });
+  const mind = witness.getComponent("MindComponent");
+  const task = assignWitness(world, officers[0], witness);
+  const report = world.entityManager.getEntityById(task.reportId).getComponent("CrimeReportComponent");
+  // Mid-flight panic
+  mind.state = "flee";
+  mind.reaction = "flee";
+  mind.since = world.clock.now;
+  const states = new Set();
+  for (let i = 0; i < 6 / DT; i++) {
+    world.step(DT);
+    states.add(mind.state);
+  }
+  assert.ok(states.has("answer"), `witness stopped to answer (saw ${[...states]})`);
+  assert.ok(report.questioned.includes(witness.id), "statement taken");
+});
+
+test("an armed civilian approached by police is flagged as a suspect, not questioned", () => {
+  const { world, officers } = squadOnScene();
+  const person = pedestrianNear(world, 300, 790);
+  const task = assignWitness(world, officers[0], person);
+  const report = world.entityManager.getEntityById(task.reportId).getComponent("CrimeReportComponent");
+  const mind = person.getComponent("MindComponent");
+  mind.state = "fight";
+  mind.nextThink = 1e9;
+  const urgency = report.urgency;
+  run(world, 1);
+  assert.ok(report.leads.some((l) => l.kind === "suspect"), "suspect lead recorded");
+  assert.ok(report.urgency > urgency);
+  assert.notEqual(mind.state, "answer");
+});
+
+// ---- Panic ceiling, body curiosity, police reassurance ----
+
+const { assessDanger } = await import("../scripts/system/utils/heist/decision.js");
+
+test("a gunshot in the open scares a pedestrian, but panic resets once nothing is dangerous for a minute", () => {
+  const { world } = boot();
+  const ped = pedestrianNear(world, 300, 790);
+  ped.getComponent("PersonalityComponent").courage = 0.2;
+  const mind = ped.getComponent("MindComponent");
+  shotAt(world, 300, 880);
+  teleportPlayer(world, 1500, 1500);
+  run(world, 3);
+  assert.ok(["flee", "hide", "freeze", "report"].includes(mind.state), `panicked (${mind.state})`);
+  run(world, 90);
+  assert.ok(!["flee", "hide", "freeze"].includes(mind.state), `calmed down (${mind.state})`);
+  assert.equal(mind.fear < 0.2, true);
+});
+
+test("witnessed violence fades from memory instead of counting forever", () => {
+  const dangerAt = (violence) => assessDanger({ dist: 400, violence });
+  assert.ok(dangerAt(1) > dangerAt(0.3));
+  assert.equal(dangerAt(0), 0);
+});
+
+test("police nearby lower danger, but much less when you're being aimed at", () => {
+  const base = { dist: 200, gunshot: 0.8, violence: 0.8 };
+  assert.ok(assessDanger({ ...base, police: 1 }) < assessDanger({ ...base, police: 0 }) * 0.6);
+  const aimedNo = assessDanger({ dist: 100, aimed: true, police: 0 });
+  const aimedPolice = assessDanger({ dist: 100, aimed: true, police: 1 });
+  assert.ok(aimedPolice > aimedNo * 0.7, "a gun in your face is still scary");
+});
+
+test("seeing a body draws NPCs to hover around it at a distance instead of panicking", () => {
+  const { world } = boot();
+  teleportPlayer(world, 1500, 1500);
+  const ped = pedestrianNear(world, 300, 790);
+  ped.getComponent("PersonalityComponent").courage = 0.5;
+  const mind = ped.getComponent("MindComponent");
+  const body = world.nav.nearestFree(300, 900);
+  ped.getComponent("KnowledgeComponent").facts.push({ id: "f_body", type: "body", how: "saw", x: body.x, y: body.y, t: 0, perpId: null, tags: [], weaponId: null, severity: 0, reported: true });
+  let gawked = false;
+  let nearest = Infinity;
+  let farthest = 0;
+  const states = new Set();
+  for (let i = 0; i < 40 / DT; i++) {
+    world.step(DT);
+    states.add(mind.state);
+    if (mind.state === "gawk" && mind.gawk?.settled) {
+      gawked = true;
+      const p = ped.getComponent("Position");
+      const d = Math.hypot(p.x - body.x, p.y - body.y);
+      nearest = Math.min(nearest, d);
+      farthest = Math.max(farthest, d);
+    }
+  }
+  assert.ok(gawked, `went to look (saw ${[...states]})`);
+  assert.ok(![...states].some((s) => ["flee", "hide", "freeze"].includes(s)), "no panic over a body");
+  assert.ok(nearest > 90 && farthest < 280, `hovers at a distance (${Math.round(nearest)}-${Math.round(farthest)}px)`);
+  run(world, 120);
+  assert.equal(mind.state === "gawk", false, "eventually goes back to their routine");
+  assert.ok(mind.gawked.has("f_body"), "does not return to the same body");
 });

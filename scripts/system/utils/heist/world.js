@@ -18,6 +18,11 @@ export function log(text, kind = "info") {
   emit(HeistEvents.LOG, { text, kind });
 }
 
+// Developer trace, only printed while the F2 debug overlay is on
+export function trace(text) {
+  if (svc("Debug").enabled) console.log(`[heist ${now().toFixed(1)}s] ${text}`);
+}
+
 // Creates an entity from a prefab type at runtime. Component refreshes are
 // batched so a whole police unit costs a single list rebuild.
 export function spawn(type, components = {}, uniqueId) {

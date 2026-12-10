@@ -148,4 +148,6 @@ Enter a shop, hold right click on the clerk until "HANDS UP" appears, hold E at 
 - Components: `scripts/components/heist/`. Systems: `scripts/system/heist/`. Helpers: `scripts/system/utils/heist/`.
 - Engine changes: batched list refresh and `getEntityById` in `EntityManager`, `ServiceLocator.shutDown` now actually clears, `HealthComponent.maxHealth`.
 
+**NPC and police behaviour (states, logic, tuning): see [BEHAVIOUR.md](BEHAVIOUR.md).**
+
 **Contributing: see [AGENTS.md](AGENTS.md)** for design rules, how to add components, systems, roles and establishments, style rules and gotchas.

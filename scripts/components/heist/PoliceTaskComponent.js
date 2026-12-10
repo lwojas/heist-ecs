@@ -1,7 +1,8 @@
 export class PoliceTaskComponent {
   constructor(entity, data = {}) {
     this.entity = entity;
-    this.mode = data.mode ?? "idle"; // idle | investigate | search | question | pursue | lose | stand_down
+    // Follows the report's team posture. scene: investigate | search | question. Otherwise hunt | pursue | stand_down
+    this.mode = data.mode ?? "idle";
     this.reportId = data.reportId ?? null;
     this.queue = []; // search points still to visit
     this.target = null;

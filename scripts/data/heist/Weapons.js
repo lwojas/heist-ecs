@@ -10,7 +10,7 @@ export const weapons = {
     magSize: 7,
     spread: 0.035,
     range: 560,
-    noise: 620,
+    noise: 520,
     reload: 1.1,
   },
   shotgun: {
@@ -22,7 +22,7 @@ export const weapons = {
     magSize: 5,
     spread: 0.16,
     range: 340,
-    noise: 760,
+    noise: 650,
     reload: 1.8,
   },
   smg: {
@@ -34,7 +34,7 @@ export const weapons = {
     magSize: 25,
     spread: 0.09,
     range: 480,
-    noise: 560,
+    noise: 480,
     reload: 1.5,
   },
 };

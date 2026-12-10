@@ -1,4 +1,5 @@
 import { clamp } from "./geometry.js";
+import { panicConfig } from "../../../data/heist/Panic.js";
 
 // Pure reaction scoring: no entities, no Phaser. The same function serves
 // every civilian role; roles differ only in the numbers they pass in.
@@ -10,9 +11,26 @@ import { clamp } from "./geometry.js";
 //   dist,             distance to the player
 //   seesArmed,        can currently see the player holding a weapon up
 //   gunshot,          0..1 how recently/strongly they heard shooting
-//   seenViolence, hurt (0..1), hasCover, surprise (0..1), noise
+//   violence (0..1, fades), hurt (0..1), hasCover, surprise (0..1), noise
+//   police (0..1) nearby officers calm people; canGawk/gawking: a body to hover around
+//   unexplained,      0..1 a heard sound with no visible cause (see unexplainedSound)
+//   canInvestigate,   idle and hasn't already looked into this sound, or already investigating it
 // }
-export const REACTIONS = ["carryOn", "comply", "flee", "freeze", "hide", "fight"];
+export const REACTIONS = ["carryOn", "comply", "flee", "freeze", "hide", "fight", "investigate", "gawk"];
+
+const SOUND_MEMORY = 12; // seconds a heard sound stays relevant
+const CLOSE_SOUND = 90; // closer than this is never "somewhere over there"
+
+// Interpretation of a perceived sound: how much it reads as "something happened
+// out of sight" rather than "I am in danger". Behind walls, not seen and not on
+// top of the listener. Zero when the NPC has a direct threat to deal with.
+export function unexplainedSound(sound, { now, threatened = false }) {
+  if (!sound?.estimate || threatened) return 0;
+  const age = now - sound.t;
+  if (age > SOUND_MEMORY) return 0;
+  if (sound.seen || sound.walls < 1 || sound.dist < CLOSE_SOUND) return 0;
+  return 1 - age / SOUND_MEMORY;
+}
 
 export function assessDanger(ctx) {
   const prox = clamp(1 - ctx.dist / 450, 0, 1);
@@ -20,10 +38,13 @@ export function assessDanger(ctx) {
   if (ctx.aimed) danger += 0.55 + 0.45 * prox;
   else if (ctx.recentAim) danger += 0.5 * ctx.recentAim;
   if (ctx.seesArmed) danger += 0.55 * (0.4 + 0.6 * prox);
-  danger += (ctx.gunshot ?? 0) * 0.5;
-  if (ctx.seenViolence) danger += 0.35;
+  // A muffled bang out of sight alarms less than shooting in the open
+  danger += (ctx.gunshot ?? 0) * 0.5 * (1 - 0.6 * (ctx.unexplained ?? 0));
+  danger += 0.35 * (ctx.violence ?? 0);
   danger += (ctx.hurt ?? 0) * 0.4;
-  return clamp(danger, 0, 1.5);
+  // Police nearby reassure, though much less with a gun pointed at you
+  const calm = ctx.aimed ? panicConfig.policeCalmWhenAimed : panicConfig.policeCalm;
+  return clamp(danger * (1 - calm * (ctx.police ?? 0)), 0, 1.5);
 }
 
 export function scoreReactions(ctx) {
@@ -39,10 +60,20 @@ export function scoreReactions(ctx) {
     freeze: 0,
     hide: 0,
     fight: 0,
+    investigate: 0,
+    gawk: 0,
   };
 
+  // Curiosity rides on courage: the brave go and look, the timid run
+  scores.investigate = ctx.canInvestigate ? (ctx.unexplained ?? 0) * (0.35 + 0.9 * ctx.courage) : 0;
+
+  // Curious about a body: drift over and hover at a distance, unless something is actually dangerous
+  if (ctx.canGawk || ctx.gawking) {
+    scores.gawk = (0.6 + panicConfig.gawkCourageWeight * ctx.courage) * (1 - clamp(danger * 2, 0, 1));
+  }
+
   if (ctx.aimed) {
-    scores.comply = ctx.compliance * 1.2 + 0.35 * prox + 0.2 - (ctx.seenViolence ? 0.1 : 0);
+    scores.comply = ctx.compliance * 1.2 + 0.35 * prox + 0.2 - 0.1 * (ctx.violence ?? 0);
   } else if (ctx.recentAim) {
     // Still shaken after being held at gunpoint: they keep their hands where they are
     scores.comply = ctx.recentAim * (0.4 + 0.9 * ctx.compliance);
@@ -53,7 +84,7 @@ export function scoreReactions(ctx) {
   scores.flee =
     (1 - ctx.courage) * (0.55 + 0.5 * danger) +
     danger * 0.25 +
-    (ctx.gunshot ?? 0) * 0.3 -
+    (ctx.gunshot ?? 0) * 0.3 * (1 - 0.6 * (ctx.unexplained ?? 0)) -
     (ctx.aimed && ctx.dist < 160 ? 0.35 * ctx.compliance : 0) +
     noise;
 
@@ -62,7 +93,7 @@ export function scoreReactions(ctx) {
 
   scores.hide =
     (1 - ctx.courage) * 0.45 * danger * (ctx.hasCover ? 1 : 0.3) +
-    (ctx.seenViolence ? 0.25 : 0) -
+    0.25 * (ctx.violence ?? 0) -
     (ctx.aimed ? 0.3 : 0);
 
   if (ctx.armed) {

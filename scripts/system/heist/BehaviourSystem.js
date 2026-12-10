@@ -1,6 +1,7 @@
 import { System } from "../System.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { panicConfig } from "../../data/heist/Panic.js";
 import { now, getPlayer, isAlive, nav, log, entityManager, emit } from "../utils/heist/world.js";
 import { canSeePoint } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
@@ -8,12 +9,18 @@ import { fileReport } from "../utils/heist/reports.js";
 import { dist, angleTo } from "../utils/heist/geometry.js";
 import { random, randRange } from "../utils/heist/rng.js";
 
+const INVESTIGATE_TIMEOUT = 25; // give up reaching the spot
+const INVESTIGATE_LOOK_SECONDS = 3.5; // time spent looking around on arrival
+
 const LABELS = {
   comply: "HANDS UP",
   flee: "FLEEING",
   freeze: "FROZEN",
   hide: "HIDING",
   fight: "ENGAGING",
+  investigate: "INVESTIGATING",
+  answer: "TALKING TO POLICE",
+  gawk: "WATCHING",
 };
 
 // Carries out whatever ReactionSystem chose. Every civilian role runs the same
@@ -69,12 +76,29 @@ export class BehaviourSystem extends System {
         case "report":
           this.report(npc, t, dt);
           break;
+        case "investigate":
+          this.investigate(npc, t);
+          break;
+        case "gawk":
+          this.gawk(npc, t);
+          break;
+        case "answer":
+          stopMoving(npc);
+          if (holder) holder.raised = false;
+          mind.handsUp = false;
+          this.faceHeldBy(npc, mind);
+          break;
         default:
           if (holder) holder.raised = false;
           this.routine(npc, t);
       }
       this.setLabel(npc, this.labelFor(npc));
     }
+  }
+
+  faceHeldBy(npc, mind) {
+    const officer = mind.heldBy ? entityManager().getEntityById(mind.heldBy) : null;
+    if (officer) faceToward(npc, ...this.xy(officer));
   }
 
   xy(entity) {
@@ -161,6 +185,67 @@ export class BehaviourSystem extends System {
       const seen = npc.getComponent("KnowledgeComponent").lastSeen.player;
       if (seen) setGoal(npc, seen.x, seen.y);
     }
+  }
+
+  // Drift to a vantage point and hover there watching the body, shifting about now and then
+  gawk(npc, t) {
+    const mind = npc.getComponent("MindComponent");
+    const g = mind.gawk;
+    const holder = npc.getComponent("WeaponHolderComponent");
+    if (holder) holder.raised = false;
+    if (!g || g.done) return;
+    const pos = npc.getComponent("Position");
+    if (t > g.until) {
+      g.done = true;
+      return;
+    }
+    if (dist(pos.x, pos.y, g.spot.x, g.spot.y) > 12 && !g.settled) {
+      const pf = npc.getComponent("PathFollowComponent");
+      setGoal(npc, g.spot.x, g.spot.y);
+      if (pf.arrived && g.issued) g.settled = true; // unreachable or there
+      g.issued = true;
+      return;
+    }
+    g.settled = true;
+    stopMoving(npc);
+    faceToward(npc, g.x, g.y);
+    // Hovering: a small shuffle every so often so they don't stand like statues
+    g.nextShuffle ??= t + randRange(4, 9);
+    if (t > g.nextShuffle) {
+      g.nextShuffle = t + randRange(4, 9);
+      const a = random() * Math.PI * 2;
+      const p = nav().nearestFree(g.spot.x + Math.cos(a) * 30, g.spot.y + Math.sin(a) * 30);
+      if (p && dist(p.x, p.y, g.x, g.y) >= panicConfig.gawkRange[0] * 0.9 && nav().lineClear(p.x, p.y, g.x, g.y)) g.spot = p;
+      g.settled = false;
+      g.issued = false;
+    }
+  }
+
+  // Walk to where the sound seemed to come from, then look around. What they see
+  // while doing so is handled by InformationSystem/ReactionSystem like anything else.
+  investigate(npc, t) {
+    const mind = npc.getComponent("MindComponent");
+    const inv = mind.investigation;
+    const holder = npc.getComponent("WeaponHolderComponent");
+    if (holder) holder.raised = false;
+    if (!inv) return;
+    const pos = npc.getComponent("Position");
+    if (inv.arrivedAt === null) {
+      setGoal(npc, inv.x, inv.y);
+      const pf = npc.getComponent("PathFollowComponent");
+      const there = dist(pos.x, pos.y, inv.x, inv.y) < 40 || pf.arrived;
+      if (there || t - inv.startedAt > INVESTIGATE_TIMEOUT) {
+        inv.arrivedAt = t;
+        inv.lookFrom = npc.getComponent("MoveComponent").facing;
+        stopMoving(npc);
+      }
+      return;
+    }
+    stopMoving(npc);
+    const k = t - inv.arrivedAt;
+    const a = inv.lookFrom + Math.sin(k * 1.8) * 1.4;
+    faceToward(npc, pos.x + Math.cos(a) * 50, pos.y + Math.sin(a) * 50);
+    if (k > INVESTIGATE_LOOK_SECONDS) inv.done = true;
   }
 
   routine(npc, t) {
@@ -259,6 +344,7 @@ export class BehaviourSystem extends System {
   labelFor(npc) {
     const mind = npc.getComponent("MindComponent");
     if (mind.state === "report") return mind.callTimer < 0.01 ? "" : "CALLING POLICE";
+    if (now() < mind.noticeUntil) return mind.noticeText;
     return LABELS[mind.state] ?? "";
   }
 

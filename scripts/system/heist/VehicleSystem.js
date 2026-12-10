@@ -8,6 +8,9 @@ import { weapons } from "../../data/heist/Weapons.js";
 const ACCEL = 300;
 const BRAKE = 460;
 const FRICTION = 130;
+const STUCK_SECONDS = 2.5; // no progress toward the destination for this long = wedged
+const REVERSE_SECONDS = 1.1;
+const MAX_RECOVERIES = 2; // reverse attempts before the officers just get out
 
 // Vehicles are ordinary entities. This system drives the player's car,
 // runs police autopilot, applies damage effects and handles abandonment.
@@ -100,8 +103,29 @@ export class VehicleSystem extends System {
       this.unload(car, v, pos);
       return { throttle: 0, steer: 0, done: false };
     }
+    const t = now();
     const want = Math.atan2(target.y - pos.y, target.x - pos.x);
     const diff = angleDiff(v.angle, want);
+    // Wedged against a building: back out a couple of times, then give up and let
+    // the officers walk the rest rather than sit in the car
+    if (t < (v.reverseUntil ?? 0)) return { throttle: -1, steer: -clamp(diff * 2.5, -1, 1), done: false };
+    const last = v.path[v.path.length - 1];
+    const left = dist(pos.x, pos.y, last.x, last.y);
+    if (!v.progress || left < v.progress.best - 15) v.progress = { best: left, at: t };
+    else if (t - v.progress.at > STUCK_SECONDS) {
+      v.recoveries = (v.recoveries ?? 0) + 1;
+      v.progress = { best: left, at: t };
+      if (v.recoveries <= MAX_RECOVERIES) v.reverseUntil = t + REVERSE_SECONDS;
+      else if (v.leaving) {
+        despawn(car);
+        return { throttle: 0, steer: 0, done: true };
+      } else {
+        v.arrived = true;
+        v.speed = 0;
+        this.unload(car, v, pos);
+        return { throttle: 0, steer: 0, done: false };
+      }
+    }
     return { throttle: Math.abs(diff) > 1.1 ? 0.25 : 1, steer: clamp(diff * 2.5, -1, 1), done: false };
   }
 

@@ -97,6 +97,7 @@ export class FirearmSystem extends System {
         break;
       }
     }
+    const shooterIsPolice = shooter.getComponent("ActorComponent")?.faction === "police";
     let best = null;
     let bestT = Infinity;
     for (const e of entityManager().world) {
@@ -104,6 +105,8 @@ export class FirearmSystem extends System {
       const hit = e.getComponent("HittableComponent");
       const actor = e.getComponent("ActorComponent");
       if (!hit && !actor) continue;
+      // Police never hit each other or their own cars: the shot passes through
+      if (shooterIsPolice && (actor?.faction === "police" || e.getComponent("VehicleComponent")?.kind === "police")) continue;
       if (actor && !isAlive(e)) continue;
       const ep = e.getComponent("Position");
       if (!ep) continue;

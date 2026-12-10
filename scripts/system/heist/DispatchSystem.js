@@ -1,8 +1,9 @@
 import { System } from "../System.js";
-import { wantedLevels } from "../../data/heist/Wanted.js";
+import { wantedLevels, pressureConfig } from "../../data/heist/Wanted.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { now, getPlayer, nav, spawn, log, svc } from "../utils/heist/world.js";
 import { crimeLabels } from "../../data/heist/Crimes.js";
+import { pressurePoint } from "../utils/heist/reports.js";
 
 // Turns open crime reports into police response. Cars leave the station and
 // drive to the *reported* location (or the best known suspect position), never
@@ -31,7 +32,7 @@ export class DispatchSystem extends System {
         cfg.reinforce > 0 &&
         t >= report.lastDispatchAt + cfg.reinforce;
       // Every unit sent to this report is dead or gone and none is on the way: send more
-      const depleted = report.unitsSent > 0 && !this.hasResponders(report) && t >= report.lastDispatchAt + 15;
+      const depleted = report.unitsSent > 0 && !this.hasResponders(report) && t >= report.lastDispatchAt + pressureConfig.redispatchDelay;
       if (first || more || depleted) this.dispatch(report, cfg, t);
     }
   }
@@ -48,7 +49,7 @@ export class DispatchSystem extends System {
   dispatch(report, cfg, t) {
     const city = svc("City");
     const garage = city.police.garage;
-    const dest = report.lastKnown ?? report.location;
+    const dest = pressurePoint(report);
     const road = nav().nearestFree(dest.x, dest.y, true);
     const path = nav().findPath(garage.x, garage.y, road.x, road.y, { roadOnly: true, radius: 14 });
     const unit = ++this.unitCounter;

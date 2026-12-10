@@ -1,6 +1,6 @@
 # Contributing to HEIST (guide for agents and humans)
 
-HEIST is a top-down systemic crime game built on this repo's 2D ECS engine (Phaser CE 2 + plain ES modules). Read [README.md](README.md) for what the game is and [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) for the underlying engine. This file covers how to add features without breaking the design.
+HEIST is a top-down systemic crime game built on this repo's 2D ECS engine (Phaser CE 2 + plain ES modules). Read [README.md](README.md) for what the game is and [IMPLEMENTATION_GUIDE.md](IMPLEMENTATION_GUIDE.md) for the underlying engine. [BEHAVIOUR.md](BEHAVIOUR.md) documents how NPCs and police decide what to do (states, transitions, tuning). This file covers how to add features without breaking the design.
 
 ## Design rules (read these first)
 
@@ -82,6 +82,8 @@ Keep components free of logic. Tag components can take `""` as data.
 - **Entity type**: add to `data/heist/Prefabs.js`; spawn at runtime with `spawn(type, overrides, uniqueId)` from `utils/heist/world.js` (never `new Entity` directly; `spawn` batches list rebuilds and strips sprites when headless).
 - **NPC role**: add to `data/heist/Roles.js` (personality ranges, weapon, alarm access, reaction `weights`, routine). Place it in an establishment template's `npcs`.
 - **Establishment**: add to `Establishments.js` (walls, doors, props, loot, alarms, cctv, npcs, searchables) and to `CityLayout.js`. Keep coordinates multiples of 20 (nav grid cell); walls are 20px thick (`WALL`).
+- **Sound**: emit `HeistEvents.NOISE` with `{ x, y, loudness, kind, sourceId }`; `loudness` is the propagation radius in px (walls cut it, see `hearing`). `InformationSystem` only records what each listener perceived (`knowledge.lastHeardShot`, heard facts). Meaning is decided in `decision.js` (`unexplainedSound`, `investigate` score) and carried out by `BehaviourSystem`; never trigger panic or calls from the sound code. Player gunshot rings in `FxSystem` read the same event radius. F2 also enables `trace()` console output for sounds and investigations.
+- **Police state**: one authority. The *team posture* on the `CrimeReportComponent` (`scene | hunt | pursue | stand_down`) is changed only by `PoliceSystem.setPosture`, from radio-level facts (identification, officer hit/killed, non-police gunfire, lost contact). Officer `task.mode` follows it via `conform`; only scene-phase officers pick their own sub-mode (investigate/search/question). Never assign `task.mode` to hunt/pursue/stand_down elsewhere; raise a lead or `hostileAt` on the report instead.
 - **Weapon / equipment**: `Weapons.js` for weapons; item kinds are handled in `applyItem` in `utils/heist/interactions.js`; add world drops to `LootTables.js`.
 - **Interaction**: add an `action` handler to `interactionActions` (and optionally `interactionGuards`) in `utils/heist/interactions.js`, then reference the action name from an `InteractableComponent`.
 - **Crime type**: add severity and label in `data/heist/Crimes.js`, emit `HeistEvents.CRIME` where it happens. `InformationSystem` delivers it to witnesses; `ReactionSystem` decides who calls.

@@ -22,5 +22,14 @@ export class MindComponent {
     this.recentAimAt = -999;
     this.fleeGoalAt = -999;
     this.reaction = "carryOn";
+    this.heldUntil = 0; // an officer is talking to them: stop and answer until then
+    this.heldBy = null;
+    this.noticeText = ""; // brief label after discovering something (a body)
+    this.noticeUntil = 0;
+    this.lastDangerAt = -999; // last time something immediately dangerous was present
+    this.gawk = null; // { x, y, spot, until, done } hovering around a body
+    this.gawked = new Set(); // body fact ids already looked at
+    this.investigation = null; // { x, y, startedAt, arrivedAt, done, factId, known }
+    this.investigatedShotT = -1; // newest sound already investigated
   }
 }

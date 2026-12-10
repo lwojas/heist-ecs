@@ -1,8 +1,8 @@
 import { System } from "../System.js";
 import { ServiceLocator } from "../../services/ServiceLocator.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
-import { now, getPlayer, isAlive, entityManager } from "../utils/heist/world.js";
-import { canSeePoint, hearing, describeAppearance, addFact, fuzzPosition } from "../utils/heist/perception.js";
+import { now, getPlayer, isAlive, entityManager, trace, log } from "../utils/heist/world.js";
+import { canSeePoint, hearing, describeAppearance, addFact, fuzzPosition, establishmentAt } from "../utils/heist/perception.js";
 import { dist } from "../utils/heist/geometry.js";
 
 // Information propagation. Nothing in the world is globally known: crimes and
@@ -91,6 +91,13 @@ export class InformationSystem extends System {
       if (knowledge.seenScenes.has(s.id) || !canSeePoint(observer, s.x, s.y)) continue;
       knowledge.seenScenes.add(s.id);
       addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [] });
+      // Make the discovery visible: a feed line and a short label over the finder
+      const mind = observer.getComponent("MindComponent");
+      if (mind) {
+        mind.noticeText = s.type === "officer_down" ? "FOUND OFFICER" : "FOUND BODY";
+        mind.noticeUntil = t + 3;
+      }
+      log(`${observer.getComponent("ActorComponent").name} found ${s.type === "officer_down" ? "a downed officer" : "a body"}`, "witness");
     }
   }
 
@@ -122,19 +129,24 @@ export class InformationSystem extends System {
     }
   }
 
+  // Propagation only: works out who perceived the sound and what they learned.
+  // Deciding what it means (investigate, flee, ignore) is ReactionSystem's job.
   onNoise(ev) {
     const source = ev.sourceId ? entityManager().getEntityById(ev.sourceId) : null;
     const t = now();
+    const indoors = !!establishmentAt(ev.x, ev.y);
+    const heardBy = [];
     for (const listener of this.entities) {
       if (listener === source) continue;
       if (listener.getComponent("ActorComponent").faction === "player") continue;
       const heard = hearing(listener, ev.x, ev.y, ev.loudness);
       if (!heard) continue;
+      heardBy.push(listener.getComponent("ActorComponent").name);
       const knowledge = listener.getComponent("KnowledgeComponent");
       const lp = listener.getComponent("Position");
       if (ev.kind === "gunshot") {
-        knowledge.lastHeardShot = { x: ev.x, y: ev.y, t, dist: heard.dist };
-        const sourceVisible = source && canSeePoint(listener, ev.x, ev.y);
+        const sourceVisible = !!source && canSeePoint(listener, ev.x, ev.y);
+        knowledge.lastHeardShot = { byPolice: source?.getComponent("ActorComponent")?.faction === "police", x: ev.x, y: ev.y, t, dist: heard.dist, walls: heard.walls, clarity: heard.clarity, seen: sourceVisible, indoors, estimate: null, factId: null };
         if (sourceVisible) {
           addFact(knowledge, {
             type: "shooting",
@@ -149,12 +161,15 @@ export class InformationSystem extends System {
         } else {
           // Heard but not seen: the position is only a rough guess
           const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.25 + heard.walls * 60);
-          addFact(knowledge, { type: "gunshot", how: "heard", x: guess.x, y: guess.y, t });
+          const fact = addFact(knowledge, { type: "gunshot", how: "heard", x: guess.x, y: guess.y, t });
+          knowledge.lastHeardShot.estimate = guess;
+          knowledge.lastHeardShot.factId = fact.id;
         }
       } else if (ev.kind === "glass") {
         const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.2 + heard.walls * 40);
         addFact(knowledge, { type: "burglary", how: "heard", x: guess.x, y: guess.y, t });
       }
     }
+    trace(`sound ${ev.kind} r=${Math.round(ev.loudness)} at (${Math.round(ev.x)},${Math.round(ev.y)}) ${indoors ? "indoors" : "outdoors"}; heard by ${heardBy.length}: ${heardBy.slice(0, 6).join(", ")}`);
   }
 }

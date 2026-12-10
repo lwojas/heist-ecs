@@ -1,4 +1,4 @@
-import { nav, now, isAlive } from "./world.js";
+import { nav, now, isAlive, entityManager } from "./world.js";
 import { dist, angleTo, angleDiff } from "./geometry.js";
 import { crimeSeverity } from "../../../data/heist/Crimes.js";
 import { random, pick } from "./rng.js";
@@ -28,6 +28,24 @@ export function hearing(listener, x, y, loudness) {
   const effective = loudness * sensitivity * Math.pow(0.45, walls);
   if (d > effective) return null;
   return { dist: d, walls, clarity: 1 - d / effective };
+}
+
+// Someone with something to hide from police: brandishing a weapon or fighting.
+// Staff defending their shop (a guard) aren't suspects. Everyone else is expected
+// to stop and talk when an officer addresses them.
+export function isDodgy(npc) {
+  if (npc.getComponent("ActorComponent")?.staff) return false;
+  const holder = npc.getComponent("WeaponHolderComponent");
+  return npc.getComponent("MindComponent")?.state === "fight" || !!(holder?.raised && holder.weaponId);
+}
+
+// The establishment whose walls enclose this point, if any
+export function establishmentAt(x, y, margin = 0) {
+  for (const e of entityManager().world) {
+    const b = e.getComponent("EstablishmentComponent")?.bounds;
+    if (b && x >= b.x - margin && x <= b.x + b.w + margin && y >= b.y - margin && y <= b.y + b.h + margin) return e;
+  }
+  return null;
 }
 
 // A witness only remembers part of what you look like, and less from afar.
@@ -81,8 +99,8 @@ export function addFact(knowledge, fact) {
     reported: false,
   };
   knowledge.facts.push(stored);
-  if (["violence", "murder", "shooting", "body", "officer_down"].includes(stored.type))
-    knowledge.seenViolence = true;
+  // Bodies are evidence, not an ongoing threat: they draw curiosity, not panic
+  if (["violence", "murder", "shooting"].includes(stored.type)) knowledge.seenViolenceAt = t;
   return stored;
 }
 

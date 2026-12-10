@@ -2,6 +2,9 @@ import { System } from "../System.js";
 import { nav, now, isAlive } from "../utils/heist/world.js";
 import { dist } from "../utils/heist/geometry.js";
 
+const SEPARATION_RADIUS = 46; // officers closer than this push apart
+const SEPARATION_STRENGTH = 1.1;
+
 // Turns a PathFollowComponent goal into a waypoint list (A*) and steers the
 // entity's MoveComponent along it. Used identically by civilians and police.
 export class PathFollowSystem extends System {
@@ -57,6 +60,41 @@ export class PathFollowSystem extends System {
       move.intentX = (target.x - pos.x) / d;
       move.intentY = (target.y - pos.y) / d;
       move.run = pf.run;
+    }
+    this.separatePolice();
+  }
+
+  // Officers share goals (last known position, standoff spots), so without this
+  // they stack on one spot. A soft push on the steering intent spreads them out.
+  separatePolice() {
+    const cops = this.entities.filter((e) => e.hasComponent("PoliceTaskComponent") && isAlive(e));
+    for (let i = 0; i < cops.length; i++) {
+      const a = cops[i];
+      const pa = a.getComponent("Position");
+      const ma = a.getComponent("MoveComponent");
+      for (let j = i + 1; j < cops.length; j++) {
+        const b = cops[j];
+        const pb = b.getComponent("Position");
+        const d = dist(pa.x, pa.y, pb.x, pb.y);
+        if (d >= SEPARATION_RADIUS) continue;
+        // Exactly overlapping: pick a direction from the ids so the pair still splits
+        const nx = d > 0.5 ? (pa.x - pb.x) / d : Math.cos(i + j);
+        const ny = d > 0.5 ? (pa.y - pb.y) / d : Math.sin(i + j);
+        const push = (1 - d / SEPARATION_RADIUS) * SEPARATION_STRENGTH;
+        const mb = b.getComponent("MoveComponent");
+        ma.intentX += nx * push;
+        ma.intentY += ny * push;
+        mb.intentX -= nx * push;
+        mb.intentY -= ny * push;
+      }
+    }
+    for (const c of cops) {
+      const m = c.getComponent("MoveComponent");
+      const len = Math.hypot(m.intentX, m.intentY);
+      if (len > 1) {
+        m.intentX /= len;
+        m.intentY /= len;
+      }
     }
   }
 }

@@ -1,5 +1,7 @@
 // Event names used on the "game" EventSystem by the heist systems.
 export const HeistEvents = {
+  // loudness is the propagation radius in world px (before wall muffling). Anything
+  // that draws or reasons about how far a sound carries must read it from here.
   NOISE: "G_NOISE", // { x, y, loudness, kind, sourceId, establishmentId }
   CRIME: "G_CRIME", // { type, x, y, perpetratorId, victimId, establishmentId, severity }
   SHOT: "G_SHOT_FIRED", // { shooterId, x, y, angle, weaponId }
