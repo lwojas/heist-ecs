@@ -1,0 +1,53 @@
+// The visual baseline. Every procedural sprite and building is painted from
+// these tokens so new art stays consistent with the old. Rules of the style:
+//   1. Ink outline on every object (style.outline), never a bare fill.
+//   2. Three tones per surface: lit edge, base, shade. Light comes from the
+//      top-left (style.light); lit edges face it, drop shadows fall away from it.
+//   3. Things that move or rotate (people, cars) are shaded symmetrically or
+//      relative to themselves, because a baked light direction would spin with
+//      the sprite. Static things (buildings, props) use the real light.
+//   4. Tall things show their south face (style.facade), the camera leans north.
+//   5. Muted, dark, desaturated world; colour is reserved for light sources
+//      (amber street lamps, cold interior white, police red/blue) and signs.
+export const palette = {
+  ink: "#05070a",
+  asphalt: "#14171d",
+  asphaltLight: "#1b1f26",
+  pavement: "#262b32",
+  pavementLine: "#1d2127",
+  roof: "#2b3038",
+  roofEdge: "#0c0e12",
+  amber: "#f2a33a",
+  wall: "#07080b",
+  glassDark: "#0d1118",
+};
+
+export const style = {
+  outline: 1.4,
+  // Direction the light travels from (unit-ish). Highlights go on the opposite edge from shadows.
+  light: { x: -0.6, y: -0.8 },
+  // Soft contact shadow under things standing on the ground
+  shadow: { dx: 2, dy: 3, alpha: 0.38 },
+  // Lit-edge / shade strengths used by shade(): -1 black .. +1 white
+  tone: { lit: 0.16, shade: -0.28, deep: -0.45 },
+  // Height of the south face drawn under every building. Navigation blocks the
+  // first `facadeBlock` px of it (one nav cell); the rest is visual depth only.
+  facade: { height: 32, block: 20 },
+};
+
+// Clothing per role. `legs` are trousers, `shoe` the footwear, `hat` an optional
+// cap (police / guard) and `accent` a tie, apron strap or vest panel.
+export const roleColors = {
+  player: { body: "#2a313d", trim: "#3f4b5e", legs: "#1a2029", shoe: "#0e1014", skin: "#d2a984", hair: "#17120e" },
+  clerk: { body: "#4f6a58", trim: "#7a9a82", legs: "#2b2f36", shoe: "#14161a", skin: "#d8b08a", hair: "#2a2118", accent: "#d9d4c4" },
+  customer: { body: "#7a5a3a", trim: "#a07e56", legs: "#2c3446", shoe: "#16181c", skin: "#c99a74", hair: "#1c1612" },
+  guard: { body: "#20315c", trim: "#3d5694", legs: "#161d33", shoe: "#0c0e14", skin: "#d2a984", hair: "#101216", hat: "#1b2a52", accent: "#c9ced8" },
+  police: { body: "#1b2a4f", trim: "#6fa0ff", legs: "#141d38", shoe: "#0a0c12", skin: "#d8b08a", hair: "#15171c", hat: "#16213f", accent: "#e4e8f0" },
+  resident: { body: "#6a4a5e", trim: "#946a84", legs: "#34303c", shoe: "#16151a", skin: "#c99a74", hair: "#3a2a20", long: true },
+};
+
+// Walk cycle: pixels travelled per animation frame, and the frame order
+// (0 = both feet together, 1 = left foot forward, 2 = right foot forward)
+export const walk = { stride: 9, cycle: [1, 0, 2, 0] };
+
+export const carColors = ["#59626f", "#7a2c2c", "#2c4c7c", "#355a40"];

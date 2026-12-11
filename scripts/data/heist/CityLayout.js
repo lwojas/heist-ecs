@@ -29,10 +29,10 @@ export const cityLayout = {
   establishments: [
     { id: "corner_store", template: "convenience_store", x: 160, y: 460 },
     { id: "petrol", template: "petrol_station", x: 1000, y: 480 },
-    { id: "house_ne", template: "residential", x: 1340, y: 460 },
+    { id: "house_ne", template: "residential", x: 1340, y: 460, number: "14" },
     { id: "jewellers", template: "jewellery_store", x: 200, y: 1040 },
-    { id: "house_se1", template: "residential", x: 1000, y: 1040 },
-    { id: "house_se2", template: "residential", x: 1340, y: 1040 },
+    { id: "house_se1", template: "residential", x: 1000, y: 1040, number: "20" },
+    { id: "house_se2", template: "residential", x: 1340, y: 1040, number: "22" },
   ],
 
   lamps: [

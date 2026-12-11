@@ -1,8 +1,11 @@
 import { System } from "../System.js";
-import { isAlive } from "../utils/heist/world.js";
+import { isAlive, clock } from "../utils/heist/world.js";
+import { pawnKey } from "../utils/heist/characterArt.js";
+import { walk } from "../../data/heist/VisualStyle.js";
 
 // Copies ECS state onto Phaser sprites: position, rotation and the pose
-// texture (idle / weapon raised / hands up / dead). Headless runs (no sprite)
+// texture (idle / weapon raised / hands up / dead), plus a walk cycle driven
+// by distance travelled so feet never skate. Headless runs (no sprite)
 // skip straight past.
 export class ActorSpriteSystem extends System {
   constructor() {
@@ -11,6 +14,7 @@ export class ActorSpriteSystem extends System {
   }
 
   update() {
+    const dt = clock().dt;
     for (const entity of this.entities) {
       const comp = entity.getComponent("SpriteComponent");
       const sprite = comp.sprite;
@@ -35,14 +39,27 @@ export class ActorSpriteSystem extends System {
       sprite.rotation = move.facing;
       const holder = entity.getComponent("WeaponHolderComponent");
       const mind = entity.getComponent("MindComponent");
-      let key = comp.spriteKey;
-      if (!isAlive(entity)) key = "pawn_dead";
-      else if (mind?.handsUp) key = `${comp.spriteKey}_up`;
-      else if (holder?.raised && holder.weaponId) key = `${comp.spriteKey}_gun`;
-      if (key === "pawn_dead") sprite.rotation = move.facing;
-      this.setTexture(sprite, key);
-      if (entity.hasComponent("BodyComponent") && !isAlive(entity)) sprite.parent?.sendToBack?.(sprite);
+      let pose = "base";
+      if (!isAlive(entity)) {
+        this.setTexture(sprite, `${comp.spriteKey}_dead`);
+        if (entity.hasComponent("BodyComponent")) sprite.parent?.sendToBack?.(sprite);
+        continue;
+      }
+      if (mind?.handsUp) pose = "up";
+      else if (holder?.raised && holder.weaponId) pose = "gun";
+      this.setTexture(sprite, pawnKey(comp.spriteKey, pose, this.stepFor(sprite, move, dt)));
     }
+  }
+
+  // Advance the stride by distance covered, so running steps faster than walking
+  stepFor(sprite, move, dt) {
+    if (!move.moving) {
+      sprite.heistStride = 0;
+      return 0;
+    }
+    sprite.heistStride = (sprite.heistStride ?? 0) + Math.hypot(move.vx, move.vy) * dt;
+    const frame = Math.floor(sprite.heistStride / walk.stride) % walk.cycle.length;
+    return walk.cycle[frame];
   }
 
   setTexture(sprite, key) {

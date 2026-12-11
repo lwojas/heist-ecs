@@ -1,8 +1,10 @@
 // Establishment templates. Everything a robbery needs is described here as
 // data: walls, doors, furniture, staff, cash, valuables, alarms, CCTV and
 // searchable containers. Coordinates are relative to the template origin and
-// aligned to the 20px nav grid. Adding a new establishment type means adding
-// an entry here and placing it in CityLayout.js; no system code changes.
+// aligned to the 20px nav grid. `facade` styles the south face of the building
+// (sign, awning, materials); see utils/heist/facadeArt.js. Adding a new
+// establishment type means adding an entry here and placing it in
+// CityLayout.js; no system code changes.
 export const WALL = 20;
 
 export const establishmentTemplates = {
@@ -12,6 +14,15 @@ export const establishmentTemplates = {
     w: 440,
     h: 300,
     palette: "shop",
+    facade: {
+      style: "shop",
+      material: "brick",
+      sign: "CORNER MART",
+      signColor: "#8ff0b0",
+      awning: "#2d6b4a",
+      light: "#bfe6ff",
+      goods: ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"],
+    },
     doors: [
       { side: "s", at: 220, width: 60, label: "FRONT" },
       { side: "n", at: 60, width: 40, label: "ALLEY" },
@@ -40,6 +51,15 @@ export const establishmentTemplates = {
     w: 260,
     h: 180,
     palette: "shop",
+    facade: {
+      style: "shop",
+      material: "concrete",
+      sign: "MERCER GAS",
+      signColor: "#ffa24a",
+      awning: "#a63a2c",
+      light: "#ffe2b0",
+      goods: ["#d9b24a", "#c94a3a", "#8a8f99"],
+    },
     doors: [
       { side: "s", at: 100, width: 60, label: "FORECOURT" },
       { side: "e", at: 100, width: 40, label: "SIDE" },
@@ -71,6 +91,15 @@ export const establishmentTemplates = {
     w: 420,
     h: 280,
     palette: "luxe",
+    facade: {
+      style: "shop",
+      material: "slate",
+      sign: "CARAT & CO",
+      signColor: "#ffe3a3",
+      awning: "#4a3358",
+      light: "#ffe0b0",
+      goods: ["#ffffff", "#9fd8ff", "#ffd777"],
+    },
     doors: [
       { side: "n", at: 210, width: 60, label: "FRONT" },
       { side: "s", at: 340, width: 40, label: "SERVICE" },
@@ -106,6 +135,7 @@ export const establishmentTemplates = {
     w: 280,
     h: 240,
     palette: "home",
+    facade: { style: "house", material: "brick" },
     doors: [
       { side: "s", at: 140, width: 40, label: "FRONT" },
       { side: "n", at: 200, width: 40, label: "BACK" },

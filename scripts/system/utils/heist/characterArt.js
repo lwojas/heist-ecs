@@ -1,0 +1,164 @@
+import { roleColors, style } from "../../../data/heist/VisualStyle.js";
+import { canvas, register, ellipse, inkedEllipse, inked, limb, volume, shade, alpha } from "./paint.js";
+
+// People, painted top-down facing +x on a 40x40 canvas (centre 20,20):
+// ground shadow, legs, shoulders, arms, head, then cap and weapon. Frames:
+//   pose  base | gun (pistol levelled, both hands) | up (hands raised)
+//   step  0 feet together | 1 left foot forward | 2 right foot forward
+// Walking cycles the steps (see walk in VisualStyle.js and ActorSpriteSystem).
+
+const SIZE = 40;
+const C = SIZE / 2;
+const STRIDE = 5;
+const SWING = 2.6;
+
+export function pawnKey(spriteKey, pose = "base", step = 0) {
+  return `${spriteKey}${pose === "base" ? "" : "_" + pose}${step ? "_" + (step === 1 ? "a" : "b") : ""}`;
+}
+
+function drawLegs(ctx, col, step) {
+  const hipX = 18;
+  const front = step === 0 ? [22.5, 22.5] : step === 1 ? [hipX + STRIDE + 3, hipX - STRIDE + 1] : [hipX - STRIDE + 1, hipX + STRIDE + 3];
+  [14.8, 25.2].forEach((y, i) => {
+    limb(ctx, hipX, y, front[i], y, 4.6, col.legs);
+    inkedEllipse(ctx, front[i] + 1.4, y, 2.9, 2.4, col.shoe);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(front[i] + 0.2, y - 1.5, 2.2, 0.8);
+  });
+}
+
+function drawTorso(ctx, col) {
+  inked(ctx, volume(ctx, 18, C, 11, col.body), (c) => c.ellipse(18, C, 5.9, 10.6, 0, 0, Math.PI * 2));
+  // shoulder / back panel, lit from the upper left
+  ctx.beginPath();
+  ctx.ellipse(18.2, C - 0.6, 3.6, 7.6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = alpha(col.trim, 0.8);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.28)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(13, C);
+  ctx.lineTo(23, C);
+  ctx.stroke();
+  if (col.accent) {
+    // clerk apron strap / officer radio and badge
+    ctx.fillStyle = col.accent;
+    if (col.hat) {
+      ctx.fillRect(15.2, 11.6, 3.4, 2.2);
+      ctx.fillStyle = shade(col.accent, -0.35);
+      ctx.fillRect(20.2, 25.6, 2, 1.8);
+    } else {
+      ctx.fillRect(19.6, 11, 1.8, 18);
+    }
+  }
+}
+
+function drawHead(ctx, role, col) {
+  inkedEllipse(ctx, 20.2, 14.6, 1.1, 1.5, shade(col.skin, -0.12));
+  inkedEllipse(ctx, 20.2, 25.4, 1.1, 1.5, shade(col.skin, -0.12));
+  inked(ctx, volume(ctx, 20.5, C, 5.2, col.skin), (c) => c.arc(20.5, C, 5.1, 0, Math.PI * 2));
+  const long = col.long;
+  ellipse(ctx, long ? 18.4 : 19.2, C, long ? 5 : 4.3, long ? 5.3 : 4.9, col.hair);
+  ellipse(ctx, 17.4, C - 1.4, 2.4, 2, shade(col.hair, 0.18));
+  if (col.hat) {
+    inkedEllipse(ctx, 25.3, C, 2.3, 3.7, shade(col.hat, -0.35));
+    inked(ctx, volume(ctx, 20, C, 6, col.hat, { lit: 0.22 }), (c) => c.arc(20, C, 5.9, 0, Math.PI * 2));
+    ctx.beginPath();
+    ctx.arc(20, C, 4.1, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ellipse(ctx, 22.6, C, 1.3, 1.1, role === "police" ? "#cfd6e4" : col.accent);
+  }
+}
+
+function drawArms(ctx, col, pose, step) {
+  const swing = step === 1 ? -SWING : step === 2 ? SWING : 0;
+  const hand = (x, y, r = 2.2) => inkedEllipse(ctx, x, y, r, r, col.skin);
+  if (pose === "up") {
+    limb(ctx, 18, 10.8, 24.5, 4.8, 3.9, col.body);
+    limb(ctx, 18, 29.2, 24.5, 35.2, 3.9, col.body);
+    hand(26, 3.8, 2.7);
+    hand(26, 36.2, 2.7);
+  } else if (pose === "gun") {
+    limb(ctx, 18, 11.4, 26.4, 18.8, 3.9, col.body);
+    limb(ctx, 18, 28.6, 27.6, 21.4, 3.9, col.body);
+    hand(27.2, 19.4, 2.1);
+    // pistol: ink body, slide highlight, muzzle
+    ctx.fillStyle = "#050607";
+    ctx.fillRect(27, 18.7, 11.5, 3.2);
+    ctx.fillStyle = "#3d444d";
+    ctx.fillRect(28, 19.1, 9.5, 1.1);
+    ctx.fillStyle = "#1a1d22";
+    ctx.fillRect(28, 20.6, 4, 0.9);
+    hand(28.6, 21.4, 2.1);
+  } else {
+    limb(ctx, 17, 10.6, 20.6 + swing, 11.4, 3.9, col.body);
+    limb(ctx, 17, 29.4, 20.6 - swing, 28.6, 3.9, col.body);
+    hand(22 + swing, 11.6);
+    hand(22 - swing, 28.4);
+  }
+}
+
+export function drawPawn(role, pose = "base", step = 0) {
+  const col = roleColors[role];
+  const c = canvas(SIZE, SIZE);
+  const ctx = c.getContext("2d");
+  const { dx, dy, alpha: a } = style.shadow;
+  ellipse(ctx, 18 + dx, C + dy, 11, 12.5, `rgba(0,0,0,${a})`);
+  drawLegs(ctx, col, step);
+  drawTorso(ctx, col);
+  drawArms(ctx, col, pose, step);
+  drawHead(ctx, role, col);
+  return c;
+}
+
+// A body on the ground, head towards +x: pooled blood, sprawled limbs, hips,
+// waist, shoulders and head so it reads as a person even at a glance.
+export function drawDead(role) {
+  const col = roleColors[role] ?? roleColors.customer;
+  const c = canvas(64, 48);
+  const ctx = c.getContext("2d");
+  const cy = 24;
+  // blood pool, darker at the edges and glossy near the wound
+  ellipse(ctx, 34, cy + 1, 15, 10.5, "rgba(62,8,10,0.85)");
+  ellipse(ctx, 27, cy + 6, 7, 5, "rgba(62,8,10,0.8)");
+  ellipse(ctx, 41, cy - 5, 6.5, 4.5, "rgba(62,8,10,0.75)");
+  ellipse(ctx, 22, cy - 3, 4.5, 3.6, "rgba(62,8,10,0.7)");
+  ellipse(ctx, 36, cy, 8.5, 5.5, "rgba(112,16,18,0.75)");
+  ellipse(ctx, 34.5, cy - 1.5, 3.4, 1.6, "rgba(190,60,58,0.35)");
+  ctx.fillStyle = "rgba(70,10,12,0.8)";
+  [[12, 38], [52, 12], [47, 40], [58, 34], [16, 9]].forEach(([x, y]) => ctx.fillRect(x, y, 1.6, 1.6));
+  // body shadow
+  ellipse(ctx, 33 + style.shadow.dx * 0.5, cy + 2.5, 22, 11, "rgba(0,0,0,0.3)");
+  // legs apart, one knee bent
+  limb(ctx, 24, cy - 3.6, 5.5, cy - 8.2, 5, col.legs);
+  limb(ctx, 24, cy + 3.6, 8, cy + 8.6, 5, col.legs);
+  inkedEllipse(ctx, 3.8, cy - 8.8, 3.4, 2.5, col.shoe, -0.25);
+  inkedEllipse(ctx, 6.2, cy + 9.4, 3.4, 2.5, col.shoe, 0.35);
+  // arm flung overhead and one at the side
+  limb(ctx, 40.5, cy - 9.6, 48.5, cy - 17.5, 4.1, col.body);
+  limb(ctx, 40.5, cy + 9.6, 32, cy + 15.5, 4.1, col.body);
+  inkedEllipse(ctx, 50.2, cy - 19, 2.4, 2.4, col.skin);
+  inkedEllipse(ctx, 29.8, cy + 16.6, 2.4, 2.4, col.skin);
+  // hips, waist, shoulders
+  inkedEllipse(ctx, 23.5, cy, 5, 7.6, col.legs);
+  inked(ctx, volume(ctx, 31, cy, 9, col.body), (g) => g.ellipse(31, cy, 9.2, 7.6, 0, 0, Math.PI * 2));
+  inked(ctx, volume(ctx, 40, cy, 11, col.body), (g) => g.ellipse(40, cy, 5.8, 10.6, 0, 0, Math.PI * 2));
+  ellipse(ctx, 34, cy + 0.5, 4.8, 3.6, "rgba(60,8,10,0.75)");
+  ellipse(ctx, 33, cy, 2.2, 1.5, "rgba(130,24,24,0.5)");
+  // head, face down
+  inked(ctx, volume(ctx, 50.5, cy, 5.2, col.skin), (g) => g.arc(50.5, cy, 5.1, 0, Math.PI * 2));
+  ellipse(ctx, 51.3, cy, 4.5, 4.9, col.hair);
+  if (col.hat) inkedEllipse(ctx, 58, cy + 8, 4.2, 4.2, col.hat);
+  return c;
+}
+
+export function registerCharacters() {
+  for (const role of Object.keys(roleColors)) {
+    for (const pose of ["base", "gun", "up"]) {
+      for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
+    }
+    register(`pawn_${role}_dead`, drawDead(role));
+  }
+}

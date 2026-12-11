@@ -20,12 +20,14 @@ HEIST is a top-down systemic crime game built on this repo's 2D ECS engine (Phas
 scripts/heist-world.js          Builds services, city, entities, systems; step() is the tick order
 scripts/level-heist.js          Phaser state (create/update/shutdown) wrapping heist-world
 scripts/data/heist/             Pure data: Roles, Establishments, CityLayout, Weapons, Wanted,
-                                Crimes, LootTables, RunConfig, Prefabs, HeistEvents
+                                Crimes, LootTables, RunConfig, Prefabs, HeistEvents, VisualStyle
 scripts/components/heist/       Data-only components (one class per file)
 scripts/system/heist/           Systems (one class per file)
 scripts/system/utils/heist/     Helpers: world.js (spawn/log/emit), perception.js, decision.js,
                                 combat.js, reports.js, interactions.js, pathing.js, NavGrid.js,
                                 cityBuilder.js, textures.js, rng.js, geometry.js
+                                Art: paint.js (shared canvas helpers), characterArt.js,
+                                vehicleArt.js, facadeArt.js
 test/heist.sim.test.js          Headless simulation tests
 ```
 
@@ -98,6 +100,19 @@ Keep components free of logic. Tag components can take `""` as data.
 - Small composable systems and pure helper functions over large classes.
 - Tunable numbers belong in `data/heist/`, not buried in systems. If you must hardcode one in a system, keep it a named constant at the top of the file.
 - Use `log(text, kind)` from `world.js` for player-visible messages (kinds: info, good, alert, police, witness, combat).
+
+## Visual style
+
+All art is procedural canvas, painted from the tokens in `data/heist/VisualStyle.js`. That file is the baseline: new art must read as part of the same world as the police car, the people and the building faces. Rules:
+
+1. **Ink outline on everything** (`style.outline`, `palette.ink`). Use `inked`, `limb`, `litBox` from `utils/heist/paint.js`; never a bare unoutlined fill.
+2. **Three tones per surface**: lit edge, base, shade (`shade(hex, amount)`, `style.tone`). Static things (buildings, props, roofs) are lit from the top-left, so highlights sit on north/west edges and shadows fall south/east (`castShadow`).
+3. **Anything that rotates shades symmetrically.** People and cars are baked once and rotated by the sprite, so give them a crowned or radial gradient about their own axis, not a directional highlight.
+4. **Tall things show their south face** (`style.facade.height`). Buildings draw a front wall under the roof (`facadeArt.js`): sign, awning, windows, door. The first `style.facade.block` px of it is solid for navigation (`buildNav`); keep doors in sync via `doorRects`.
+5. **Muted world, colour only where it is light or a sign**: amber lamps, cold interior white, police red/blue, shop signs and awnings.
+6. **Characters** face +x on a 40px canvas. Frames are `pawn_<role>[_gun|_up][_a|_b]` plus `pawn_<role>_dead`; `ActorSpriteSystem` picks the frame, and the walk cycle advances by distance travelled (`walk` in `VisualStyle.js`). A new role needs a `roleColors` entry only.
+7. **Stores**: give an establishment template a `facade` block (`style`, `material`, `sign`, `signColor`, `awning`, `light`, `goods`) in `Establishments.js`. Houses take a `number` on their `CityLayout` entry. No code changes.
+8. **The police cruiser is the reference car.** Civilian cars share its silhouette and add shading; do not restyle the cruiser without being asked.
 
 ## Gotchas
 

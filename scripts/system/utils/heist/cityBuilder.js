@@ -5,7 +5,10 @@ import { weapons } from "../../../data/heist/Weapons.js";
 import { runConfig } from "../../../data/heist/RunConfig.js";
 import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
-import { palette, paintRoof, drawRoofTexture } from "./textures.js";
+import { palette, style } from "../../../data/heist/VisualStyle.js";
+import { paintRoof, drawRoofTexture } from "./textures.js";
+import { litBox, castShadow, seeded, shade } from "./paint.js";
+import { drawFacade } from "./facadeArt.js";
 
 // Everything about the world is built from data: CityLayout + establishment
 // templates. buildNav() is pure and testable; renderCity() paints the
@@ -42,7 +45,12 @@ export function buildNav(layout, templates) {
   nav.blockRect(0, 0, edge, layout.height);
   nav.blockRect(layout.width - edge, 0, edge, layout.height);
   for (const r of layout.roads) nav.markRoad(r.x, r.y, r.w, r.h);
-  for (const s of layout.solids) nav.blockRect(s.x, s.y, s.w, s.h);
+  // Each building's south face is solid for its first nav cell (see style.facade)
+  const face = style.facade.block;
+  for (const s of layout.solids) {
+    nav.blockRect(s.x, s.y, s.w, s.h);
+    nav.blockRect(s.x, s.y + s.h, s.w, face);
+  }
   for (const inst of layout.establishments) {
     const tpl = templates[inst.template];
     const { x, y } = inst;
@@ -51,7 +59,11 @@ export function buildNav(layout, templates) {
     nav.blockRect(x, y, WALL, tpl.h);
     nav.blockRect(x + tpl.w - WALL, y, WALL, tpl.h);
     for (const w of tpl.walls ?? []) nav.blockRect(x + w.x, y + w.y, w.w, w.h);
-    for (const { rect } of doorRects(inst, tpl)) nav.clearRect(rect.x, rect.y, rect.w, rect.h);
+    nav.blockRect(x, y + tpl.h, tpl.w, face);
+    for (const { rect, exit } of doorRects(inst, tpl)) {
+      nav.clearRect(rect.x, rect.y, rect.w, rect.h);
+      if (exit.side === "s") nav.clearRect(rect.x, y + tpl.h, rect.w, face);
+    }
     for (const p of tpl.props ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
     for (const p of tpl.extras ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
   }
@@ -81,74 +93,116 @@ const floorStyles = {
   home: { floor: "#5e4630", line: "#4c3826", light: "255,200,140" },
 };
 
+// Furniture: soft shadow, ink outline, lit top-left edge (see paint.litBox)
 function drawProp(ctx, kind, x, y, w, h) {
+  castShadow(ctx, x, y, w, h, 5, 0.34);
   switch (kind) {
-    case "counter":
-      ctx.fillStyle = "#1c1f24";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#5a616c";
-      ctx.fillRect(x + 1, y + 1, w - 2, h - 5);
+    case "counter": {
+      litBox(ctx, x, y, w, h, "#5a616c");
       ctx.fillStyle = "#2b2f36";
-      ctx.fillRect(x + w / 2 - 12, y + 3, 24, 9);
-      break;
-    case "shelf": {
-      ctx.fillStyle = "#171a1f";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#4b4036";
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-      const goods = ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"];
-      for (let i = 0; i < (w > h ? w : h) / 7; i++) {
-        ctx.fillStyle = goods[i % goods.length];
-        if (w > h) ctx.fillRect(x + 4 + i * 7, y + 5, 4, h - 10);
-        else ctx.fillRect(x + 5, y + 4 + i * 7, w - 10, 4);
-      }
+      ctx.fillRect(x + 3, y + h - 5, w - 6, 2);
+      // till, card reader and a few items on the top
+      litBox(ctx, x + w / 2 - 12, y + 3, 24, 9, "#2b2f36");
+      ctx.fillStyle = "#7fd0c4";
+      ctx.fillRect(x + w / 2 - 9, y + 5, 10, 3);
+      ctx.fillStyle = "#c9ced6";
+      ctx.fillRect(x + w / 2 + 4, y + 5, 6, 4);
+      ctx.fillStyle = "#d9b24a";
+      ctx.fillRect(x + 8, y + 5, 5, 4);
+      ctx.fillStyle = "#c94a3a";
+      ctx.fillRect(x + w - 14, y + 5, 5, 4);
       break;
     }
-    case "fridge":
-      ctx.fillStyle = "#101418";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#2c5160";
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-      ctx.fillStyle = "rgba(190,230,255,0.5)";
-      ctx.fillRect(x + 4, y + 4, w - 8, 3);
+    case "shelf": {
+      litBox(ctx, x, y, w, h, "#4b4036");
+      const goods = ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"];
+      const long = w > h;
+      for (let i = 0; i < (long ? w : h) / 7 - 1; i++) {
+        ctx.fillStyle = goods[i % goods.length];
+        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, h - 10);
+        else ctx.fillRect(x + 5, y + 4 + i * 7, w - 10, 4);
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, 1);
+        else ctx.fillRect(x + 5, y + 4 + i * 7, 4, 1);
+      }
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      if (long) ctx.fillRect(x + 2, y + h / 2 - 0.5, w - 4, 1);
+      else ctx.fillRect(x + w / 2 - 0.5, y + 2, 1, h - 4);
       break;
-    case "case":
-      ctx.fillStyle = "#14171b";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "rgba(120,180,215,0.75)";
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    }
+    case "fridge": {
+      litBox(ctx, x, y, w, h, "#2c5160");
+      ctx.fillStyle = "rgba(190,230,255,0.55)";
+      ctx.fillRect(x + 3, y + 3, w - 6, 3);
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      for (let fx = x + 20; fx < x + w - 6; fx += 20) ctx.fillRect(fx, y + 2, 1, h - 4);
+      break;
+    }
+    case "case": {
+      litBox(ctx, x, y, w, h, "#33414c");
+      ctx.fillStyle = "rgba(130,190,225,0.8)";
+      ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x + 3, y + 3, w - 6, 1);
       ctx.fillStyle = "#fff";
-      for (let i = 0; i < w / 24; i++) ctx.fillRect(x + 8 + i * 24, y + 7, 3, 3);
+      for (let i = 0; i < w / 24; i++) ctx.fillRect(x + 8 + i * 24, y + 8, 3, 3);
       break;
-    case "sofa":
-      ctx.fillStyle = "#14101a";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#58455f";
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    }
+    case "sofa": {
+      litBox(ctx, x, y, w, h, "#58455f");
+      ctx.fillStyle = shade("#58455f", -0.25);
+      ctx.fillRect(x + 2, y + 2, w - 4, 5);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      for (let sx = x + w / 3; sx < x + w - 4; sx += w / 3) ctx.fillRect(sx, y + 7, 1, h - 9);
       break;
+    }
     case "table":
-      ctx.fillStyle = "#1a130d";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#6b5236";
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      litBox(ctx, x, y, w, h, "#6b5236");
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillRect(x + 5, y + 8, w - 10, 1);
+      ctx.fillRect(x + 5, y + 16, w - 10, 1);
       break;
     case "pump":
-      ctx.fillStyle = "#3a3f47";
-      ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
-      ctx.fillStyle = "#d8dde4";
-      ctx.fillRect(x, y, w, h);
+      litBox(ctx, x - 6, y - 6, w + 12, h + 12, "#3a3f47");
+      litBox(ctx, x, y, w, h, "#d8dde4");
       ctx.fillStyle = "#c0392b";
-      ctx.fillRect(x, y, w, 8);
+      ctx.fillRect(x + 1, y + 1, w - 2, 8);
+      ctx.fillStyle = "#101418";
+      ctx.fillRect(x + 4, y + 14, w - 8, 6);
+      ctx.fillStyle = "#7fd0c4";
+      ctx.fillRect(x + 5, y + 15, 6, 2);
       break;
     default:
-      ctx.fillStyle = "#555";
-      ctx.fillRect(x, y, w, h);
+      litBox(ctx, x, y, w, h, "#555");
   }
+}
+
+// Strip lights along the north wall, with their pool of light on the floor
+function ceilingLights(ctx, x, y, w, light) {
+  const count = Math.max(1, Math.floor(w / 190));
+  for (let i = 0; i < count; i++) {
+    const cx = x + (w / count) * (i + 0.5);
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(cx - 24, y - 1, 48, 6);
+    ctx.fillStyle = "#e9f6ff";
+    ctx.fillRect(cx - 22, y, 44, 3);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    radial(ctx, cx, y + 14, 70, light, 0.14);
+    ctx.restore();
+  }
+}
+
+function facadeDoors(inst, tpl) {
+  return doorRects(inst, tpl)
+    .filter(({ exit }) => exit.side === "s")
+    .map(({ rect }) => ({ x: rect.x + rect.w / 2, w: rect.w }));
 }
 
 function drawEstablishment(ctx, inst, tpl) {
   const { x, y } = inst;
-  const style = floorStyles[tpl.palette] ?? floorStyles.shop;
+  const look = floorStyles[tpl.palette] ?? floorStyles.shop;
+  const face = style.facade.height;
   // exterior hard-standing for extras (forecourt)
   if (tpl.extras?.length) {
     ctx.fillStyle = "#30353c";
@@ -156,20 +210,25 @@ function drawEstablishment(ctx, inst, tpl) {
     ctx.fillStyle = "#e0b34a";
     ctx.fillRect(x - 40, y + tpl.h + 148, tpl.w + 80, 3);
   }
+  castShadow(ctx, x, y, tpl.w, tpl.h + face, 12, 0.5);
   // walls
   ctx.fillStyle = palette.wall;
   ctx.fillRect(x, y, tpl.w, tpl.h);
   ctx.strokeStyle = "#2a3039";
   ctx.lineWidth = 2;
   ctx.strokeRect(x - 1, y - 1, tpl.w + 2, tpl.h + 2);
+  if (tpl.facade) {
+    const def = { ...tpl.facade, number: inst.number };
+    drawFacade(ctx, { x, y: y + tpl.h, w: tpl.w }, def, facadeDoors(inst, tpl), seeded(x * 7 + y));
+  }
   // floor
   const fx = x + WALL;
   const fy = y + WALL;
   const fw = tpl.w - WALL * 2;
   const fh = tpl.h - WALL * 2;
-  ctx.fillStyle = style.floor;
+  ctx.fillStyle = look.floor;
   ctx.fillRect(fx, fy, fw, fh);
-  ctx.strokeStyle = style.line;
+  ctx.strokeStyle = look.line;
   ctx.lineWidth = 1;
   for (let gx = fx; gx <= fx + fw; gx += 20) {
     ctx.beginPath();
@@ -184,12 +243,29 @@ function drawEstablishment(ctx, inst, tpl) {
     ctx.stroke();
   }
   noise(ctx, fx, fy, fw, fh, 140, 0.18);
+  // Walls throw shadow onto the floor to their south and east (light from the top-left)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(fx, fy, fw, fh);
+  ctx.clip();
+  castShadow(ctx, x, y, tpl.w, WALL, 10, 0.55);
+  castShadow(ctx, x, y, WALL, tpl.h, 10, 0.4);
+  for (const w of tpl.walls ?? []) castShadow(ctx, x + w.x, y + w.y, w.w, w.h, 10, 0.5);
+  // the back wall's face, running down into the room, with its strip lights
+  const wallFace = ctx.createLinearGradient(0, fy, 0, fy + 14);
+  wallFace.addColorStop(0, "rgba(0,0,0,0.5)");
+  wallFace.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = wallFace;
+  ctx.fillRect(fx, fy, fw, 14);
+  ctx.restore();
+  ceilingLights(ctx, fx, fy + 2, fw, look.light);
   // internal walls
-  ctx.fillStyle = palette.wall;
-  for (const w of tpl.walls ?? []) ctx.fillRect(x + w.x, y + w.y, w.w, w.h);
+  for (const w of tpl.walls ?? []) {
+    litBox(ctx, x + w.x, y + w.y, w.w, w.h, palette.wall);
+  }
   // doors: floor-coloured opening with a frame
   for (const { rect } of doorRects(inst, tpl)) {
-    ctx.fillStyle = style.floor;
+    ctx.fillStyle = look.floor;
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
     ctx.fillStyle = "#8c939c";
     if (rect.w > rect.h) {
@@ -205,14 +281,16 @@ function drawEstablishment(ctx, inst, tpl) {
   // interior lighting pool
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  radial(ctx, x + tpl.w / 2, y + tpl.h / 2, Math.max(tpl.w, tpl.h) * 0.62, style.light, 0.2);
+  radial(ctx, x + tpl.w / 2, y + tpl.h / 2, Math.max(tpl.w, tpl.h) * 0.62, look.light, 0.2);
   ctx.restore();
   // outside light spill at the doors
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const { exit } of doorRects(inst, tpl)) {
-    radial(ctx, exit.x - exit.nx * 36, exit.y - exit.ny * 36, 70, style.light, 0.16);
+    radial(ctx, exit.x - exit.nx * 36, exit.y - exit.ny * 36, 70, look.light, 0.16);
   }
+  // and through the shop window onto the pavement
+  if (tpl.facade?.style === "shop") radial(ctx, x + tpl.w / 2, y + tpl.h + face + 14, tpl.w * 0.42, look.light, 0.1);
   ctx.restore();
 }
 
@@ -312,6 +390,15 @@ export function renderCity(layout, templates) {
   for (const l of layout.lamps) radial(ctx, l.x, l.y, 150, "255,170,80", 0.3);
   ctx.restore();
 
+  // South faces first, then roofs, so overlapping buildings stack correctly
+  const material = ["slate", "brick", "concrete", "dark"];
+  layout.solids.forEach((s, i) => {
+    const kind = s.kind === "precinct" ? "precinct" : "block";
+    castShadow(ctx, s.x, s.y, s.w, s.h + style.facade.height, 14, 0.5);
+    const doors = kind === "precinct" ? [{ x: s.x + s.w / 2, w: 44 }] : [];
+    const def = { style: kind, material: kind === "precinct" ? "slate" : material[i % material.length] };
+    drawFacade(ctx, { x: s.x, y: s.y + s.h, w: s.w }, def, doors, seeded(s.x + s.y));
+  });
   for (const s of layout.solids) {
     paintRoof(ctx, s.x, s.y, s.w, s.h, s.x + s.y);
     if (s.kind === "precinct") {
@@ -324,18 +411,29 @@ export function renderCity(layout, templates) {
   }
   for (const inst of layout.establishments) drawEstablishment(ctx, inst, templates[inst.template]);
   for (const s of layout.searchables) {
-    ctx.fillStyle = "#0c0e10";
-    ctx.fillRect(s.x - 20, s.y - 12, 40, 26);
-    ctx.fillStyle = s.kind === "dumpster" ? "#2f5a3d" : "#6a5232";
-    ctx.fillRect(s.x - 18, s.y - 10, 36, 22);
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(s.x - 18, s.y - 10, 36, 4);
+    const dumpster = s.kind === "dumpster";
+    castShadow(ctx, s.x - 20, s.y - 12, 40, 26, 6, 0.4);
+    litBox(ctx, s.x - 20, s.y - 12, 40, 26, dumpster ? "#2f5a3d" : "#6a5232");
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    if (dumpster) ctx.fillRect(s.x - 18, s.y, 36, 1);
+    else {
+      ctx.fillRect(s.x - 18, s.y - 4, 36, 1);
+      ctx.fillRect(s.x - 18, s.y + 5, 36, 1);
+    }
   }
-  // lamp posts
+  // lamp posts: a long soft shadow away from the light, then the lamp head
   for (const l of layout.lamps) {
-    ctx.fillStyle = "#0b0c0f";
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.arc(l.x, l.y, 5, 0, Math.PI * 2);
+    ctx.ellipse(l.x + 8, l.y + 12, 3, 12, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palette.ink;
+    ctx.beginPath();
+    ctx.arc(l.x, l.y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3a3f47";
+    ctx.beginPath();
+    ctx.arc(l.x - 0.6, l.y - 0.6, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ffd493";
     ctx.beginPath();
