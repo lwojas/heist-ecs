@@ -1,5 +1,5 @@
 import { palette, style } from "../../../data/heist/VisualStyle.js";
-import { alpha, canvas, shade } from "./paint.js";
+import { alpha, canvas, shade, warpDown, trapezoidEdge } from "./paint.js";
 
 // The south face of a building, drawn beneath its roof so the camera seems to
 // lean north: you see the wall front (sign, awning, windows, door) as well as
@@ -229,37 +229,6 @@ function paintElevation(ctx, w, h, def, doors, rnd) {
     }
   }
   plinth(ctx, w, h);
-}
-
-// Copy a flat w x h elevation onto the ground as a trapezoid: full width at
-// y (against the roof), narrowing by `inset` on each side at y + h.
-function warpDown(ctx, src, x, y, inset) {
-  const w = src.width;
-  const h = src.height;
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  for (let r = 0; r < h; r++) {
-    const cut = (inset * (r + 0.5)) / h;
-    ctx.drawImage(src, 0, r, w, 1, x + cut, y + r, w - cut * 2, 1);
-  }
-  ctx.restore();
-}
-
-function trapezoidEdge(ctx, x, y, w, h, inset) {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + inset, y + h);
-  ctx.lineTo(x + w - inset, y + h);
-  ctx.lineTo(x + w, y);
-  ctx.strokeStyle = palette.ink;
-  ctx.lineWidth = style.outline;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + 1.2, y);
-  ctx.lineTo(x + inset + 1.2, y + h - 3);
-  ctx.strokeStyle = "rgba(255,255,255,0.1)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
 }
 
 // def: { style, material, sign, signColor, awning, light, number }

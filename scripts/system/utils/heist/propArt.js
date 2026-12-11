@@ -1,0 +1,260 @@
+import { palette } from "../../../data/heist/VisualStyle.js";
+import { canvas, litBox, perspectiveFace, shade } from "./paint.js";
+
+// Furniture, bins and the stash locker. Every item follows the building rule:
+// its footprint is the top surface, drawn from above, and its south face hangs
+// below it as a tapered trapezoid (see paint.perspectiveFace). Faces are
+// painted flat first, so details taper with the wall.
+
+const GOODS = ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"];
+
+// How tall each kind stands, i.e. how much south face to show
+const DEPTH = { pickup: 7, counter: 10, shelf: 14, fridge: 12, case: 8, sofa: 7, table: 9, pump: 12, dumpster: 13, crate: 11, locker: 24 };
+
+function base(f, w, d, fill) {
+  const g = f.createLinearGradient(0, 0, 0, d);
+  g.addColorStop(0, shade(fill, -0.12));
+  g.addColorStop(1, shade(fill, -0.42));
+  f.fillStyle = g;
+  f.fillRect(0, 0, w, d);
+  f.fillStyle = "rgba(255,255,255,0.14)";
+  f.fillRect(0, 0, w, 1);
+}
+
+const faces = {
+  counter(f, w, d) {
+    base(f, w, d, "#5a616c");
+    f.fillStyle = "rgba(0,0,0,0.4)";
+    for (let x = 30; x < w - 6; x += 40) f.fillRect(x, 1, 1, d - 3);
+    f.fillStyle = palette.ink;
+    f.fillRect(0, d - 2, w, 2);
+  },
+  shelf(f, w, d) {
+    base(f, w, d, "#4b4036");
+    for (const row of [2, 8]) {
+      for (let x = 2, i = row; x < w - 3; x += 5, i++) {
+        f.fillStyle = GOODS[i % GOODS.length];
+        f.fillRect(x, row, 3.4, 3.4);
+      }
+      f.fillStyle = "rgba(0,0,0,0.5)";
+      f.fillRect(1, row + 4, w - 2, 1);
+    }
+  },
+  fridge(f, w, d) {
+    base(f, w, d, "#1f3a46");
+    for (let x = 2; x < w - 8; x += 20) {
+      const g = f.createLinearGradient(0, 1, 0, d);
+      g.addColorStop(0, "rgba(190,230,255,0.75)");
+      g.addColorStop(1, "rgba(120,180,215,0.4)");
+      f.fillStyle = g;
+      f.fillRect(x, 2, 17, d - 4);
+      f.fillStyle = palette.ink;
+      f.fillRect(x + 15, 4, 1, d - 8);
+    }
+  },
+  case(f, w, d) {
+    base(f, w, d, "#2a3640");
+    f.fillStyle = "rgba(150,205,235,0.6)";
+    f.fillRect(2, 1.5, w - 4, d - 3.5);
+    f.fillStyle = "#fff";
+    for (let x = 8; x < w - 6; x += 24) f.fillRect(x, 3, 2, 2);
+  },
+  sofa(f, w, d) {
+    base(f, w, d, "#58455f");
+    f.fillStyle = "rgba(0,0,0,0.35)";
+    for (let x = w / 3; x < w - 4; x += w / 3) f.fillRect(x, 1, 1, d - 2);
+    f.fillStyle = palette.ink;
+    f.fillRect(2, d - 2, 3, 2);
+    f.fillRect(w - 5, d - 2, 3, 2);
+  },
+  table(f, w, d) {
+    base(f, w, d, "#6b5236");
+    f.fillStyle = palette.ink;
+    f.fillRect(1, 2, 3, d - 2);
+    f.fillRect(w - 4, 2, 3, d - 2);
+  },
+  pump(f, w, d) {
+    base(f, w, d, "#d8dde4");
+    f.fillStyle = "#c0392b";
+    f.fillRect(0, 0, w, 3);
+    f.fillStyle = "#101418";
+    f.fillRect(w / 2 - 6, 4, 12, 5);
+    f.fillStyle = "#7fd0c4";
+    f.fillRect(w / 2 - 5, 5, 7, 2);
+  },
+  dumpster(f, w, d) {
+    base(f, w, d, "#2f5a3d");
+    f.fillStyle = "rgba(0,0,0,0.35)";
+    for (let x = 5; x < w - 2; x += 6) f.fillRect(x, 3, 1, d - 4);
+    f.fillStyle = "rgba(0,0,0,0.5)";
+    f.fillRect(0, 2, w, 1);
+    f.fillStyle = palette.ink;
+    f.fillRect(2, d - 2, 4, 2);
+    f.fillRect(w - 6, d - 2, 4, 2);
+  },
+  crate(f, w, d) {
+    base(f, w, d, "#6a5232");
+    f.fillStyle = "rgba(0,0,0,0.4)";
+    for (let y = 4; y < d; y += 4) f.fillRect(0, y, w, 1);
+    f.fillRect(w / 2, 0, 1, d);
+  },
+  pickup(f, w, d) {
+    base(f, w, d, "#e8edf2");
+    f.fillStyle = "#f2a33a";
+    f.fillRect(w / 2 - 2, 1, 4, d - 2);
+  },
+  locker(f, w, d) {
+    base(f, w, d, "#5b6470");
+    f.strokeStyle = palette.ink;
+    f.lineWidth = 1;
+    f.strokeRect(2.5, 2.5, w - 5, d - 5);
+    f.fillStyle = palette.ink;
+    f.fillRect(w / 2 - 7, 5, 14, 3);
+    f.fillStyle = "rgba(255,255,255,0.18)";
+    f.fillRect(w / 2 - 7, 8, 14, 1);
+    f.fillStyle = "#f2a33a";
+    f.fillRect(w / 2 - 6, 12, 12, 2);
+    f.fillStyle = "#0e1217";
+    f.fillRect(w - 9, 16, 5, 5);
+    f.fillStyle = "#7fd0c4";
+    f.fillRect(w - 8, 17, 3, 1);
+  },
+};
+
+function face(ctx, kind, x, y, w, limit) {
+  const depth = Math.max(0, Math.min(DEPTH[kind], limit));
+  if (depth < 3) return;
+  perspectiveFace(ctx, x, y, w, depth, faces[kind]);
+}
+
+// Furniture inside a building. `limit` stops the face running past the floor.
+export function drawProp(ctx, kind, x, y, w, h, limit = Infinity) {
+  switch (kind) {
+    case "counter": {
+      litBox(ctx, x, y, w, h, "#5a616c");
+      ctx.fillStyle = "#2b2f36";
+      ctx.fillRect(x + 3, y + h - 5, w - 6, 2);
+      litBox(ctx, x + w / 2 - 12, y + 3, 24, 9, "#2b2f36");
+      ctx.fillStyle = "#7fd0c4";
+      ctx.fillRect(x + w / 2 - 9, y + 5, 10, 3);
+      ctx.fillStyle = "#c9ced6";
+      ctx.fillRect(x + w / 2 + 4, y + 5, 6, 4);
+      ctx.fillStyle = "#d9b24a";
+      ctx.fillRect(x + 8, y + 5, 5, 4);
+      ctx.fillStyle = "#c94a3a";
+      ctx.fillRect(x + w - 14, y + 5, 5, 4);
+      break;
+    }
+    case "shelf": {
+      litBox(ctx, x, y, w, h, "#4b4036");
+      const long = w > h;
+      for (let i = 0; i < (long ? w : h) / 7 - 1; i++) {
+        ctx.fillStyle = GOODS[i % GOODS.length];
+        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, h - 10);
+        else ctx.fillRect(x + 5, y + 4 + i * 7, w - 10, 4);
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, 1);
+        else ctx.fillRect(x + 5, y + 4 + i * 7, 4, 1);
+      }
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      if (long) ctx.fillRect(x + 2, y + h / 2 - 0.5, w - 4, 1);
+      else ctx.fillRect(x + w / 2 - 0.5, y + 2, 1, h - 4);
+      break;
+    }
+    case "fridge": {
+      litBox(ctx, x, y, w, h, "#2c5160");
+      ctx.fillStyle = "rgba(190,230,255,0.55)";
+      ctx.fillRect(x + 3, y + 3, w - 6, 3);
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      for (let fx = x + 20; fx < x + w - 6; fx += 20) ctx.fillRect(fx, y + 2, 1, h - 4);
+      break;
+    }
+    case "case": {
+      litBox(ctx, x, y, w, h, "#33414c");
+      ctx.fillStyle = "rgba(130,190,225,0.8)";
+      ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x + 3, y + 3, w - 6, 1);
+      ctx.fillStyle = "#fff";
+      for (let i = 0; i < w / 24; i++) ctx.fillRect(x + 8 + i * 24, y + 8, 3, 3);
+      break;
+    }
+    case "sofa": {
+      litBox(ctx, x, y, w, h, "#58455f");
+      ctx.fillStyle = shade("#58455f", -0.25);
+      ctx.fillRect(x + 2, y + 2, w - 4, 5);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      for (let sx = x + w / 3; sx < x + w - 4; sx += w / 3) ctx.fillRect(sx, y + 7, 1, h - 9);
+      break;
+    }
+    case "table":
+      litBox(ctx, x, y, w, h, "#6b5236");
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillRect(x + 5, y + 8, w - 10, 1);
+      ctx.fillRect(x + 5, y + 16, w - 10, 1);
+      break;
+    case "pump": {
+      // the pump stands on a plinth; its face hangs from the plinth's south edge
+      litBox(ctx, x - 6, y - 6, w + 12, h + 12, "#3a3f47");
+      litBox(ctx, x, y, w, h, "#d8dde4");
+      ctx.fillStyle = "#c0392b";
+      ctx.fillRect(x + 1, y + 1, w - 2, 8);
+      ctx.fillStyle = "#101418";
+      ctx.fillRect(x + 4, y + 14, w - 8, 6);
+      ctx.fillStyle = "#7fd0c4";
+      ctx.fillRect(x + 5, y + 15, 6, 2);
+      face(ctx, kind, x - 6, y + h + 6, w + 12, limit);
+      return;
+    }
+    default:
+      litBox(ctx, x, y, w, h, "#555");
+      return;
+  }
+  face(ctx, kind, x, y + h, w, limit);
+}
+
+// Bins and crates on the street. Centred on s.x, s.y with a 40x26 footprint.
+export function drawSearchable(ctx, s) {
+  const dumpster = s.kind === "dumpster";
+  const x = s.x - 20;
+  const y = s.y - 12;
+  litBox(ctx, x, y, 40, 26, dumpster ? "#2f5a3d" : "#6a5232");
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  if (dumpster) {
+    ctx.fillRect(x + 2, s.y, 36, 1);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(x + 3, y + 3, 34, 2);
+  } else {
+    ctx.fillRect(x + 2, s.y - 4, 36, 1);
+    ctx.fillRect(x + 2, s.y + 5, 36, 1);
+  }
+  face(ctx, dumpster ? "dumpster" : "crate", x, y + 26, 40, Infinity);
+}
+
+// The stash locker sprite. The sprite is anchored at its centre, so the
+// footprint sits in the middle of the canvas and the face hangs below it.
+export function drawLocker() {
+  const c = canvas(32, 64);
+  const ctx = c.getContext("2d");
+  const w = 24;
+  const x = 4;
+  const y = 24;
+  litBox(ctx, x, y, w, 16, "#5b6470");
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x + 8, y + 6, 8, 3);
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.fillRect(x + 8, y + 5, 8, 1);
+  face(ctx, "locker", x, y + 16, w, Infinity);
+  return c;
+}
+
+// A dropped item: a small box seen from above with its south face below
+export function drawPickup() {
+  const c = canvas(16, 32);
+  const ctx = c.getContext("2d");
+  litBox(ctx, 2, 12, 12, 8, "#e8edf2");
+  ctx.fillStyle = "#f2a33a";
+  ctx.fillRect(7, 13, 2, 6);
+  face(ctx, "pickup", 2, 20, 12, Infinity);
+  return c;
+}

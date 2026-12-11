@@ -109,3 +109,46 @@ export function castShadow(ctx, x, y, w, h, reach = 8, a = style.shadow.alpha) {
   ctx.fillRect(x + reach * 0.4, y + reach * 0.6, w, h);
   ctx.restore();
 }
+
+// Copy a flat w x h elevation onto the ground as a trapezoid: full width at
+// y (against the roof), narrowing by `inset` on each side at y + h.
+export function warpDown(ctx, src, x, y, inset) {
+  const w = src.width;
+  const h = src.height;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  for (let r = 0; r < h; r++) {
+    const cut = (inset * (r + 0.5)) / h;
+    ctx.drawImage(src, 0, r, w, 1, x + cut, y + r, w - cut * 2, 1);
+  }
+  ctx.restore();
+}
+
+export function trapezoidEdge(ctx, x, y, w, h, inset) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + inset, y + h);
+  ctx.lineTo(x + w - inset, y + h);
+  ctx.lineTo(x + w, y);
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = style.outline;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 1.2, y);
+  ctx.lineTo(x + inset + 1.2, y + h - 3);
+  ctx.strokeStyle = "rgba(255,255,255,0.1)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+// A south face for any upright object: painted flat (w x depth) by
+// paintFlat(ctx, w, depth), then tapered with the same lean as the walls
+// (scaled by depth so the angle is constant). x, y is the top-left of the
+// face, i.e. the south edge of the object's top surface.
+export function perspectiveFace(ctx, x, y, w, depth, paintFlat) {
+  const inset = (style.facade.inset * depth) / style.facade.height;
+  const flat = canvas(Math.ceil(w), depth);
+  paintFlat(flat.getContext("2d"), flat.width, depth);
+  warpDown(ctx, flat, x, y, inset);
+  trapezoidEdge(ctx, x, y, w, depth, inset);
+}

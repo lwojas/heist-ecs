@@ -7,8 +7,10 @@ import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
-import { litBox, castShadow, seeded, shade } from "./paint.js";
+import { litBox, castShadow, seeded } from "./paint.js";
 import { drawFacade, drawBackWall, drawRoofSign } from "./facadeArt.js";
+import { drawLamp, lampPool } from "./streetArt.js";
+import { drawProp, drawSearchable } from "./propArt.js";
 
 // Everything about the world is built from data: CityLayout + establishment
 // templates. buildNav() is pure and testable; renderCity() paints the
@@ -93,90 +95,6 @@ const floorStyles = {
   home: { floor: "#5e4630", line: "#4c3826", light: "255,200,140" },
 };
 
-// Furniture: soft shadow, ink outline, lit top-left edge (see paint.litBox)
-function drawProp(ctx, kind, x, y, w, h) {
-  castShadow(ctx, x, y, w, h, 5, 0.34);
-  switch (kind) {
-    case "counter": {
-      litBox(ctx, x, y, w, h, "#5a616c");
-      ctx.fillStyle = "#2b2f36";
-      ctx.fillRect(x + 3, y + h - 5, w - 6, 2);
-      // till, card reader and a few items on the top
-      litBox(ctx, x + w / 2 - 12, y + 3, 24, 9, "#2b2f36");
-      ctx.fillStyle = "#7fd0c4";
-      ctx.fillRect(x + w / 2 - 9, y + 5, 10, 3);
-      ctx.fillStyle = "#c9ced6";
-      ctx.fillRect(x + w / 2 + 4, y + 5, 6, 4);
-      ctx.fillStyle = "#d9b24a";
-      ctx.fillRect(x + 8, y + 5, 5, 4);
-      ctx.fillStyle = "#c94a3a";
-      ctx.fillRect(x + w - 14, y + 5, 5, 4);
-      break;
-    }
-    case "shelf": {
-      litBox(ctx, x, y, w, h, "#4b4036");
-      const goods = ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"];
-      const long = w > h;
-      for (let i = 0; i < (long ? w : h) / 7 - 1; i++) {
-        ctx.fillStyle = goods[i % goods.length];
-        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, h - 10);
-        else ctx.fillRect(x + 5, y + 4 + i * 7, w - 10, 4);
-        ctx.fillStyle = "rgba(255,255,255,0.28)";
-        if (long) ctx.fillRect(x + 4 + i * 7, y + 5, 4, 1);
-        else ctx.fillRect(x + 5, y + 4 + i * 7, 4, 1);
-      }
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
-      if (long) ctx.fillRect(x + 2, y + h / 2 - 0.5, w - 4, 1);
-      else ctx.fillRect(x + w / 2 - 0.5, y + 2, 1, h - 4);
-      break;
-    }
-    case "fridge": {
-      litBox(ctx, x, y, w, h, "#2c5160");
-      ctx.fillStyle = "rgba(190,230,255,0.55)";
-      ctx.fillRect(x + 3, y + 3, w - 6, 3);
-      ctx.fillStyle = "rgba(0,0,0,0.4)";
-      for (let fx = x + 20; fx < x + w - 6; fx += 20) ctx.fillRect(fx, y + 2, 1, h - 4);
-      break;
-    }
-    case "case": {
-      litBox(ctx, x, y, w, h, "#33414c");
-      ctx.fillStyle = "rgba(130,190,225,0.8)";
-      ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.fillRect(x + 3, y + 3, w - 6, 1);
-      ctx.fillStyle = "#fff";
-      for (let i = 0; i < w / 24; i++) ctx.fillRect(x + 8 + i * 24, y + 8, 3, 3);
-      break;
-    }
-    case "sofa": {
-      litBox(ctx, x, y, w, h, "#58455f");
-      ctx.fillStyle = shade("#58455f", -0.25);
-      ctx.fillRect(x + 2, y + 2, w - 4, 5);
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      for (let sx = x + w / 3; sx < x + w - 4; sx += w / 3) ctx.fillRect(sx, y + 7, 1, h - 9);
-      break;
-    }
-    case "table":
-      litBox(ctx, x, y, w, h, "#6b5236");
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.fillRect(x + 5, y + 8, w - 10, 1);
-      ctx.fillRect(x + 5, y + 16, w - 10, 1);
-      break;
-    case "pump":
-      litBox(ctx, x - 6, y - 6, w + 12, h + 12, "#3a3f47");
-      litBox(ctx, x, y, w, h, "#d8dde4");
-      ctx.fillStyle = "#c0392b";
-      ctx.fillRect(x + 1, y + 1, w - 2, 8);
-      ctx.fillStyle = "#101418";
-      ctx.fillRect(x + 4, y + 14, w - 8, 6);
-      ctx.fillStyle = "#7fd0c4";
-      ctx.fillRect(x + 5, y + 15, 6, 2);
-      break;
-    default:
-      litBox(ctx, x, y, w, h, "#555");
-  }
-}
-
 function facadeDoors(inst, tpl) {
   return doorRects(inst, tpl)
     .filter(({ exit }) => exit.side === "s")
@@ -253,8 +171,13 @@ function drawEstablishment(ctx, inst, tpl) {
       ctx.fillRect(rect.x, rect.y + rect.h - 3, rect.w, 3);
     }
   }
-  for (const p of tpl.props ?? []) drawProp(ctx, p.kind, x + p.x, y + p.y, p.w, p.h);
-  for (const p of tpl.extras ?? []) drawProp(ctx, p.kind, x + p.x, y + p.y, p.w, p.h);
+  // Painter's order: items further south are drawn later, over the faces of those behind
+  const floorBottom = y + tpl.h - WALL;
+  const items = [...(tpl.props ?? []), ...(tpl.extras ?? [])].sort((a, b) => a.y + a.h - (b.y + b.h));
+  for (const p of items) {
+    const outside = (tpl.extras ?? []).includes(p);
+    drawProp(ctx, p.kind, x + p.x, y + p.y, p.w, p.h, outside ? Infinity : floorBottom - (y + p.y + p.h));
+  }
   // interior lighting pool
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -364,7 +287,10 @@ export function renderCity(layout, templates) {
   // streetlight pools baked under everything else
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (const l of layout.lamps) radial(ctx, l.x, l.y, 150, "255,170,80", 0.3);
+  for (const l of layout.lamps) {
+    const pool = lampPool(layout, l);
+    radial(ctx, pool.x, pool.y, 150, "255,170,80", 0.3);
+  }
   ctx.restore();
 
   // South faces first, then roofs, so overlapping buildings stack correctly
@@ -384,36 +310,8 @@ export function renderCity(layout, templates) {
     }
   }
   for (const inst of layout.establishments) drawEstablishment(ctx, inst, templates[inst.template]);
-  for (const s of layout.searchables) {
-    const dumpster = s.kind === "dumpster";
-    castShadow(ctx, s.x - 20, s.y - 12, 40, 26, 6, 0.4);
-    litBox(ctx, s.x - 20, s.y - 12, 40, 26, dumpster ? "#2f5a3d" : "#6a5232");
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    if (dumpster) ctx.fillRect(s.x - 18, s.y, 36, 1);
-    else {
-      ctx.fillRect(s.x - 18, s.y - 4, 36, 1);
-      ctx.fillRect(s.x - 18, s.y + 5, 36, 1);
-    }
-  }
-  // lamp posts: a long soft shadow away from the light, then the lamp head
-  for (const l of layout.lamps) {
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.beginPath();
-    ctx.ellipse(l.x + 8, l.y + 12, 3, 12, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = palette.ink;
-    ctx.beginPath();
-    ctx.arc(l.x, l.y, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3a3f47";
-    ctx.beginPath();
-    ctx.arc(l.x - 0.6, l.y - 0.6, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffd493";
-    ctx.beginPath();
-    ctx.arc(l.x, l.y, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  for (const s of layout.searchables) drawSearchable(ctx, s);
+  for (const l of layout.lamps) drawLamp(ctx, layout, l);
   return c;
 }
 

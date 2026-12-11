@@ -5,6 +5,7 @@ import { palette } from "../../../data/heist/VisualStyle.js";
 import { canvas, register } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
+import { drawLocker, drawPickup } from "./propArt.js";
 
 function glow(r, g, b) {
   const c = canvas(160, 160);
@@ -91,25 +92,12 @@ export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   register("glow_white", glow(255, 235, 190));
   register("vignette", vignette(gameWidth, gameHeight));
 
-  let c = canvas(26, 34);
-  let ctx = c.getContext("2d");
-  ctx.fillStyle = palette.ink;
-  ctx.fillRect(0, 0, 26, 34);
-  ctx.fillStyle = "#2f3640";
-  ctx.fillRect(2, 2, 22, 30);
-  ctx.fillStyle = palette.amber;
-  ctx.fillRect(6, 6, 14, 4);
-  ctx.fillRect(6, 14, 14, 2);
-  ctx.fillRect(6, 20, 14, 2);
-  register("locker", c);
+  register("locker", drawLocker());
 
-  c = canvas(14, 14);
-  ctx = c.getContext("2d");
-  ctx.fillStyle = "#e8edf2";
-  ctx.fillRect(1, 1, 12, 12);
-  ctx.fillStyle = "#f2a33a";
-  ctx.fillRect(4, 4, 6, 6);
-  register("pickup", c);
+  let c;
+  let ctx;
+
+  register("pickup", drawPickup());
 
   c = canvas(12, 12);
   ctx = c.getContext("2d");
