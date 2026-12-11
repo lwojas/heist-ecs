@@ -1,128 +1,144 @@
 import { System } from "../System.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
-import { now, getPlayer, nav, spawn, despawn, log, emit, isAlive, entityManager, svc } from "../utils/heist/world.js";
+import { now, getPlayer, nav, spawn, despawn, log, emit, isAlive, entityManager } from "../utils/heist/world.js";
 import { clamp, dist, angleDiff } from "../utils/heist/geometry.js";
 import { applyDamage } from "../utils/heist/combat.js";
+import { integrate, collideCars, collideWalls, circleVsCar, velocityAt } from "../utils/heist/carPhysics.js";
 import { weapons } from "../../data/heist/Weapons.js";
 
-const ACCEL = 300;
-const BRAKE = 460;
-const FRICTION = 130;
-const GRIP = 5; // how fast sideways slip bleeds off (1/s); collisions can still throw a car sideways
-const STEER = 2.3;
-const SPIN_DECAY = 3;
-const SPIN_KICK = 0.0012; // rad/s of spin per unit of contact torque
-const MAX_SPIN = 4;
+const SUBSTEPS = 3; // physics steps per tick, so fast cars cannot tunnel through walls or each other
+const CRASH_MIN = 40; // speed change (px/s) below which a bump does no damage
+const CRASH_NOISE_GAP = 0.35; // seconds between crash sounds from one car
+const PED_MASS = 80;
 const STUCK_SECONDS = 2.5; // no progress toward the destination for this long = wedged
 const REVERSE_SECONDS = 1.1;
 const MAX_RECOVERIES = 2; // reverse attempts before the officers just get out
 
-// Vehicles are ordinary entities. This system drives the player's car,
-// runs police autopilot, applies damage effects and handles abandonment.
+// Vehicles are ordinary entities. This system turns driver / autopilot input into
+// car physics (utils/heist/carPhysics.js), applies crash damage, runs police
+// autopilot and handles abandonment. Cars are rigid bodies; people on foot keep their
+// own movement (MovementSystem) and are pushed out of cars here.
 export class VehicleSystem extends System {
   constructor() {
     super();
     this.entities = this.entityManager.registerSystem(this, ["VehicleComponent", "Position"]);
   }
 
-  // Driver / autopilot intent -> velocity. Positions are integrated and collisions
-  // resolved afterwards by PhysicsSystem (Phaser Arcade); see postPhysics().
   update(dt) {
+    const bodies = [];
     for (const car of [...this.entities]) {
       const v = car.getComponent("VehicleComponent");
       const pos = car.getComponent("Position");
       if (v.health <= 0 && !v.disabled) this.disable(car, v);
       let throttle = v.throttle;
       let steer = v.steer;
-      let maxSpeed = 300 * (0.45 + 0.55 * clamp(v.health / v.maxHealth, 0, 1));
+      let maxSpeed = v.handling.maxSpeed * (0.45 + 0.55 * clamp(v.health / v.maxHealth, 0, 1));
 
       if (v.kind === "police" && !v.driverId) {
         const auto = this.autopilot(car, v, pos, dt);
         throttle = auto.throttle;
         steer = auto.steer;
-        maxSpeed = 215 * (v.speedMult ?? 1);
+        maxSpeed = Math.min(maxSpeed, 215 * (v.speedMult ?? 1));
         if (auto.done) continue;
       } else if (!v.driverId) {
         throttle = 0;
         steer = 0;
+        v.handbrake = false;
       }
       if (v.disabled) {
         throttle = 0;
+        steer = 0;
         maxSpeed = 0;
       }
-      this.drive(car, v, dt, throttle, steer, maxSpeed);
+      bodies.push({ entity: car, x: pos.x, y: pos.y, v, input: { throttle, steer, maxSpeed } });
     }
-  }
 
-  postPhysics() {
-    for (const car of [...this.entities]) {
-      const v = car.getComponent("VehicleComponent");
-      const pos = car.getComponent("Position");
-      if (v.driverId) this.carryDriver(v, pos);
-      this.updateInteractable(car, v);
+    const h = dt / SUBSTEPS;
+    const onCar = (a, b, dva, dvb) => {
+      this.crash(a, dva, b.entity);
+      this.crash(b, dvb, a.entity);
+    };
+    const onWall = (a, dv) => this.crash(a, dv, null);
+    for (let i = 0; i < SUBSTEPS; i++) {
+      for (const b of bodies) integrate(b, h, b.input);
+      for (let a = 0; a < bodies.length; a++) {
+        for (let c = a + 1; c < bodies.length; c++) {
+          const A = bodies[a];
+          const B = bodies[c];
+          if (Math.hypot(A.x - B.x, A.y - B.y) < A.v.radius + B.v.radius) collideCars(A, B, onCar);
+        }
+        collideWalls(bodies[a], nav(), onWall);
+      }
     }
-  }
-
-  // Arcade-style: the car owns a velocity vector. Throttle pushes it along the
-  // heading, tyres bleed off sideways slip, steering turns the heading. Anything the
-  // physics world does to the velocity (a shunt, a wall bounce) simply carries on.
-  drive(car, v, dt, throttle, steer, maxSpeed) {
-    const body = svc("Physics").bodyFor(car);
-    const cos = Math.cos(v.angle);
-    const sin = Math.sin(v.angle);
-    let fwd = body.velocity.x * cos + body.velocity.y * sin;
-    let side = -body.velocity.x * sin + body.velocity.y * cos;
-
-    if (throttle > 0) fwd += (fwd < 0 ? BRAKE : ACCEL) * throttle * dt;
-    else if (throttle < 0) fwd += (fwd > 0 ? -BRAKE : -ACCEL * 0.6) * -throttle * dt;
-    else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), FRICTION * dt);
-    fwd = clamp(fwd, -maxSpeed * 0.45, maxSpeed);
-    side *= Math.exp(-GRIP * dt);
-
-    const grip = clamp(Math.abs(fwd) / 110, 0, 1);
-    v.spin = clamp((v.spin ?? 0) * Math.exp(-SPIN_DECAY * dt), -MAX_SPIN, MAX_SPIN);
-    v.angle += (steer * STEER * grip * Math.sign(fwd || 1) + v.spin) * dt;
-
-    // Rebuild the velocity on the (possibly rotated) heading
-    const c2 = Math.cos(v.angle);
-    const s2 = Math.sin(v.angle);
-    body.velocity.set(fwd * c2 - side * s2, fwd * s2 + side * c2);
-    v.speed = fwd;
+    for (const b of bodies) {
+      const pos = b.entity.getComponent("Position");
+      pos.x = b.x;
+      pos.y = b.y;
+      if (!b.v.driverId) continue;
+      this.carryDriver(b.v, pos);
+    }
+    this.shoveWalkers(bodies);
+    for (const b of bodies) this.updateInteractable(b.entity, b.v);
   }
 
   stop(car) {
-    svc("Physics").bodyFor(car).velocity.set(0, 0);
-    car.getComponent("VehicleComponent").speed = 0;
+    const v = car.getComponent("VehicleComponent");
+    v.vx = v.vy = v.spin = v.speed = 0;
   }
 
-  // A contact reported by PhysicsSystem. `impact` is the closing speed along the
-  // contact normal; `nx, ny` points from `car` to `other`; `dvx, dvy` is the
-  // velocity the physics world just gave `car`.
-  onCarImpact(car, other, impact, nx, ny, dvx, dvy, otherIsCar) {
-    const v = car.getComponent("VehicleComponent");
-    // Off-centre hits twist the car: torque = contact arm x velocity change
-    const torque = v.radius * (nx * dvy - ny * dvx);
-    v.spin = clamp((v.spin ?? 0) + torque * SPIN_KICK, -MAX_SPIN, MAX_SPIN);
-    if (!otherIsCar) return;
-    if (impact > 40) {
-      v.health -= impact * 0.08;
-      const p = car.getComponent("Position");
-      emit(HeistEvents.NOISE, { x: p.x, y: p.y, loudness: 260, kind: "crash", sourceId: v.driverId });
+  // A crash felt by one car: `dv` is how much its velocity changed
+  crash(body, dv, other) {
+    const v = body.v;
+    if (dv < CRASH_MIN) return;
+    v.health -= dv * v.handling.toughness * (other ? 0.8 : 1.2);
+    const t = now();
+    if (t - (v.lastCrashAt ?? -9) < CRASH_NOISE_GAP) return;
+    v.lastCrashAt = t;
+    emit(HeistEvents.NOISE, { x: body.x, y: body.y, loudness: 260, kind: "crash", sourceId: v.driverId });
+  }
+
+  // People on foot are not rigid bodies: anyone inside a car is pushed out of it
+  // (so nobody can stand on or get pinned by a car), and a moving car throws them
+  // forward and hurts them if it is being driven.
+  shoveWalkers(bodies) {
+    if (!bodies.length) return;
+    for (const e of entityManager().world) {
+      if (!e.hasComponent("ActorComponent") || !e.hasComponent("MoveComponent") || !isAlive(e)) continue;
+      if (e.getComponent("AppearanceComponent")?.vehicleId) continue;
+      const ep = e.getComponent("Position");
+      const r = e.getComponent("ActorComponent").radius;
+      for (const b of bodies) {
+        if (Math.hypot(ep.x - b.x, ep.y - b.y) > b.v.radius + r) continue;
+        const hit = circleVsCar(b, ep.x, ep.y, r);
+        if (!hit) continue;
+        const nx = ep.x + hit.nx * (hit.depth + 0.5);
+        const ny = ep.y + hit.ny * (hit.depth + 0.5);
+        if (!nav().circleBlocked(nx, ny, r)) {
+          ep.x = nx;
+          ep.y = ny;
+        }
+        const car = velocityAt(b, hit.cx, hit.cy);
+        const move = e.getComponent("MoveComponent");
+        const carAlong = car.x * hit.nx + car.y * hit.ny; // how fast the car itself is moving into them
+        const closing = carAlong - (move.vx * hit.nx + move.vy * hit.ny);
+        if (carAlong <= 0 || closing <= 0) continue; // a person walking into a parked car does not move it
+        // Momentum: the person takes the car's speed along the contact, the car loses a little
+        const have = move.knockX * hit.nx + move.knockY * hit.ny;
+        const add = Math.max(0, carAlong - have);
+        move.knockX += hit.nx * add;
+        move.knockY += hit.ny * add;
+        const loss = (PED_MASS / b.v.handling.mass) * carAlong;
+        b.v.vx -= hit.nx * loss;
+        b.v.vy -= hit.ny * loss;
+        this.hitPedestrian(b.entity, e, closing);
+      }
     }
-  }
-
-  onWallImpact(car, impact) {
-    const v = car.getComponent("VehicleComponent");
-    if (impact <= 60) return;
-    const p = car.getComponent("Position");
-    v.health -= impact * 0.12;
-    emit(HeistEvents.NOISE, { x: p.x, y: p.y, loudness: 260, kind: "crash", sourceId: v.driverId });
   }
 
   // A driven car hurts whoever it hits; police cars on autopilot never hurt officers
   hitPedestrian(car, ped, impact) {
     const v = car.getComponent("VehicleComponent");
-    if (!v.driverId || impact < 70 || !isAlive(ped) || !ped.hasComponent("BodyComponent")) return;
+    if (!v.driverId || impact < 70 || !ped.hasComponent("BodyComponent")) return;
     if (ped.id === v.driverId) return;
     const t = now();
     if (t - (ped.lastRunOverAt ?? -9) < 0.6) return;
@@ -188,7 +204,9 @@ export class VehicleSystem extends System {
         return { throttle: 0, steer: 0, done: false };
       }
     }
-    return { throttle: Math.abs(diff) > 1.1 ? 0.25 : 1, steer: clamp(diff * 2.5, -1, 1), done: false };
+    // Heading error steers, the yaw rate damps it so the car does not weave
+    const steer = clamp(diff * 2 - v.spin * 0.35, -1, 1);
+    return { throttle: Math.abs(diff) > 1.1 ? 0.25 : clamp(1.4 - Math.abs(diff), 0.4, 1), steer, done: false };
   }
 
   // Steer wide of any other car sitting in the way, to the side it is not on
@@ -202,11 +220,11 @@ export class VehicleSystem extends System {
       if (d > 120) continue;
       const rel = angleDiff(want, Math.atan2(op.y - pos.y, op.x - pos.x));
       // clearance needed to the side shrinks with distance, so only react to what we would clip
-      if (Math.abs(rel) < Math.asin(Math.min(1, (v.radius * 2 + 10) / Math.max(d, 1)))) {
+      if (Math.abs(rel) < Math.asin(Math.min(1, (v.handling.width * 2 + 10) / Math.max(d, 1)))) {
         bias += (rel > 0 ? -1 : 1) * (1 - d / 120);
       }
     }
-    return want + clamp(bias, -1, 1) * 1.0;
+    return want + clamp(bias, -1, 1) * 0.6;
   }
 
   // Officers step out of the car at the scene
@@ -292,11 +310,13 @@ export class VehicleSystem extends System {
     const v = car.getComponent("VehicleComponent");
     const cp = car.getComponent("Position");
     const pp = player.getComponent("Position");
-    const side = [Math.PI / 2, -Math.PI / 2, Math.PI];
+    const sideReach = v.handling.width / 2 + 19;
+    const rearReach = v.handling.length / 2 + 18;
+    const side = [[Math.PI / 2, sideReach], [-Math.PI / 2, sideReach], [Math.PI, rearReach]];
     let spot = null;
-    for (const s of side) {
-      const x = cp.x + Math.cos(v.angle + s) * 34;
-      const y = cp.y + Math.sin(v.angle + s) * 34;
+    for (const [s, reach] of side) {
+      const x = cp.x + Math.cos(v.angle + s) * reach;
+      const y = cp.y + Math.sin(v.angle + s) * reach;
       if (!nav().circleBlocked(x, y, 9) && !this.nearOtherCar(car, x, y, 9)) {
         spot = { x, y };
         break;

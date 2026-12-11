@@ -454,7 +454,7 @@ export function spawnCity(layout, templates) {
     spawn("vehicle", {
       Position: { x: v.x, y: v.y },
       SpriteComponent: { spriteKey: `car_${v.color}`, layer: "fg1" },
-      VehicleComponent: { kind: "civilian", health: 120, angle: v.angle, locked: v.locked, color: v.color },
+      VehicleComponent: { kind: "civilian", model: v.model, angle: v.angle, locked: v.locked, color: v.color },
     });
   }
   for (const s of layout.searchables) {

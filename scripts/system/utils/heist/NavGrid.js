@@ -51,6 +51,11 @@ export class NavGrid {
     this.fillRect(this.road, x, y, w, h, 1);
   }
 
+  // Anything solid to a car (walls and furniture); the world edge counts as solid
+  isSolidCell(cx, cy) {
+    return !this.inBounds(cx, cy) || this.blocked[this.idx(cx, cy)] !== 0;
+  }
+
   // Opaque = walls only. Used for sight lines and sound occlusion.
   isBlockedAt(px, py) {
     const cx = this.cellOf(px);

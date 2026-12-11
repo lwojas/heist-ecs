@@ -19,8 +19,6 @@ import { DispatchSystem } from "./system/heist/DispatchSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
-import { PhysicsSystem } from "./system/heist/PhysicsSystem.js";
-import { ArcadeWorld } from "./system/utils/heist/arcade.js";
 import { VehicleSystem } from "./system/heist/VehicleSystem.js";
 import { InteractionSystem } from "./system/heist/InteractionSystem.js";
 import { RoofSystem } from "./system/heist/RoofSystem.js";
@@ -57,7 +55,6 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     spriteLayers.bg0.add(bg);
   }
 
-  const arcade = new ArcadeWorld(cityLayout.width, cityLayout.height);
   const player = spawnCity(cityLayout, establishmentTemplates);
 
   const systems = {
@@ -71,7 +68,6 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     firearm: new FirearmSystem(),
     movement: new MovementSystem(),
     vehicle: new VehicleSystem(),
-    physics: new PhysicsSystem(arcade),
     interaction: new InteractionSystem(),
     roof: new RoofSystem(),
     run: new RunSystem(),
@@ -79,7 +75,6 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
   };
   reg("FirearmSystem", systems.firearm);
   reg("VehicleSystem", systems.vehicle);
-  reg("Physics", systems.physics);
 
   if (!headless) {
     systems.input = new HeistInputSystem();
@@ -116,8 +111,6 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
       s.firearm.update(dt);
       s.movement.update(dt);
       s.vehicle.update(dt);
-      s.physics.update(dt);
-      s.vehicle.postPhysics();
       s.interaction.update(dt);
       s.roof.update(realDt);
       s.run.update(dt, realDt);

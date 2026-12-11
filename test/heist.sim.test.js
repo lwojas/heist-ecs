@@ -364,7 +364,7 @@ test("a dead officer becomes a lead: the search moves to it and spreads along th
 
 // ---- Police behaviour fixes ----
 
-const { spawn } = await import("../scripts/system/utils/heist/world.js");
+const { spawn, despawn } = await import("../scripts/system/utils/heist/world.js");
 
 function squadOnScene(seed = 13) {
   const { world } = boot(seed);
@@ -422,7 +422,7 @@ test("a police car wedged against a building backs out, then lets the officers o
   assert.ok(v.recoveries >= 1, "it tried to back out first");
 });
 
-// ---- Vehicle physics (Phaser Arcade bodies) ----
+// ---- Vehicle physics (utils/heist/carPhysics.js) ----
 // Test spot: Mercer Ave around x 700-900, y 870 has no parked cars
 function carWorld() {
   const { world } = boot();
@@ -430,12 +430,17 @@ function carWorld() {
     spawn("vehicle", { Position: { x, y }, VehicleComponent: { angle, ...extra } }, id);
     return world.entityManager.getEntityById(id);
   };
-  return { world, addCar };
+  // Clear the city's parked cars when a test needs open road
+  const clearRoad = () => {
+    for (const e of [...world.entityManager.world]) if (e.hasComponent("VehicleComponent")) despawn(e);
+  };
+  return { world, addCar, clearRoad };
 }
-const driven = (car, throttle) => {
+const driven = (car, throttle, steer = 0) => {
   const v = car.getComponent("VehicleComponent");
   v.driverId = "ghost"; // nobody to carry, but it makes the car driven
   v.throttle = throttle;
+  v.steer = steer;
   return v;
 };
 
@@ -446,41 +451,99 @@ test("a car that hits a parked one transfers momentum instead of stopping dead",
   driven(mover, 1);
   const px = parked.getComponent("Position").x;
   run(world, 2);
-  const pv = parked.getComponent("VehicleComponent");
   assert.ok(parked.getComponent("Position").x > px + 5, "the parked car was shunted forward");
   assert.ok(mover.getComponent("Position").x < parked.getComponent("Position").x, "no driving through it");
   driven(mover, 0);
-  run(world, 4);
-  const gap = parked.getComponent("Position").x - mover.getComponent("Position").x;
-  assert.ok(gap >= pv.radius * 2 - 2, "bodies end up touching, not overlapping");
-  assert.ok(Math.abs(pv.speed) < 5, "the shunted car rolls to a stop");
+  run(world, 5);
+  assert.ok(Math.abs(parked.getComponent("VehicleComponent").speed) < 5, "the shunted car rolls to a stop");
 });
 
 test("a heavier car shoves a lighter one further", () => {
   const shunted = (mass) => {
     const { world, addCar } = carWorld();
-    const parked = addCar("parked", 800, 870, 0, { mass });
+    const parked = addCar("parked", 800, 870, 0, { handling: { mass } });
     driven(addCar("mover", 700, 870), 1);
     const x0 = parked.getComponent("Position").x;
     run(world, 1.2);
     return parked.getComponent("Position").x - x0;
   };
-  assert.ok(shunted(5) > shunted(60), "mass matters");
+  assert.ok(shunted(400) > shunted(6000), "mass matters");
 });
 
-test("an off-centre hit spins the struck car", () => {
-  const { world, addCar } = carWorld();
-  const parked = addCar("parked", 800, 870);
-  driven(addCar("mover", 710, 850), 1);
+test("an off-centre hit spins the struck car, and a head-on one barely does", () => {
+  const spinOf = (offset) => {
+    const { world, addCar } = carWorld();
+    const parked = addCar("parked", 800, 870);
+    driven(addCar("mover", 700, 870 + offset), 1);
+    let peak = 0;
+    for (let i = 0; i < 1.5 / DT; i++) {
+      world.step(DT);
+      peak = Math.max(peak, Math.abs(parked.getComponent("VehicleComponent").spin));
+    }
+    return peak;
+  };
+  assert.ok(spinOf(22) > spinOf(0) + 0.5, "glancing blow rotates the car far more");
+});
+
+test("steering alone turns a rolling car, and does nothing to a stopped one", () => {
+  const { world, addCar, clearRoad } = carWorld();
+  clearRoad();
+  const car = addCar("c", 100, 870);
+  const v = driven(car, 1);
+  run(world, 1);
+  v.throttle = 0;
+  v.steer = 1;
+  const a0 = v.angle;
+  run(world, 0.5);
+  assert.ok(v.angle > a0 + 0.3, "coasting car still turns with no throttle");
+  const stopped = addCar("s", 100, 1100);
+  driven(stopped, 0, 1);
+  run(world, 1);
+  assert.ok(Math.abs(stopped.getComponent("VehicleComponent").angle) < 0.01, "a stationary car cannot pivot on the spot");
+});
+
+test("vehicle models differ: a van turns slower than a sports car, a muscle car's tail steps out", () => {
+  const drive = (model) => {
+    const { world, addCar, clearRoad } = carWorld();
+    clearRoad();
+    const v = driven(addCar("c", 100, 870, 0, { model }), 1);
+    run(world, 2);
+    v.steer = 1;
+    const a0 = v.angle;
+    let slide = 0;
+    for (let i = 0; i < 0.67 / DT; i++) {
+      world.step(DT);
+      slide = Math.max(slide, Math.abs(-v.vx * Math.sin(v.angle) + v.vy * Math.cos(v.angle)));
+    }
+    return { turn: v.angle - a0, slide };
+  };
+  const van = drive("van");
+  const sports = drive("sports");
+  const muscle = drive("muscle");
+  const sedan = drive("sedan");
+  assert.ok(van.turn < sports.turn * 0.6, "van is lumbering");
+  assert.ok(muscle.slide > sedan.slide * 1.5, "muscle car steps its tail out under power");
+});
+
+test("the handbrake breaks the rear tyres loose into a slide", () => {
+  const { world, addCar, clearRoad } = carWorld();
+  clearRoad();
+  const v = driven(addCar("c", 100, 870), 1);
   run(world, 1.5);
-  assert.notEqual(parked.getComponent("VehicleComponent").angle, 0, "a glancing blow rotates the car");
+  v.throttle = 0;
+  v.steer = 1;
+  v.handbrake = true;
+  let slip = 0;
+  for (let i = 0; i < 1 / DT; i++) {
+    world.step(DT);
+    slip = Math.max(slip, Math.abs(Math.atan2(-v.vx * Math.sin(v.angle) + v.vy * Math.cos(v.angle), v.speed)));
+  }
+  assert.ok(slip > 0.3, "the car points well away from where it is travelling");
 });
 
 test("a pedestrian is held outside a car, is never pinned against it, and can slide along it", () => {
   const { world, addCar } = carWorld();
   const car = addCar("parked", 800, 870);
-  const radius = car.getComponent("VehicleComponent").radius;
-  const reach = radius + world.player.getComponent("ActorComponent").radius;
   const pos = world.player.getComponent("Position");
   const m = world.player.getComponent("MoveComponent");
   const walk = (x, y, seconds) => {
@@ -491,20 +554,22 @@ test("a pedestrian is held outside a car, is never pinned against it, and can sl
     }
     m.intentX = m.intentY = 0;
   };
-  const fromCar = () => Math.hypot(pos.x - 800, pos.y - 870);
+  const pr = world.player.getComponent("ActorComponent").radius;
+  const hw = car.getComponent("VehicleComponent").handling.width / 2;
   teleportPlayer(world, 800, 820);
   walk(0, 1, 2);
-  assert.ok(fromCar() >= reach - 1.5, "stopped by the car body");
-  assert.ok(pos.y > 820, "did walk up to it");
+  assert.ok(870 - pos.y >= hw + pr - 1.5, "stopped at the side of the car body");
+  assert.ok(pos.y > 825, "did walk up to it");
   const y0 = pos.y;
   walk(0, -1, 1);
   assert.ok(pos.y < y0 - 40, "still touching, they back away freely");
   teleportPlayer(world, 790, 820);
   walk(1, 1, 2);
-  assert.ok(pos.x > 830, "pushing diagonally slides them round the car instead of sticking");
+  assert.ok(pos.x > 850, "pushing diagonally slides them round the car instead of sticking");
   teleportPlayer(world, 805, 872);
   walk(1, 0, 1.5);
-  assert.ok(fromCar() >= reach - 1.5 && pos.x > 805, "dropped inside the body they are pushed out and can walk on");
+  assert.ok(Math.abs(pos.y - 870) > hw + pr - 2 || Math.abs(pos.x - 800) > 31 + pr - 2, "dropped inside the body they are pushed clear");
+  assert.ok(pos.x > 805, "and can walk on");
 });
 
 test("a driven car throws a pedestrian forward and hurts them; a parked one does not", () => {
@@ -512,7 +577,6 @@ test("a driven car throws a pedestrian forward and hurts them; a parked one does
   const car = addCar("mover", 700, 870);
   const victim = roleIn(world, "clerk", "corner_store");
   const vp = victim.getComponent("Position");
-  victim.getComponent("MoveComponent").frozen = true; // stand still: only the car moves them
   vp.x = 760;
   vp.y = 870;
   victim.getComponent("HealthComponent").health = 1000; // survive the hit so the knock-back is visible

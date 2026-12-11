@@ -29,6 +29,7 @@ export class HeistInputSystem extends System {
       rightA: K.RIGHT,
       run: K.SHIFT,
       interact: K.E,
+      handbrake: K.SPACEBAR,
       reload: K.R,
       precision: K.Q,
       debug: K.F2,
@@ -89,6 +90,7 @@ export class HeistInputSystem extends System {
         const v = car.getComponent("VehicleComponent");
         v.throttle = up ? 1 : down ? -1 : 0;
         v.steer = (right ? 1 : 0) - (left ? 1 : 0);
+        v.handbrake = k.handbrake.isDown;
         aim.wantsFire = false;
         if (this.interactPressed) {
           svc("VehicleSystem").exit(e, car);

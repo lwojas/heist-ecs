@@ -43,13 +43,13 @@ export const cityLayout = {
   ],
 
   vehicles: [
-    { x: 260, y: 860, angle: 0, color: 0, locked: false },
-    { x: 520, y: 905, angle: Math.PI, color: 1, locked: true },
-    { x: 1200, y: 865, angle: 0, color: 2, locked: false },
-    { x: 340, y: 330, angle: Math.PI / 2, color: 3, locked: true },
-    { x: 440, y: 330, angle: Math.PI / 2, color: 0, locked: false },
-    { x: 860, y: 640, angle: Math.PI / 2, color: 3, locked: false },
-    { x: 1490, y: 905, angle: Math.PI, color: 1, locked: false },
+    { model: "sedan", x: 260, y: 860, angle: 0, color: 0, locked: false },
+    { model: "muscle", x: 520, y: 905, angle: Math.PI, color: 1, locked: true },
+    { model: "sports", x: 1200, y: 865, angle: 0, color: 2, locked: false },
+    { model: "van", x: 340, y: 330, angle: Math.PI / 2, color: 3, locked: true },
+    { model: "sedan", x: 440, y: 330, angle: Math.PI / 2, color: 0, locked: false },
+    { model: "muscle", x: 860, y: 640, angle: Math.PI / 2, color: 3, locked: false },
+    { model: "sports", x: 1490, y: 905, angle: Math.PI, color: 1, locked: false },
   ],
 
   searchables: [
