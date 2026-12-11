@@ -1,5 +1,5 @@
 import { palette, style } from "../../../data/heist/VisualStyle.js";
-import { alpha, canvas, shade, warpDown, trapezoidEdge } from "./paint.js";
+import { alpha, canvas, dimTrapezoid, shade, warpDown, trapezoidEdge } from "./paint.js";
 
 // The south face of a building, drawn beneath its roof so the camera seems to
 // lean north: you see the wall front (sign, awning, windows, door) as well as
@@ -247,6 +247,7 @@ export function drawFacade(ctx, rect, def, doors, rnd) {
     rnd,
   );
   warpDown(ctx, flat, x, y, inset);
+  dimTrapezoid(ctx, x, y, w, h, inset);
   trapezoidEdge(ctx, x, y, w, h, inset);
 }
 
@@ -314,6 +315,14 @@ export function drawBackWall(ctx, rect, light, rnd) {
   }
   warpDown(ctx, flat, x, y, inset);
   trapezoidEdge(ctx, x, y, w, h, inset);
+}
+
+// The strip lights' pool on the floor. Called after the room is dimmed, so the
+// light keeps full strength against the darker ambient.
+export function drawBackWallLight(ctx, rect, light) {
+  const { x, y, w } = rect;
+  const h = style.facade.height;
+  const count = Math.max(1, Math.floor(w / 190));
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (let i = 0; i < count; i++) {

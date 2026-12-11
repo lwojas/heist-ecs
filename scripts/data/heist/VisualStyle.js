@@ -27,6 +27,10 @@ export const style = {
   outline: 1.4,
   // Direction the light travels from (unit-ish). Highlights go on the opposite edge from shadows.
   light: { x: -0.6, y: -0.8 },
+  // How much darker everything lit only by ambient light is. Applied to surfaces
+  // and sprites as they are painted; lights (lamp pools, windows, beams) are
+  // added afterwards at full strength, so lower ambient makes lighting stand out.
+  ambientDim: 0.25,
   // Soft contact shadow under things standing on the ground
   shadow: { dx: 2, dy: 3, alpha: 0.38 },
   // Lit-edge / shade strengths used by shade(): -1 black .. +1 white
@@ -55,5 +59,18 @@ export const roleColors = {
 // Walk cycle: pixels travelled per animation frame, and the frame order
 // (0 = both feet together, 1 = left foot forward, 2 = right foot forward)
 export const walk = { stride: 9, cycle: [1, 0, 2, 0] };
+
+// Lights on a car the player is driving. Offsets are from the car's centre along
+// and across its heading; `reach` is the length of each beam on the ground.
+export const headlights = {
+  forward: 29,
+  side: 9,
+  reach: 210,
+  toeOut: 0.05, // each beam angles slightly outwards
+  alpha: 0.45,
+  tailAlpha: 0.3,
+  tailBrakeAlpha: 0.65,
+  tailScale: 0.22,
+};
 
 export const carColors = ["#59626f", "#7a2c2c", "#2c4c7c", "#355a40"];

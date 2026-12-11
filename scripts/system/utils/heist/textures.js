@@ -1,7 +1,7 @@
 // Procedural pixel-art-ish textures drawn with canvas, so the prototype needs
 // no external assets. Style tokens live in data/heist/VisualStyle.js; people
 // are in characterArt.js, cars in vehicleArt.js, building faces in facadeArt.js.
-import { canvas, register } from "./paint.js";
+import { canvas, register, registerLight } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
 import { drawLocker, drawPickup } from "./propArt.js";
@@ -42,10 +42,18 @@ export function drawRoofTexture(w, h, seed = 1) {
 export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   registerCharacters();
   registerVehicles();
-  register("glow_red", glow(255, 50, 60));
-  register("glow_blue", glow(60, 110, 255));
-  register("glow_white", glow(255, 235, 190));
-  register("vignette", vignette(gameWidth, gameHeight));
+  registerLight("glow_red", glow(255, 50, 60));
+  registerLight("glow_blue", glow(60, 110, 255));
+  registerLight("glow_white", glow(255, 235, 190));
+  // status light on the collar: a bright 2px core with a faint halo pixel ring
+  const led = canvas(4, 4);
+  const lctx = led.getContext("2d");
+  lctx.fillStyle = "rgba(255,70,60,0.35)";
+  lctx.fillRect(0, 0, 4, 4);
+  lctx.fillStyle = "#ff4a3d";
+  lctx.fillRect(1, 1, 2, 2);
+  registerLight("collar_led", led);
+  registerLight("vignette", vignette(gameWidth, gameHeight));
 
   register("locker", drawLocker());
 

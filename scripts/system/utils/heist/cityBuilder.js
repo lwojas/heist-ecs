@@ -7,8 +7,8 @@ import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
-import { litBox, castShadow, seeded } from "./paint.js";
-import { drawFacade, drawBackWall, drawRoofSign } from "./facadeArt.js";
+import { litBox, castShadow, seeded, dimRect } from "./paint.js";
+import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./facadeArt.js";
 import { drawLamp, lampPool } from "./streetArt.js";
 import { drawProp, drawSearchable } from "./propArt.js";
 
@@ -205,6 +205,10 @@ function drawEstablishment(ctx, inst, tpl) {
     const outside = (tpl.extras ?? []).includes(p);
     drawProp(ctx, p.kind, x + p.x, y + p.y, p.w, p.h, outside ? Infinity : floorBottom - (y + p.y + p.h));
   }
+  // Everything above is lit only by ambient light: dim it, then add the lights
+  dimRect(ctx, x - 1, y - 1, tpl.w + 2, tpl.h + 2);
+  if (tpl.extras?.length) dimRect(ctx, x - 40, y + tpl.h + face, tpl.w + 80, 150 - face);
+  drawBackWallLight(ctx, { x: fx, y: fy, w: fw }, look.light);
   // interior lighting pool
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -390,6 +394,7 @@ export function renderCity(layout, templates) {
     ctx.stroke();
   }
 
+  dimRect(ctx, 0, 0, c.width, c.height);
   // streetlight pools baked under everything else
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -412,11 +417,15 @@ export function renderCity(layout, templates) {
     if (s.kind === "precinct") {
       ctx.fillStyle = "#1b2a4f";
       ctx.fillRect(s.x + 20, s.y + s.h - 30, 120, 12);
+      dimRect(ctx, s.x + 20, s.y + s.h - 30, 120, 12);
       drawRoofSign(ctx, { x: s.x, y: s.y, w: s.w, h: s.h }, { sign: "POLICE", signColor: "#8fb4ff" });
     }
   }
   for (const inst of layout.establishments) drawEstablishment(ctx, inst, templates[inst.template]);
-  for (const s of layout.searchables) drawSearchable(ctx, s);
+  for (const s of layout.searchables) {
+    drawSearchable(ctx, s);
+    dimRect(ctx, s.x - 20, s.y - 12, 40, 39);
+  }
   for (const l of layout.lamps) drawLamp(ctx, layout, l);
   return c;
 }

@@ -10,8 +10,41 @@ export function canvas(w, h) {
   return c;
 }
 
+// Registers a texture lit only by ambient light, so it is dimmed to match the
+// world. Light sprites (glows, beams, vignette) use registerLight instead.
 export function register(key, c) {
+  game.cache.addImage(key, "", dim(c));
+}
+
+export function registerLight(key, c) {
   game.cache.addImage(key, "", c);
+}
+
+// Darken a canvas, keeping its transparency
+export function dim(c, amount = style.ambientDim) {
+  const ctx = c.getContext("2d");
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = `rgba(0,0,0,${amount})`;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.restore();
+  return c;
+}
+
+export function dimRect(ctx, x, y, w, h) {
+  ctx.fillStyle = `rgba(0,0,0,${style.ambientDim})`;
+  ctx.fillRect(x, y, w, h);
+}
+
+export function dimTrapezoid(ctx, x, y, w, h, inset) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + inset, y + h);
+  ctx.lineTo(x + w - inset, y + h);
+  ctx.lineTo(x + w, y);
+  ctx.closePath();
+  ctx.fillStyle = `rgba(0,0,0,${style.ambientDim})`;
+  ctx.fill();
 }
 
 // Deterministic 0..1 generator so painted detail is stable between loads

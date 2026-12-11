@@ -1,11 +1,15 @@
 import { palette, carColors } from "../../../data/heist/VisualStyle.js";
-import { canvas, register, shade } from "./paint.js";
+import { canvas, register, registerLight, shade } from "./paint.js";
 
 // Cars, painted top-down facing +x on a 72x40 canvas. The police cruiser is
 // the reference look (flat panels, dark glass, light bar) and is kept exactly
 // as approved. Civilian cars share its silhouette and add depth with
 // shading that is symmetric about the car's own axis, because the sprite
 // rotates and a baked light direction would spin with it.
+
+// Glass lenses of a car nobody is driving: they reflect rather than shine
+const LENS_OFF = "#7d848d";
+const TAIL_OFF = "#4e1a1a";
 
 const W = 72;
 const H = 40;
@@ -17,7 +21,7 @@ function body(ctx, fill) {
   ctx.fill();
 }
 
-export function drawPoliceCar({ wreck = false } = {}) {
+export function drawPoliceCar({ wreck = false, lit = true } = {}) {
   const c = canvas(W, H);
   const ctx = c.getContext("2d");
   ctx.fillStyle = "rgba(0,0,0,0.4)";
@@ -38,10 +42,10 @@ export function drawPoliceCar({ wreck = false } = {}) {
   ctx.fill();
   ctx.fillStyle = "rgba(160,190,220,0.22)";
   ctx.fillRect(44, 10, 3, 20);
-  ctx.fillStyle = wreck ? "#222" : "#ffe9a8";
+  ctx.fillStyle = wreck ? "#222" : lit ? "#ffe9a8" : LENS_OFF;
   ctx.fillRect(63, 8, 3, 6);
   ctx.fillRect(63, 26, 3, 6);
-  ctx.fillStyle = wreck ? "#222" : "#a02020";
+  ctx.fillStyle = wreck ? "#222" : lit ? "#a02020" : TAIL_OFF;
   ctx.fillRect(5, 8, 2, 6);
   ctx.fillRect(5, 26, 2, 6);
   ctx.fillStyle = "#ff3a3a";
@@ -66,7 +70,7 @@ function wheels(ctx) {
   }
 }
 
-export function drawCar(color, { wreck = false } = {}) {
+export function drawCar(color, { wreck = false, lit = true } = {}) {
   const c = canvas(W, H);
   const ctx = c.getContext("2d");
   const paint = wreck ? "#2a2b2f" : color;
@@ -164,20 +168,24 @@ export function drawCar(color, { wreck = false } = {}) {
   ctx.fillStyle = "rgba(255,255,255,0.14)";
   ctx.fillRect(30, 12.2, 11, 0.9);
 
-  // lights
-  ctx.fillStyle = wreck ? "#222" : "#ffe9a8";
+  // lights: bright when driven, dull glass when parked
+  ctx.fillStyle = wreck ? "#222" : lit ? "#ffe9a8" : LENS_OFF;
   ctx.fillRect(63, 8, 3, 6);
   ctx.fillRect(63, 26, 3, 6);
-  ctx.fillStyle = wreck ? "#222" : "#a02020";
+  ctx.fillStyle = wreck ? "#222" : lit ? "#a02020" : TAIL_OFF;
   ctx.fillRect(5, 8, 2, 6);
   ctx.fillRect(5, 26, 2, 6);
-  if (!wreck) {
+  if (!wreck && lit) {
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.fillRect(64, 9, 1.5, 2);
     ctx.fillRect(64, 27, 1.5, 2);
     ctx.fillStyle = "#ff6a5a";
     ctx.fillRect(5, 9, 1, 2);
     ctx.fillRect(5, 27, 1, 2);
+  } else if (!wreck) {
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fillRect(63, 8, 3, 1);
+    ctx.fillRect(63, 26, 3, 1);
   } else {
     // scorch marks
     ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -189,11 +197,42 @@ export function drawCar(color, { wreck = false } = {}) {
   return c;
 }
 
+// One headlamp beam, pointing along +x from its left-middle edge. Built from
+// stacked wedges, each narrower and fainter at the edge, so the sides feather
+// without needing canvas filters.
+export const CONE_LENGTH = 220;
+const CONE_HALF_HEIGHT = 90;
+
+function drawCone() {
+  const c = canvas(CONE_LENGTH, CONE_HALF_HEIGHT * 2);
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(0, CONE_HALF_HEIGHT, 4, 0, CONE_HALF_HEIGHT, CONE_LENGTH);
+  g.addColorStop(0, "rgba(255,236,190,0.85)");
+  g.addColorStop(0.35, "rgba(255,230,175,0.4)");
+  g.addColorStop(1, "rgba(255,225,170,0)");
+  ctx.fillStyle = g;
+  const layers = 9;
+  for (let k = 0; k < layers; k++) {
+    const half = 0.4 - k * 0.035;
+    ctx.globalAlpha = 0.2;
+    ctx.beginPath();
+    ctx.moveTo(0, CONE_HALF_HEIGHT);
+    ctx.lineTo(CONE_LENGTH, CONE_HALF_HEIGHT - Math.tan(half) * CONE_LENGTH);
+    ctx.lineTo(CONE_LENGTH, CONE_HALF_HEIGHT + Math.tan(half) * CONE_LENGTH);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return c;
+}
+
 export function registerVehicles() {
   carColors.forEach((color, i) => {
     register(`car_${i}`, drawCar(color));
+    register(`car_${i}_off`, drawCar(color, { lit: false }));
     register(`car_${i}_wreck`, drawCar(color, { wreck: true }));
   });
   register("car_police", drawPoliceCar());
+  register("car_police_off", drawPoliceCar({ lit: false }));
   register("car_police_wreck", drawPoliceCar({ wreck: true }));
+  registerLight("headlight_cone", drawCone());
 }

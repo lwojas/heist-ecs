@@ -1,5 +1,5 @@
 import { palette } from "../../../data/heist/VisualStyle.js";
-import { inkedEllipse, litBox, perspectiveFace, seeded, shade } from "./paint.js";
+import { dimRect, inkedEllipse, litBox, perspectiveFace, seeded, shade } from "./paint.js";
 
 // A flat roof: a parapet lit on its north and west edges, the shadow it throws
 // inward, gravel and tar seams, and rooftop plant. The plant obeys the same
@@ -174,4 +174,5 @@ export function paintRoof(ctx, x, y, w, h, seed = 1) {
       break;
     }
   }
+  dimRect(ctx, x, y, w, h);
 }

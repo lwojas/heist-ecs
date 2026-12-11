@@ -28,6 +28,7 @@ import { HeistInputSystem } from "./system/heist/HeistInputSystem.js";
 import { PrecisionSystem } from "./system/heist/PrecisionSystem.js";
 import { LabelSystem } from "./system/heist/LabelSystem.js";
 import { FxSystem } from "./system/heist/FxSystem.js";
+import { CollarLightSystem } from "./system/heist/CollarLightSystem.js";
 import { HudSystem } from "./system/heist/HudSystem.js";
 import { HeistDebugSystem } from "./system/heist/HeistDebugSystem.js";
 
@@ -81,6 +82,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     systems.precision = new PrecisionSystem();
     systems.label = new LabelSystem();
     systems.fx = new FxSystem();
+    systems.collar = new CollarLightSystem();
     systems.hud = new HudSystem();
     systems.debug = new HeistDebugSystem();
 
@@ -118,6 +120,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     s.actorSprite.update();
     s.label?.update();
     s.fx?.update(dt);
+    s.collar?.update(realDt);
     s.hud?.update();
     s.debug?.update();
   }

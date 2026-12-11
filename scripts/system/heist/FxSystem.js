@@ -4,6 +4,8 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { entityManager, now } from "../utils/heist/world.js";
 import { coveredByRoof } from "./RoofSystem.js";
+import { headlights } from "../../data/heist/VisualStyle.js";
+import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
 
 const RING_GROW_SECONDS = 0.5; // time to reach full radius
 const RING_LINGER_SECONDS = 1.8; // stays at full radius, fading out
@@ -25,6 +27,7 @@ export class FxSystem extends System {
     this.flashes = [];
     this.rings = [];
     this.glows = new Map();
+    this.lamps = new Map();
     const events = ServiceLocator.resolve("game", "EventSystem");
     events.on("G_TRACER", (ev) => this.tracers.push({ ...ev, ttl: 0.07 }));
     events.on(HeistEvents.SHOT, (ev) => {
@@ -73,6 +76,7 @@ export class FxSystem extends System {
     this.flashes = this.flashes.filter((f) => f.ttl > 0);
     this.drawRings(g, dt);
     this.policeLights();
+    this.headlights();
   }
 
   // Expands with ease-out, then lingers at full radius while fading out
@@ -119,6 +123,56 @@ export class FxSystem extends System {
       if (!live.has(id)) {
         pair.forEach((s) => s.destroy());
         this.glows.delete(id);
+      }
+    }
+  }
+
+  // The player's car throws two beams (one per headlamp) and shows faint tail
+  // lights, brighter under braking. Other cars stay dark: their graphic has the
+  // lamps switched off (see ActorSpriteSystem).
+  headlights() {
+    const live = new Set();
+    for (const car of this.entities) {
+      const v = car.getComponent("VehicleComponent");
+      if (v.driverId !== "player" || v.disabled) continue;
+      live.add(car.id);
+      let rig = this.lamps.get(car.id);
+      if (!rig) {
+        const make = (key, anchorX) => {
+          const s = game.add.sprite(0, 0, key);
+          s.anchor.setTo(anchorX, 0.5);
+          s.blendMode = Phaser.blendModes.ADD;
+          spriteLayers.lighting.add(s);
+          return s;
+        };
+        rig = {
+          beams: [make("headlight_cone", 0), make("headlight_cone", 0)],
+          tails: [make("glow_red", 0.5), make("glow_red", 0.5)],
+        };
+        rig.beams.forEach((b) => b.scale.setTo(headlights.reach / CONE_LENGTH));
+        rig.tails.forEach((t) => t.scale.setTo(headlights.tailScale));
+        this.lamps.set(car.id, rig);
+      }
+      const p = car.getComponent("Position");
+      const cos = Math.cos(v.angle);
+      const sin = Math.sin(v.angle);
+      const at = (along, across) => [p.x + cos * along - sin * across, p.y + sin * along + cos * across];
+      const hidden = coveredByRoof(p.x, p.y);
+      [-1, 1].forEach((side, i) => {
+        const [bx, by] = at(headlights.forward, side * headlights.side);
+        rig.beams[i].position.setTo(bx, by);
+        rig.beams[i].rotation = v.angle + side * headlights.toeOut;
+        rig.beams[i].alpha = hidden ? 0 : headlights.alpha;
+        const [tx, ty] = at(-headlights.forward, side * headlights.side);
+        rig.tails[i].position.setTo(tx, ty);
+        const braking = v.handbrake || v.throttle < 0;
+        rig.tails[i].alpha = hidden ? 0 : braking ? headlights.tailBrakeAlpha : headlights.tailAlpha;
+      });
+    }
+    for (const [id, rig] of this.lamps) {
+      if (!live.has(id)) {
+        [...rig.beams, ...rig.tails].forEach((s) => s.destroy());
+        this.lamps.delete(id);
       }
     }
   }

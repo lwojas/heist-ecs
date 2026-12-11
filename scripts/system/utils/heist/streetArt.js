@@ -1,5 +1,5 @@
 import { palette } from "../../../data/heist/VisualStyle.js";
-import { canvas, shade } from "./paint.js";
+import { canvas, dim, shade } from "./paint.js";
 
 // Street furniture. A lamp post stands upright (the camera leans north, so its
 // stem rises up the screen from the base) with a branch at the top carrying the
@@ -143,7 +143,7 @@ export function lampPool(layout, l) {
 }
 
 export function drawLamp(ctx, layout, l) {
-  asset ??= paintAsset();
+  asset ??= dim(paintAsset());
   const { dir } = side(layout, l);
   // glow at the drawn head, where the light actually is
   const hx = l.x + dir * REACH;

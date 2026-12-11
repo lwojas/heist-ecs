@@ -31,7 +31,9 @@ export class ActorSpriteSystem extends System {
       const move = entity.getComponent("MoveComponent");
       if (vehicle) {
         sprite.rotation = vehicle.angle;
-        const key = vehicle.disabled ? `${comp.spriteKey}_wreck` : comp.spriteKey;
+        // lights shine only while someone is driving (police cars: until they park up)
+        const driven = vehicle.driverId || (vehicle.kind === "police" && (!vehicle.arrived || vehicle.leaving));
+        const key = vehicle.disabled ? `${comp.spriteKey}_wreck` : driven ? comp.spriteKey : `${comp.spriteKey}_off`;
         this.setTexture(sprite, key);
         continue;
       }
