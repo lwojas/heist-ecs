@@ -1,8 +1,9 @@
 import { System } from "../System.js";
-import { nav, isAlive } from "../utils/heist/world.js";
+import { isAlive } from "../utils/heist/world.js";
 
-// Integrates MoveComponent intent into Position with wall sliding.
-// Position is authoritative; sprites follow it (see ActorSpriteSystem).
+// Turns MoveComponent intent into a desired velocity (vx, vy). PhysicsSystem then
+// integrates it with the Arcade world and slides along walls, so all collision
+// lives in one place. Position is authoritative; sprites follow it (ActorSpriteSystem).
 export class MovementSystem extends System {
   constructor() {
     super();
@@ -16,8 +17,6 @@ export class MovementSystem extends System {
   update(dt) {
     for (const entity of this.entities) {
       const move = entity.getComponent("MoveComponent");
-      const pos = entity.getComponent("Position");
-      const actor = entity.getComponent("ActorComponent");
       if (move.frozen || !isAlive(entity)) {
         move.vx = move.vy = 0;
         move.moving = false;
@@ -33,9 +32,6 @@ export class MovementSystem extends System {
       move.vx += (ix * speed - move.vx) * blend;
       move.vy += (iy * speed - move.vy) * blend;
 
-      const result = nav().moveCircle(pos.x, pos.y, move.vx * dt, move.vy * dt, actor.radius);
-      pos.x = result.x;
-      pos.y = result.y;
       move.moving = Math.hypot(move.vx, move.vy) > 8;
       if (!move.lockFacing && move.moving) move.facing = Math.atan2(move.vy, move.vx);
       move.lockFacing = false;

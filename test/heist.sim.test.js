@@ -1,4 +1,4 @@
-// Headless simulation of the core loop. No Phaser: entities have no sprites.
+// Headless simulation of the core loop. Entities have no sprites; Phaser is loaded only for its Arcade physics classes.
 import "./setup.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -420,6 +420,128 @@ test("a police car wedged against a building backs out, then lets the officers o
   run(world, 20);
   assert.equal(v.cargo.length, 0, "stuck car gave up and the officers got out instead of idling forever");
   assert.ok(v.recoveries >= 1, "it tried to back out first");
+});
+
+// ---- Vehicle physics (Phaser Arcade bodies) ----
+// Test spot: Mercer Ave around x 700-900, y 870 has no parked cars
+function carWorld() {
+  const { world } = boot();
+  const addCar = (id, x, y, angle = 0, extra = {}) => {
+    spawn("vehicle", { Position: { x, y }, VehicleComponent: { angle, ...extra } }, id);
+    return world.entityManager.getEntityById(id);
+  };
+  return { world, addCar };
+}
+const driven = (car, throttle) => {
+  const v = car.getComponent("VehicleComponent");
+  v.driverId = "ghost"; // nobody to carry, but it makes the car driven
+  v.throttle = throttle;
+  return v;
+};
+
+test("a car that hits a parked one transfers momentum instead of stopping dead", () => {
+  const { world, addCar } = carWorld();
+  const parked = addCar("parked", 800, 870);
+  const mover = addCar("mover", 700, 870);
+  driven(mover, 1);
+  const px = parked.getComponent("Position").x;
+  run(world, 2);
+  const pv = parked.getComponent("VehicleComponent");
+  assert.ok(parked.getComponent("Position").x > px + 5, "the parked car was shunted forward");
+  assert.ok(mover.getComponent("Position").x < parked.getComponent("Position").x, "no driving through it");
+  driven(mover, 0);
+  run(world, 4);
+  const gap = parked.getComponent("Position").x - mover.getComponent("Position").x;
+  assert.ok(gap >= pv.radius * 2 - 2, "bodies end up touching, not overlapping");
+  assert.ok(Math.abs(pv.speed) < 5, "the shunted car rolls to a stop");
+});
+
+test("a heavier car shoves a lighter one further", () => {
+  const shunted = (mass) => {
+    const { world, addCar } = carWorld();
+    const parked = addCar("parked", 800, 870, 0, { mass });
+    driven(addCar("mover", 700, 870), 1);
+    const x0 = parked.getComponent("Position").x;
+    run(world, 1.2);
+    return parked.getComponent("Position").x - x0;
+  };
+  assert.ok(shunted(5) > shunted(60), "mass matters");
+});
+
+test("an off-centre hit spins the struck car", () => {
+  const { world, addCar } = carWorld();
+  const parked = addCar("parked", 800, 870);
+  driven(addCar("mover", 710, 850), 1);
+  run(world, 1.5);
+  assert.notEqual(parked.getComponent("VehicleComponent").angle, 0, "a glancing blow rotates the car");
+});
+
+test("a pedestrian is held outside a car, is never pinned against it, and can slide along it", () => {
+  const { world, addCar } = carWorld();
+  const car = addCar("parked", 800, 870);
+  const radius = car.getComponent("VehicleComponent").radius;
+  const reach = radius + world.player.getComponent("ActorComponent").radius;
+  const pos = world.player.getComponent("Position");
+  const m = world.player.getComponent("MoveComponent");
+  const walk = (x, y, seconds) => {
+    for (let i = 0; i < seconds / DT; i++) {
+      m.intentX = x;
+      m.intentY = y;
+      world.step(DT);
+    }
+    m.intentX = m.intentY = 0;
+  };
+  const fromCar = () => Math.hypot(pos.x - 800, pos.y - 870);
+  teleportPlayer(world, 800, 820);
+  walk(0, 1, 2);
+  assert.ok(fromCar() >= reach - 1.5, "stopped by the car body");
+  assert.ok(pos.y > 820, "did walk up to it");
+  const y0 = pos.y;
+  walk(0, -1, 1);
+  assert.ok(pos.y < y0 - 40, "still touching, they back away freely");
+  teleportPlayer(world, 790, 820);
+  walk(1, 1, 2);
+  assert.ok(pos.x > 830, "pushing diagonally slides them round the car instead of sticking");
+  teleportPlayer(world, 805, 872);
+  walk(1, 0, 1.5);
+  assert.ok(fromCar() >= reach - 1.5 && pos.x > 805, "dropped inside the body they are pushed out and can walk on");
+});
+
+test("a driven car throws a pedestrian forward and hurts them; a parked one does not", () => {
+  const { world, addCar } = carWorld();
+  const car = addCar("mover", 700, 870);
+  const victim = roleIn(world, "clerk", "corner_store");
+  const vp = victim.getComponent("Position");
+  victim.getComponent("MoveComponent").frozen = true; // stand still: only the car moves them
+  vp.x = 760;
+  vp.y = 870;
+  victim.getComponent("HealthComponent").health = 1000; // survive the hit so the knock-back is visible
+  const hp = victim.getComponent("HealthComponent").health;
+  run(world, 0.5);
+  assert.equal(victim.getComponent("HealthComponent").health, hp, "a parked car is harmless");
+  driven(car, 1);
+  const x0 = vp.x;
+  let farthest = x0;
+  for (let i = 0; i < 2 / DT; i++) {
+    world.step(DT);
+    farthest = Math.max(farthest, vp.x);
+  }
+  assert.ok(victim.getComponent("HealthComponent").health < hp, "driven car injures");
+  assert.ok(farthest > x0 + 8, "and throws them forward");
+});
+
+test("a car bounces off a wall instead of sticking to it", () => {
+  const { world, addCar } = carWorld();
+  // Drives north into the corner store's south wall (y 760)
+  const car = addCar("mover", 300, 830, -Math.PI / 2);
+  const v = driven(car, 1);
+  let rebounded = false;
+  for (let i = 0; i < 3 / DT; i++) {
+    world.step(DT);
+    if (v.speed < -5) rebounded = true;
+  }
+  assert.ok(rebounded, "reversed off the wall");
+  assert.ok(v.health < 120, "and took crash damage");
 });
 
 const reportOf = (world, officer) =>
