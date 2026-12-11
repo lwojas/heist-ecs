@@ -82,9 +82,9 @@ function noise(ctx, x, y, w, h, count, alpha) {
 }
 
 function radial(ctx, x, y, r, color, alpha) {
+  // eased falloff so pools blend into each other instead of ending in a visible edge
   const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-  g.addColorStop(0, `rgba(${color},${alpha})`);
-  g.addColorStop(1, `rgba(${color},0)`);
+  for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) g.addColorStop(t, `rgba(${color},${alpha * (1 - t) ** 2.2})`);
   ctx.fillStyle = g;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
@@ -94,6 +94,36 @@ const floorStyles = {
   luxe: { floor: "#3a3e47", line: "#2c3037", light: "255,225,190" },
   home: { floor: "#5e4630", line: "#4c3826", light: "255,200,140" },
 };
+
+// Concrete hard-standing in the pavement's own tone, with expansion joints and
+// an inked kerb, so it belongs to the street instead of being a grey slab.
+function drawForecourt(ctx, x, y, w, h) {
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x - 1, y, w + 2, h + 1);
+  ctx.fillStyle = "#2d333b";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "rgba(0,0,0,0.3)";
+  ctx.lineWidth = 1;
+  for (let gx = x + 40; gx < x + w; gx += 40) {
+    ctx.beginPath();
+    ctx.moveTo(gx + 0.5, y);
+    ctx.lineTo(gx + 0.5, y + h);
+    ctx.stroke();
+  }
+  for (let gy = y + 50; gy < y + h; gy += 50) {
+    ctx.beginPath();
+    ctx.moveTo(x, gy + 0.5);
+    ctx.lineTo(x + w, gy + 0.5);
+    ctx.stroke();
+  }
+  noise(ctx, x, y, w, h, 260, 0.1);
+  // oil stains under the pumps' bays
+  for (let i = 0; i < 3; i++) radial(ctx, x + 100 + i * 80, y + 90, 26, "0,0,0", 0.35);
+  ctx.fillStyle = "#b8923a";
+  ctx.fillRect(x, y + h - 4, w, 2.4);
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillRect(x, y + h - 4, w, 0.8);
+}
 
 function facadeDoors(inst, tpl) {
   return doorRects(inst, tpl)
@@ -107,10 +137,7 @@ function drawEstablishment(ctx, inst, tpl) {
   const face = style.facade.height;
   // exterior hard-standing for extras (forecourt)
   if (tpl.extras?.length) {
-    ctx.fillStyle = "#30353c";
-    ctx.fillRect(x - 40, y + tpl.h, tpl.w + 80, 150);
-    ctx.fillStyle = "#e0b34a";
-    ctx.fillRect(x - 40, y + tpl.h + 148, tpl.w + 80, 3);
+    drawForecourt(ctx, x - 40, y + tpl.h, tpl.w + 80, 150);
   }
   // walls
   ctx.fillStyle = palette.wall;
@@ -194,19 +221,98 @@ function drawEstablishment(ctx, inst, tpl) {
   ctx.restore();
 }
 
+// Pieces of [from, to] that are not inside any of the cut ranges
+function spans(from, to, cuts) {
+  let out = [[from, to]];
+  for (const [c0, c1] of cuts) {
+    out = out.flatMap(([a, b]) => (c1 <= a || c0 >= b ? [[a, b]] : [[a, Math.max(a, c0)], [Math.min(b, c1), b]].filter(([p, q]) => q > p)));
+  }
+  return out;
+}
+
+const CURB = "#3a4048";
+
+function manhole(ctx, x, y) {
+  ctx.beginPath();
+  ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+  ctx.fillStyle = palette.ink;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y, 6.4, 0, Math.PI * 2);
+  ctx.fillStyle = "#262b32";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.1)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  for (let i = -4; i <= 4; i += 2) {
+    ctx.moveTo(x - 4, y + i);
+    ctx.lineTo(x + 4, y + i);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(x - 4, y - 5.2, 5, 1);
+}
+
+function stormDrain(ctx, x, y, horizontal) {
+  const w = horizontal ? 18 : 6;
+  const h = horizontal ? 6 : 18;
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#1b1f26";
+  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.fillStyle = "rgba(255,255,255,0.1)";
+  for (let i = 3; i < (horizontal ? w : h) - 2; i += 3) {
+    if (horizontal) ctx.fillRect(x + i, y + 1, 1, h - 2);
+    else ctx.fillRect(x + 1, y + i, w - 2, 1);
+  }
+}
+
 function drawRoads(ctx, layout) {
+  const rnd = seeded(layout.width + layout.height);
   for (const r of layout.roads) {
     ctx.fillStyle = palette.asphalt;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     noise(ctx, r.x, r.y, r.w, r.h, Math.floor((r.w * r.h) / 120), 0.12);
-    // curb
-    ctx.fillStyle = "#3a4048";
+  }
+  // Curbs run along each road but stop where another road crosses it
+  // (otherwise a curb line is drawn across the other road's asphalt)
+  ctx.fillStyle = CURB;
+  for (const r of layout.roads) {
+    const cross = layout.roads.filter((o) => o.axis !== r.axis);
     if (r.axis === "h") {
-      ctx.fillRect(r.x, r.y - 3, r.w, 3);
-      ctx.fillRect(r.x, r.y + r.h, r.w, 3);
+      for (const [a, b] of spans(r.x, r.x + r.w, cross.map((o) => [o.x, o.x + o.w]))) {
+        ctx.fillRect(a, r.y - 3, b - a, 3);
+        ctx.fillRect(a, r.y + r.h, b - a, 3);
+      }
     } else {
-      ctx.fillRect(r.x - 3, r.y, 3, r.h);
-      ctx.fillRect(r.x + r.w, r.y, 3, r.h);
+      for (const [a, b] of spans(r.y, r.y + r.h, cross.map((o) => [o.y, o.y + o.h]))) {
+        ctx.fillRect(r.x - 3, a, 3, b - a);
+        ctx.fillRect(r.x + r.w, a, 3, b - a);
+      }
+    }
+  }
+  // curb face: a lit lip on the pavement side
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  for (const r of layout.roads) {
+    const cross = layout.roads.filter((o) => o.axis !== r.axis);
+    if (r.axis === "h") {
+      for (const [a, b] of spans(r.x, r.x + r.w, cross.map((o) => [o.x, o.x + o.w]))) ctx.fillRect(a, r.y - 3, b - a, 1);
+    } else {
+      for (const [a, b] of spans(r.y, r.y + r.h, cross.map((o) => [o.y, o.y + o.h]))) ctx.fillRect(r.x - 3, a, 1, b - a);
+    }
+  }
+  // utility covers: manholes in the lanes, storm drains at the kerb
+  for (const r of layout.roads) {
+    const along = r.axis === "h" ? r.w : r.h;
+    for (let t = 180 + rnd() * 120; t < along - 120; t += 340 + rnd() * 220) {
+      const lane = (rnd() > 0.5 ? 0.27 : 0.73) * (r.axis === "h" ? r.h : r.w);
+      if (r.axis === "h") manhole(ctx, r.x + t, r.y + lane);
+      else manhole(ctx, r.x + lane, r.y + t);
+      const edge = rnd() > 0.5 ? 0 : 1;
+      const u = t + 90 + rnd() * 80;
+      if (r.axis === "h") stormDrain(ctx, r.x + u, edge ? r.y + r.h - 7 : r.y + 1, true);
+      else stormDrain(ctx, edge ? r.x + r.w - 7 : r.x + 1, r.y + u, false);
     }
   }
   // lane markings
@@ -289,7 +395,7 @@ export function renderCity(layout, templates) {
   ctx.globalCompositeOperation = "lighter";
   for (const l of layout.lamps) {
     const pool = lampPool(layout, l);
-    radial(ctx, pool.x, pool.y, 150, "255,170,80", 0.3);
+    radial(ctx, pool.x, pool.y, 200, "255,170,80", 0.34);
   }
   ctx.restore();
 

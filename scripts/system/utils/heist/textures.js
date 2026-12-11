@@ -1,11 +1,13 @@
 // Procedural pixel-art-ish textures drawn with canvas, so the prototype needs
 // no external assets. Style tokens live in data/heist/VisualStyle.js; people
 // are in characterArt.js, cars in vehicleArt.js, building faces in facadeArt.js.
-import { palette } from "../../../data/heist/VisualStyle.js";
 import { canvas, register } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
 import { drawLocker, drawPickup } from "./propArt.js";
+import { paintRoof } from "./roofArt.js";
+
+export { paintRoof };
 
 function glow(r, g, b) {
   const c = canvas(160, 160);
@@ -35,53 +37,6 @@ export function drawRoofTexture(w, h, seed = 1) {
   const ctx = c.getContext("2d");
   paintRoof(ctx, 0, 0, w, h, seed);
   return c;
-}
-
-// Dark flat roof with a lit edge, panel seams and rooftop units
-export function paintRoof(ctx, x, y, w, h, seed = 1) {
-  let s = seed * 9301 + 49297;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  ctx.fillStyle = palette.roofEdge;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = palette.roof;
-  ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
-  // parapet: lit on the north and west edges, shaded on the south and east
-  ctx.fillStyle = "rgba(255,255,255,0.1)";
-  ctx.fillRect(x + 4, y + 4, w - 8, 1);
-  ctx.fillRect(x + 4, y + 4, 1, h - 8);
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.fillRect(x + 4, y + h - 7, w - 8, 3);
-  ctx.fillRect(x + w - 7, y + 4, 3, h - 8);
-  ctx.strokeStyle = "rgba(0,0,0,0.35)";
-  for (let i = 40; i < w - 20; i += 60 + Math.floor(rnd() * 30)) {
-    ctx.beginPath();
-    ctx.moveTo(x + i, y + 6);
-    ctx.lineTo(x + i, y + h - 6);
-    ctx.stroke();
-  }
-  for (let i = 0; i < Math.max(2, Math.floor((w * h) / 26000)); i++) {
-    const uw = 26 + rnd() * 24;
-    const uh = 22 + rnd() * 18;
-    const ux = x + 16 + rnd() * Math.max(1, w - uw - 32);
-    const uy = y + 16 + rnd() * Math.max(1, h - uh - 32);
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(ux + 3, uy + 4, uw, uh);
-    ctx.fillStyle = "#1a1d23";
-    ctx.fillRect(ux, uy, uw, uh);
-    ctx.fillStyle = "#3b414b";
-    ctx.fillRect(ux + 2, uy + 2, uw - 4, uh - 4);
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(ux + 2, uy + 2, uw - 4, 1);
-    ctx.beginPath();
-    ctx.arc(ux + uw / 2, uy + uh / 2, Math.min(uw, uh) / 3, 0, Math.PI * 2);
-    ctx.fillStyle = "#14171c";
-    ctx.fill();
-  }
-  // grime
-  for (let i = 0; i < 40; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${0.04 + rnd() * 0.06})`;
-    ctx.fillRect(x + 6 + rnd() * (w - 12), y + 6 + rnd() * (h - 12), 8 + rnd() * 30, 4 + rnd() * 12);
-  }
 }
 
 export function generateTextures(gameWidth = 1280, gameHeight = 720) {
