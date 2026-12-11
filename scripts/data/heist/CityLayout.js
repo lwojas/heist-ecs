@@ -66,7 +66,7 @@ export const cityLayout = {
   ],
 
   pedestrians: [
-    { route: [{ x: 300, y: 790 }, { x: 700, y: 790 }] },
+    { route: [{ x: 300, y: 790 }, { x: 620, y: 790 }] },
     { route: [{ x: 1060, y: 790 }, { x: 1560, y: 790 }] },
     { route: [{ x: 300, y: 985 }, { x: 580, y: 985 }] },
   ],

@@ -8,7 +8,7 @@ import { randRange, randInt } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
 import { litBox, castShadow, seeded, shade } from "./paint.js";
-import { drawFacade } from "./facadeArt.js";
+import { drawFacade, drawBackWall, drawRoofSign } from "./facadeArt.js";
 
 // Everything about the world is built from data: CityLayout + establishment
 // templates. buildNav() is pure and testable; renderCity() paints the
@@ -49,7 +49,7 @@ export function buildNav(layout, templates) {
   const face = style.facade.block;
   for (const s of layout.solids) {
     nav.blockRect(s.x, s.y, s.w, s.h);
-    nav.blockRect(s.x, s.y + s.h, s.w, face);
+    nav.blockRect(s.x, s.y + s.h, s.w, style.facade.tall.block);
   }
   for (const inst of layout.establishments) {
     const tpl = templates[inst.template];
@@ -177,22 +177,6 @@ function drawProp(ctx, kind, x, y, w, h) {
   }
 }
 
-// Strip lights along the north wall, with their pool of light on the floor
-function ceilingLights(ctx, x, y, w, light) {
-  const count = Math.max(1, Math.floor(w / 190));
-  for (let i = 0; i < count; i++) {
-    const cx = x + (w / count) * (i + 0.5);
-    ctx.fillStyle = palette.ink;
-    ctx.fillRect(cx - 24, y - 1, 48, 6);
-    ctx.fillStyle = "#e9f6ff";
-    ctx.fillRect(cx - 22, y, 44, 3);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    radial(ctx, cx, y + 14, 70, light, 0.14);
-    ctx.restore();
-  }
-}
-
 function facadeDoors(inst, tpl) {
   return doorRects(inst, tpl)
     .filter(({ exit }) => exit.side === "s")
@@ -210,7 +194,6 @@ function drawEstablishment(ctx, inst, tpl) {
     ctx.fillStyle = "#e0b34a";
     ctx.fillRect(x - 40, y + tpl.h + 148, tpl.w + 80, 3);
   }
-  castShadow(ctx, x, y, tpl.w, tpl.h + face, 12, 0.5);
   // walls
   ctx.fillStyle = palette.wall;
   ctx.fillRect(x, y, tpl.w, tpl.h);
@@ -243,7 +226,7 @@ function drawEstablishment(ctx, inst, tpl) {
     ctx.stroke();
   }
   noise(ctx, fx, fy, fw, fh, 140, 0.18);
-  // Walls throw shadow onto the floor to their south and east (light from the top-left)
+  // Walls throw shadow onto the floor to their east and south sides (light from the top-left)
   ctx.save();
   ctx.beginPath();
   ctx.rect(fx, fy, fw, fh);
@@ -251,14 +234,8 @@ function drawEstablishment(ctx, inst, tpl) {
   castShadow(ctx, x, y, tpl.w, WALL, 10, 0.55);
   castShadow(ctx, x, y, WALL, tpl.h, 10, 0.4);
   for (const w of tpl.walls ?? []) castShadow(ctx, x + w.x, y + w.y, w.w, w.h, 10, 0.5);
-  // the back wall's face, running down into the room, with its strip lights
-  const wallFace = ctx.createLinearGradient(0, fy, 0, fy + 14);
-  wallFace.addColorStop(0, "rgba(0,0,0,0.5)");
-  wallFace.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = wallFace;
-  ctx.fillRect(fx, fy, fw, 14);
   ctx.restore();
-  ceilingLights(ctx, fx, fy + 2, fw, look.light);
+  drawBackWall(ctx, { x: fx, y: fy, w: fw, h: fh }, look.light, seeded(x * 3 + y));
   // internal walls
   for (const w of tpl.walls ?? []) {
     litBox(ctx, x + w.x, y + w.y, w.w, w.h, palette.wall);
@@ -394,19 +371,16 @@ export function renderCity(layout, templates) {
   const material = ["slate", "brick", "concrete", "dark"];
   layout.solids.forEach((s, i) => {
     const kind = s.kind === "precinct" ? "precinct" : "block";
-    castShadow(ctx, s.x, s.y, s.w, s.h + style.facade.height, 14, 0.5);
     const doors = kind === "precinct" ? [{ x: s.x + s.w / 2, w: 44 }] : [];
     const def = { style: kind, material: kind === "precinct" ? "slate" : material[i % material.length] };
-    drawFacade(ctx, { x: s.x, y: s.y + s.h, w: s.w }, def, doors, seeded(s.x + s.y));
+    drawFacade(ctx, { x: s.x, y: s.y + s.h, w: s.w, h: style.facade.tall.height }, def, doors, seeded(s.x + s.y));
   });
   for (const s of layout.solids) {
     paintRoof(ctx, s.x, s.y, s.w, s.h, s.x + s.y);
     if (s.kind === "precinct") {
       ctx.fillStyle = "#1b2a4f";
       ctx.fillRect(s.x + 20, s.y + s.h - 30, 120, 12);
-      ctx.font = "bold 16px Menlo, monospace";
-      ctx.fillStyle = "rgba(160,190,255,0.7)";
-      ctx.fillText("P O L I C E", s.x + 190, s.y + 160);
+      drawRoofSign(ctx, { x: s.x, y: s.y, w: s.w, h: s.h }, { sign: "POLICE", signColor: "#8fb4ff" });
     }
   }
   for (const inst of layout.establishments) drawEstablishment(ctx, inst, templates[inst.template]);
@@ -530,7 +504,9 @@ export function spawnEstablishment(inst, tpl, city) {
   // The roof sits above everything inside and fades when you step in
   const roofKey = `roof_${id}`;
   if (typeof game !== "undefined" && game.cache?.addImage) {
-    game.cache.addImage(roofKey, "", drawRoofTexture(tpl.w, tpl.h, x + y));
+    const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y);
+    if (tpl.facade?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, tpl.facade);
+    game.cache.addImage(roofKey, "", roofTexture);
   }
   spawn("roof", { Position: { x, y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });
 

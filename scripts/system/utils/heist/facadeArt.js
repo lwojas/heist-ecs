@@ -1,10 +1,13 @@
 import { palette, style } from "../../../data/heist/VisualStyle.js";
-import { alpha, shade } from "./paint.js";
+import { alpha, canvas, shade } from "./paint.js";
 
 // The south face of a building, drawn beneath its roof so the camera seems to
 // lean north: you see the wall front (sign, awning, windows, door) as well as
-// the roof. Everything here is bitmap decoration; collision only covers the
-// first style.facade.block px (see buildNav).
+// the roof. The face is a trapezoid, wide where it meets the roof (nearer the
+// camera) and narrower at the ground. Details are painted flat as an
+// elevation, then warped row by row onto the trapezoid, so windows and signs
+// taper with the wall. Everything here is bitmap decoration; collision only
+// covers the first style.facade.block px (see buildNav).
 
 const MATERIALS = {
   slate: "#2c333d",
@@ -37,25 +40,12 @@ function wallFill(ctx, x, y, w, h, material, rnd) {
   }
 }
 
-function lip(ctx, x, y, w, h) {
-  // roof edge catching light on top, plinth and outline at the base
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.fillRect(x, y, w, 1);
+// Plinth along the bottom of the flat elevation
+function plinth(ctx, w, h) {
   ctx.fillStyle = palette.ink;
-  ctx.fillRect(x, y - 1, w, 1.4);
-  ctx.fillRect(x, y + h - 3, w, 3);
+  ctx.fillRect(0, h - 3, w, 3);
   ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.fillRect(x, y + h - 3, w, 0.8);
-  ctx.fillRect(x - 1, y - 1, 1.4, h + 1);
-  ctx.fillRect(x + w - 0.4, y - 1, 1.4, h + 1);
-}
-
-function groundShadow(ctx, x, y, w) {
-  const g = ctx.createLinearGradient(0, y, 0, y + 14);
-  g.addColorStop(0, "rgba(0,0,0,0.5)");
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(x - 2, y, w + 8, 14);
+  ctx.fillRect(0, h - 3, w, 0.8);
 }
 
 function glassPane(ctx, x, y, w, h, light, goods, rnd) {
@@ -86,27 +76,36 @@ function glassPane(ctx, x, y, w, h, light, goods, rnd) {
   ctx.fillRect(x, y + h - 1, w, 1);
 }
 
-function sign(ctx, cx, y, text, color, h = 11) {
+const SIGN_H = 13;
+
+// A sign board standing on the roof's south edge, like an extra facade perched
+// above the wall. Painted flat, then warped with the same lean as the walls.
+export function drawRoofSign(ctx, rect, def) {
+  const { x, y, w, h } = rect;
   ctx.font = "bold 9px Menlo, 'IBM Plex Mono', monospace";
-  const w = Math.ceil(ctx.measureText(text).width) + 14;
-  const x = Math.round(cx - w / 2);
-  ctx.fillStyle = palette.ink;
-  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-  ctx.fillStyle = "#0e1217";
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.fillRect(x, y, w, 1);
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 7;
-  ctx.fillStyle = color;
-  ctx.fillText(text, cx, y + h / 2 + 0.5);
-  ctx.shadowBlur = 0;
-  ctx.fillText(text, cx, y + h / 2 + 0.5);
-  ctx.restore();
-  return { x, w };
+  const sw = Math.ceil(ctx.measureText(def.sign).width) + 18;
+  const flat = canvas(sw, SIGN_H);
+  const f = flat.getContext("2d");
+  f.fillStyle = palette.ink;
+  f.fillRect(0, 0, sw, SIGN_H);
+  f.fillStyle = "#0e1217";
+  f.fillRect(1, 1, sw - 2, SIGN_H - 2);
+  f.fillStyle = "rgba(255,255,255,0.1)";
+  f.fillRect(1, 1, sw - 2, 1);
+  f.font = ctx.font;
+  f.textAlign = "center";
+  f.textBaseline = "middle";
+  f.shadowColor = def.signColor;
+  f.shadowBlur = 7;
+  f.fillStyle = def.signColor;
+  f.fillText(def.sign, sw / 2, SIGN_H / 2 + 0.5);
+  f.shadowBlur = 0;
+  f.fillText(def.sign, sw / 2, SIGN_H / 2 + 0.5);
+  const inset = (style.facade.inset * SIGN_H) / style.facade.height;
+  const sx = Math.round(x + w / 2 - sw / 2);
+  const sy = y + h - SIGN_H;
+  warpDown(ctx, flat, sx, sy, inset);
+  trapezoidEdge(ctx, sx, sy, sw, SIGN_H, inset);
 }
 
 function awning(ctx, x0, x1, y, color) {
@@ -155,13 +154,10 @@ function door(ctx, cx, y, w, h, light, glassy = true) {
   }
 }
 
-// def: { style, material, sign, signColor, awning, light, number }
-// doors: absolute x centres and widths of south doors, left clear of windows
-export function drawFacade(ctx, rect, def, doors, rnd) {
-  const { x, y, w } = rect;
-  const h = style.facade.height;
+function paintElevation(ctx, w, h, def, doors, rnd) {
+  const x = 0;
+  const y = 0;
   wallFill(ctx, x, y, w, h, def.material ?? "slate", rnd);
-  groundShadow(ctx, x, y + h, w);
   const gaps = doors.map((d) => [d.x - d.w / 2 - 7, d.x + d.w / 2 + 7]);
   const spans = [];
   let cursor = x + 12;
@@ -172,42 +168,42 @@ export function drawFacade(ctx, rect, def, doors, rnd) {
   if (x + w - 12 - cursor > 14) spans.push([cursor, x + w - 12]);
 
   if (def.style === "shop") {
-    sign(ctx, x + w / 2, y + 3, def.sign, def.signColor ?? WARM);
-    if (def.awning) for (const [a, b] of spans) awning(ctx, a, b, y + 15, def.awning);
+    if (def.awning) for (const [a, b] of spans) awning(ctx, a, b, y + 4, def.awning);
     for (const [a, b] of spans) {
       const panes = Math.max(1, Math.round((b - a) / 44));
       const pw = (b - a - (panes - 1) * 3) / panes;
-      for (let i = 0; i < panes; i++) glassPane(ctx, a + i * (pw + 3), y + 22, pw, 7, def.light ?? COOL, def.goods, rnd);
+      for (let i = 0; i < panes; i++) glassPane(ctx, a + i * (pw + 3), y + 14, pw, h - 18, def.light ?? COOL, def.goods, rnd);
     }
-    for (const d of doors) door(ctx, d.x, y + 17, d.w, h - 20, def.light ?? COOL);
+    // doors run almost the full height of the wall
+    for (const d of doors) door(ctx, d.x, y + 4, d.w, h - 7, def.light ?? COOL);
   } else if (def.style === "house") {
     for (const [a, b] of spans) {
       for (let wx = a + 8; wx + 14 < b; wx += 36) {
         const lit = rnd() > 0.35;
         ctx.fillStyle = palette.ink;
-        ctx.fillRect(wx - 1, y + 8, 16, 13);
+        ctx.fillRect(wx - 1, y + 4, 16, 14);
         ctx.fillStyle = lit ? alpha(WARM, 0.8) : "#0f1318";
-        ctx.fillRect(wx, y + 9, 14, 11);
+        ctx.fillRect(wx, y + 5, 14, 12);
         ctx.fillStyle = "rgba(0,0,0,0.5)";
-        ctx.fillRect(wx + 6.5, y + 9, 1, 11);
-        ctx.fillRect(wx, y + 14, 14, 1);
+        ctx.fillRect(wx + 6.5, y + 5, 1, 12);
+        ctx.fillRect(wx, y + 10, 14, 1);
         ctx.fillStyle = "rgba(255,255,255,0.14)";
-        ctx.fillRect(wx - 1, y + 21, 16, 1.4);
+        ctx.fillRect(wx - 1, y + 18, 16, 1.4);
       }
     }
     for (const d of doors) {
-      door(ctx, d.x, y + 10, d.w, h - 13, WARM, false);
+      door(ctx, d.x, y + 4, d.w, h - 7, WARM, false);
       ctx.fillStyle = "#5a4636";
-      ctx.fillRect(d.x - d.w / 2 + 1, y + 11, d.w - 2, h - 15);
+      ctx.fillRect(d.x - d.w / 2 + 1, y + 5, d.w - 2, h - 9);
       ctx.fillStyle = "#e4c27a";
-      ctx.fillRect(d.x + d.w / 2 - 5, y + 20, 2, 2);
+      ctx.fillRect(d.x + d.w / 2 - 5, y + 16, 2, 2);
       ctx.font = "bold 7px Menlo, monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(235,225,200,0.85)";
-      ctx.fillText(def.number ?? "", d.x - d.w / 2 - 9, y + 17);
+      ctx.fillText(def.number ?? "", d.x - d.w / 2 - 9, y + 14);
       ctx.textAlign = "start";
       ctx.fillStyle = WARM;
-      ctx.fillRect(d.x + d.w / 2 + 3, y + 10, 2, 2);
+      ctx.fillRect(d.x + d.w / 2 + 3, y + 7, 2, 2);
     }
   } else {
     // anonymous building: rows of windows, a few lit
@@ -215,20 +211,151 @@ export function drawFacade(ctx, rect, def, doors, rnd) {
       for (let wx = a + 4; wx + 12 < b; wx += 26) {
         const lit = rnd() > 0.62;
         ctx.fillStyle = palette.ink;
-        ctx.fillRect(wx - 1, y + 9, 14, 13);
+        ctx.fillRect(wx - 1, y + 4, 14, 13);
         ctx.fillStyle = lit ? alpha(rnd() > 0.3 ? WARM : COOL, 0.75) : "#0f1318";
-        ctx.fillRect(wx, y + 10, 12, 11);
+        ctx.fillRect(wx, y + 5, 12, 11);
         ctx.fillStyle = "rgba(255,255,255,0.1)";
-        ctx.fillRect(wx, y + 10, 12, 1);
-        ctx.fillRect(wx - 1, y + 22, 14, 1.2);
+        ctx.fillRect(wx, y + 5, 12, 1);
+        ctx.fillRect(wx - 1, y + 17, 14, 1.2);
       }
     }
+    // stains and drainpipes break up the plain wall below the windows
+    for (let i = 0; i < w / 60; i++) {
+      ctx.fillStyle = "rgba(0,0,0,0.16)";
+      ctx.fillRect(x + rnd() * w, y + 18, 2 + rnd() * 3, h - 22);
+    }
     if (def.style === "precinct") {
-      sign(ctx, x + w / 2, y + 3, "POLICE", "#8fb4ff");
-      for (const d of doors) door(ctx, d.x, y + 17, d.w, h - 20, "#9bbcff");
+      for (const d of doors) door(ctx, d.x, y + 4, d.w, h - 7, "#9bbcff");
     }
   }
-  lip(ctx, x, y, w, h);
+  plinth(ctx, w, h);
+}
+
+// Copy a flat w x h elevation onto the ground as a trapezoid: full width at
+// y (against the roof), narrowing by `inset` on each side at y + h.
+function warpDown(ctx, src, x, y, inset) {
+  const w = src.width;
+  const h = src.height;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  for (let r = 0; r < h; r++) {
+    const cut = (inset * (r + 0.5)) / h;
+    ctx.drawImage(src, 0, r, w, 1, x + cut, y + r, w - cut * 2, 1);
+  }
+  ctx.restore();
+}
+
+function trapezoidEdge(ctx, x, y, w, h, inset) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + inset, y + h);
+  ctx.lineTo(x + w - inset, y + h);
+  ctx.lineTo(x + w, y);
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = style.outline;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 1.2, y);
+  ctx.lineTo(x + inset + 1.2, y + h - 3);
+  ctx.strokeStyle = "rgba(255,255,255,0.1)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+// def: { style, material, sign, signColor, awning, light, number }
+// doors: absolute x centres and widths of south doors, left clear of windows
+export function drawFacade(ctx, rect, def, doors, rnd) {
+  const { x, y, w } = rect;
+  const h = rect.h ?? style.facade.height;
+  const inset = (style.facade.inset * h) / style.facade.height;
+  const flat = canvas(w, h);
+  paintElevation(
+    flat.getContext("2d"),
+    w,
+    h,
+    def,
+    doors.map((d) => ({ x: d.x - x, w: d.w })),
+    rnd,
+  );
+  warpDown(ctx, flat, x, y, inset);
+  trapezoidEdge(ctx, x, y, w, h, inset);
+}
+
+// The north wall seen from inside: same size and taper as an outer south wall,
+// so perspective is one rule. Strip lights and posters are painted flat then
+// warped. The side walls start where the back wall's slanted edge does and
+// run down the room at that inset, so the two meet in one continuous line.
+export function drawBackWall(ctx, rect, light, rnd) {
+  const { x, y, w, h: roomH } = rect;
+  const { height: h, inset } = style.facade;
+  const flat = canvas(w, h);
+  const f = flat.getContext("2d");
+  const base = "#4a525c";
+  const g = f.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, shade(base, -0.45));
+  g.addColorStop(0.35, shade(base, -0.1));
+  g.addColorStop(1, shade(base, -0.3));
+  f.fillStyle = g;
+  f.fillRect(0, 0, w, h);
+  // skirting along the floor line
+  f.fillStyle = "rgba(0,0,0,0.45)";
+  f.fillRect(0, h - 4, w, 4);
+  f.fillStyle = "rgba(255,255,255,0.1)";
+  f.fillRect(0, h - 4, w, 1);
+  // posters / notices
+  for (let px = 30 + rnd() * 40; px < w - 40; px += 70 + rnd() * 60) {
+    f.fillStyle = palette.ink;
+    f.fillRect(px - 1, 10, 18, 14);
+    f.fillStyle = shade(["#c94a3a", "#d9b24a", "#4a8cc9", "#d9d4c4"][Math.floor(rnd() * 4)], -0.2);
+    f.fillRect(px, 11, 16, 12);
+    f.fillStyle = "rgba(255,255,255,0.35)";
+    f.fillRect(px + 2, 13, 12, 1);
+    f.fillRect(px + 2, 16, 8, 1);
+  }
+  // strip lights
+  const count = Math.max(1, Math.floor(w / 190));
+  for (let i = 0; i < count; i++) {
+    const cx = (w / count) * (i + 0.5);
+    f.fillStyle = palette.ink;
+    f.fillRect(cx - 24, 3, 48, 6);
+    f.fillStyle = "#e9f6ff";
+    f.fillRect(cx - 22, 4, 44, 3);
+  }
+  // side wall faces: taper with the back wall, then straight down the room
+  const sideFill = shade(base, -0.55);
+  const sides = [
+    { edge: x, lean: 1 },
+    { edge: x + w, lean: -1 },
+  ];
+  for (const { edge, lean } of sides) {
+    ctx.beginPath();
+    ctx.moveTo(edge, y);
+    ctx.lineTo(edge + lean * inset, y + h);
+    ctx.lineTo(edge + lean * inset, y + roomH);
+    ctx.lineTo(edge, y + roomH);
+    ctx.closePath();
+    ctx.fillStyle = sideFill;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(edge + lean * inset, y + h);
+    ctx.lineTo(edge + lean * inset, y + roomH);
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = style.outline;
+    ctx.stroke();
+  }
+  warpDown(ctx, flat, x, y, inset);
+  trapezoidEdge(ctx, x, y, w, h, inset);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < count; i++) {
+    const cx = x + (w / count) * (i + 0.5);
+    const r = ctx.createRadialGradient(cx, y + h + 6, 2, cx, y + h + 6, 70);
+    r.addColorStop(0, `rgba(${light},0.14)`);
+    r.addColorStop(1, `rgba(${light},0)`);
+    ctx.fillStyle = r;
+    ctx.fillRect(cx - 70, y, 140, h + 80);
+  }
+  ctx.restore();
 }
 
 export { COOL, WARM };

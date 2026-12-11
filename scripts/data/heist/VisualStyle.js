@@ -6,7 +6,8 @@
 //   3. Things that move or rotate (people, cars) are shaded symmetrically or
 //      relative to themselves, because a baked light direction would spin with
 //      the sprite. Static things (buildings, props) use the real light.
-//   4. Tall things show their south face (style.facade), the camera leans north.
+//   4. Tall things show their south face (style.facade): a trapezoid, wide at the
+//      roof and narrower at the ground. Interior north walls use the same shape.
 //   5. Muted, dark, desaturated world; colour is reserved for light sources
 //      (amber street lamps, cold interior white, police red/blue) and signs.
 export const palette = {
@@ -30,9 +31,14 @@ export const style = {
   shadow: { dx: 2, dy: 3, alpha: 0.38 },
   // Lit-edge / shade strengths used by shade(): -1 black .. +1 white
   tone: { lit: 0.16, shade: -0.28, deep: -0.45 },
-  // Height of the south face drawn under every building. Navigation blocks the
-  // first `facadeBlock` px of it (one nav cell); the rest is visual depth only.
-  facade: { height: 32, block: 20 },
+  // Height of the south face drawn under every building, and how far each side
+  // leans in at the ground (the face is a trapezoid, wide at the roof). The
+  // interior north wall uses the same numbers. Taller faces keep the same
+  // angle (inset scales with height). Navigation blocks the first `block` px of
+  // an outer south wall; the rest is visual depth only.
+  //   height/block  enterable buildings (a shop front)
+  //   tall          buildings with no interior, whose walls are taller
+  facade: { height: 32, inset: 5, block: 20, tall: { height: 44, block: 40 } },
 };
 
 // Clothing per role. `legs` are trousers, `shoe` the footwear, `hat` an optional
