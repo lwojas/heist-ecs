@@ -1,3 +1,10 @@
+// Global tuning knobs for all vehicles
+export const vehicleTuning = {
+  // Multiplies every vehicle's health, so crashes and gunfire both need that many times
+  // more damage to wreck a car. 1 = the raw `health` of each model.
+  durability: 4,
+};
+
 // Physical properties per vehicle model. Units are world pixels and seconds, and
 // accelerations are per unit mass (a heavy van is not slower because of `mass`,
 // that only matters in collisions: set `accel` for how it drives).

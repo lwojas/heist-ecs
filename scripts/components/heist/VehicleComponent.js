@@ -1,4 +1,4 @@
-import { vehicleModels } from "../../data/heist/VehicleModels.js";
+import { vehicleModels, vehicleTuning } from "../../data/heist/VehicleModels.js";
 
 export class VehicleComponent {
   constructor(entity, data = {}) {
@@ -11,8 +11,8 @@ export class VehicleComponent {
     h.cgToRear = h.length * 0.3;
     h.yawGyration2 = ((h.length * h.length + h.width * h.width) / 12) * h.yaw; // inertia per unit mass
     this.handling = h;
-    this.health = data.health ?? h.health;
-    this.maxHealth = data.maxHealth ?? this.health;
+    this.health = (data.health ?? h.health) * vehicleTuning.durability;
+    this.maxHealth = (data.maxHealth ?? data.health ?? h.health) * vehicleTuning.durability;
     this.radius = Math.max(h.length, h.width) / 2; // bounding circle for cheap distance checks
     // Rigid body state (Position holds x, y)
     this.angle = data.angle ?? 0;

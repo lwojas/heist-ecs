@@ -605,7 +605,7 @@ test("a car bounces off a wall instead of sticking to it", () => {
     if (v.speed < -5) rebounded = true;
   }
   assert.ok(rebounded, "reversed off the wall");
-  assert.ok(v.health < 120, "and took crash damage");
+  assert.ok(v.health < v.maxHealth, "and took crash damage");
 });
 
 const reportOf = (world, officer) =>
