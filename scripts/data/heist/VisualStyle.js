@@ -73,4 +73,26 @@ export const headlights = {
   tailScale: 0.22,
 };
 
+// Blood when someone is shot. Deliberately restrained: a spray of small droplets in the
+// direction of the shot, a brief red flinch on the person, a stain that stays on the floor,
+// and a pool under whoever dies. No gibs.
+export const bloodFx = {
+  // Droplets per hit by body region (scaled a little by damage), speed in px/s, life in ms
+  hit: {
+    head: { count: 16, speed: [80, 200], spread: 0.6, life: [380, 620] },
+    torso: { count: 10, speed: [60, 160], spread: 0.55, life: [320, 540] },
+    legs: { count: 6, speed: [40, 120], spread: 0.7, life: [260, 440] },
+    hands: { count: 5, speed: [40, 110], spread: 0.7, life: [240, 400] },
+  },
+  kill: { count: 12, speed: [30, 130], spread: Math.PI, life: [420, 760] }, // the extra burst when they drop
+  dropScale: [1.1, 0.25], // droplet size at birth and death
+  drag: 240, // droplets slow quickly: this is spray, not shrapnel
+  maxEmitters: 20, // at most this many sprays alive at once
+  flash: { tint: 0xff6a6a, seconds: 0.14 }, // the person flinches red
+  colors: [0x8a1515, 0x6e1010, 0xa01c1c],
+  stain: { radius: [3, 6], alpha: 0.5, max: 70 }, // marks left on the floor by hits
+  pool: { radius: [16, 24], growSeconds: 1.6, alpha: 0.6 }, // under a body
+  maxStains: 90, // oldest are forgotten beyond this
+};
+
 export const carColors = ["#59626f", "#7a2c2c", "#2c4c7c", "#355a40"];

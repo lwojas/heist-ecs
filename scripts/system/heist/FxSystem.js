@@ -4,7 +4,9 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { entityManager, now } from "../utils/heist/world.js";
 import { coveredByRoof } from "./RoofSystem.js";
-import { headlights } from "../../data/heist/VisualStyle.js";
+import { headlights, bloodFx } from "../../data/heist/VisualStyle.js";
+import { sprayFor, killBurst, speedBox, stainBlobs, poolRadius, stainRadius, pick } from "../utils/heist/bloodFx.js";
+import { random } from "../utils/heist/rng.js";
 import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
 
 const RING_GROW_SECONDS = 0.5; // time to reach full radius
@@ -26,6 +28,12 @@ export class FxSystem extends System {
     this.puffs = [];
     this.flashes = [];
     this.rings = [];
+    this.sprays = []; // live blood emitters
+    this.flinches = []; // people tinted red for a moment
+    this.stains = []; // marks on the floor, oldest first
+    this.stainsDirty = false;
+    this.stainGfx = game.add.graphics(0, 0);
+    spriteLayers.fg0.add(this.stainGfx); // under cars and people
     this.glows = new Map();
     this.lamps = new Map();
     const events = ServiceLocator.resolve("game", "EventSystem");
@@ -44,11 +52,8 @@ export class FxSystem extends System {
     events.on(HeistEvents.NOISE, (ev) => {
       if (ev.kind === "gunshot" && ev.sourceId === "player") this.rings.push({ x: ev.x, y: ev.y, radius: ev.loudness, age: 0 });
     });
-    events.on(HeistEvents.HIT, (ev) => {
-      const target = entityManager().getEntityById(ev.targetId);
-      const p = target?.getComponent("Position");
-      if (p && ev.region !== "vehicle") this.puffs.push({ x: p.x, y: p.y, ttl: 0.35, max: 0.35 });
-    });
+    events.on(HeistEvents.HIT, (ev) => this.onHit(ev));
+    events.on(HeistEvents.KILLED, (ev) => this.onKilled(ev));
   }
 
   update(dt) {
@@ -64,11 +69,12 @@ export class FxSystem extends System {
     for (const p of this.puffs) {
       p.ttl -= dt;
       const k = 1 - p.ttl / p.max;
-      g.beginFill(0x8a1a1a, Math.max(0, 0.6 * (1 - k)));
-      g.drawCircle(p.x, p.y, 8 + k * 22);
+      g.beginFill(0xa01c1c, Math.max(0, 0.45 * (1 - k)));
+      g.drawCircle(p.x, p.y, 5 + k * 14);
       g.endFill();
     }
     this.puffs = this.puffs.filter((p) => p.ttl > 0);
+    this.updateBlood(dt);
     for (const f of this.flashes) {
       f.ttl -= dt;
       if (f.ttl <= 0) f.sprite.destroy();
@@ -77,6 +83,101 @@ export class FxSystem extends System {
     this.drawRings(g, dt);
     this.policeLights();
     this.headlights();
+  }
+
+  // ---- blood -----------------------------------------------------------------------
+
+  // Where a shot came from, if the shooter still exists: the spray leaves the far side
+  originOf(ev) {
+    const shooter = ev.shooterId ? entityManager().getEntityById(ev.shooterId) : null;
+    return shooter?.getComponent("Position") ?? null;
+  }
+
+  onHit(ev) {
+    if (ev.region === "vehicle") return;
+    const target = entityManager().getEntityById(ev.targetId);
+    const at = target?.getComponent("Position");
+    if (!at) return;
+    this.puffs.push({ x: at.x, y: at.y, ttl: 0.3, max: 0.3 });
+    this.spray(at, sprayFor(ev.region, ev.damage ?? 30, this.originOf(ev), at, random));
+    this.flinch(target);
+    // a small mark where it landed, a little way along the shot
+    const from = this.originOf(ev);
+    const dir = from ? Math.atan2(at.y - from.y, at.x - from.x) : random() * Math.PI * 2;
+    const reach = 10 + random() * 14;
+    this.addStain(at.x + Math.cos(dir) * reach, at.y + Math.sin(dir) * reach, stainRadius(random), 0);
+  }
+
+  onKilled(ev) {
+    const target = entityManager().getEntityById(ev.targetId);
+    const at = target?.getComponent("Position");
+    if (!at || target.getComponent("VehicleComponent")) return;
+    this.spray(at, killBurst(this.originOf(ev), at, random));
+    this.addStain(at.x, at.y, poolRadius(random), bloodFx.pool.growSeconds);
+  }
+
+  // A short-lived Phaser emitter of droplets, thrown in a cone along the shot
+  spray(at, s) {
+    if (this.sprays.length >= bloodFx.maxEmitters) return;
+    const box = speedBox(s);
+    const life = (s.lifeMin + (s.lifeMax - s.lifeMin) * random());
+    const emitter = game.add.emitter(at.x, at.y, s.count);
+    emitter.makeParticles("blood_drop");
+    emitter.gravity = 0;
+    emitter.particleDrag.set(bloodFx.drag, bloodFx.drag);
+    emitter.setXSpeed(box.x[0], box.x[1]);
+    emitter.setYSpeed(box.y[0], box.y[1]);
+    emitter.setRotation(0, 0);
+    emitter.setAlpha(0.95, 0, life);
+    emitter.setScale(bloodFx.dropScale[0], bloodFx.dropScale[1], bloodFx.dropScale[0], bloodFx.dropScale[1], life);
+    emitter.forEach((particle) => {
+      particle.tint = pick(bloodFx.colors, random);
+    });
+    spriteLayers.fg4.add(emitter); // above people, below roofs
+    emitter.start(true, life, null, s.count);
+    const entry = { emitter, ttl: life / 1000 + 0.3 };
+    this.sprays.push(entry);
+  }
+
+  // The person flinches: tinted red for a fraction of a second
+  flinch(target) {
+    const sprite = target.getComponent("SpriteComponent")?.sprite;
+    if (!sprite || !sprite.exists) return;
+    sprite.tint = bloodFx.flash.tint;
+    const existing = this.flinches.find((f) => f.sprite === sprite);
+    if (existing) existing.ttl = bloodFx.flash.seconds;
+    else this.flinches.push({ sprite, ttl: bloodFx.flash.seconds });
+  }
+
+  addStain(x, y, radius, grow) {
+    this.stains.push({ x, y, radius, age: grow ? 0 : 99, grow, blobs: stainBlobs(Math.floor(x * 7 + y * 13), radius), color: pick(bloodFx.colors, random), alpha: grow ? bloodFx.pool.alpha : bloodFx.stain.alpha });
+    if (this.stains.length > bloodFx.maxStains) this.stains.shift();
+    this.stainsDirty = true;
+  }
+
+  updateBlood(dt) {
+    for (const f of this.flinches) {
+      f.ttl -= dt;
+      if (f.ttl <= 0 && f.sprite.exists) f.sprite.tint = 0xffffff;
+    }
+    this.flinches = this.flinches.filter((f) => f.ttl > 0 && f.sprite.exists);
+    for (const s of this.sprays) s.ttl -= dt;
+    for (const s of this.sprays.filter((x) => x.ttl <= 0)) s.emitter.destroy();
+    this.sprays = this.sprays.filter((s) => s.ttl > 0);
+    // Stains only repaint while one is still growing (or one was just added)
+    const growing = this.stains.some((s) => s.age < s.grow);
+    if (!growing && !this.stainsDirty) return;
+    const g = this.stainGfx;
+    g.clear();
+    for (const s of this.stains) {
+      s.age += dt;
+      const k = s.grow ? Math.min(1, s.age / s.grow) : 1;
+      const eased = 1 - (1 - k) * (1 - k);
+      g.beginFill(s.color, s.alpha);
+      for (const b of s.blobs) g.drawCircle(s.x + b.dx * eased, s.y + b.dy * eased, b.r * 2 * (0.25 + 0.75 * eased));
+      g.endFill();
+    }
+    this.stainsDirty = false;
   }
 
   // Expands with ease-out, then lingers at full radius while fading out

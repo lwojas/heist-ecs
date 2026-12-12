@@ -55,6 +55,17 @@ export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   registerLight("collar_led", led);
   registerLight("vignette", vignette(gameWidth, gameHeight));
 
+  // a small round droplet for blood spray, tinted per particle
+  const drop = canvas(8, 8);
+  const dctx = drop.getContext("2d");
+  const dgrad = dctx.createRadialGradient(4, 4, 0.5, 4, 4, 4);
+  dgrad.addColorStop(0, "#c02424");
+  dgrad.addColorStop(0.7, "#8a1515");
+  dgrad.addColorStop(1, "rgba(110,16,16,0)");
+  dctx.fillStyle = dgrad;
+  dctx.fillRect(0, 0, 8, 8);
+  register("blood_drop", drop);
+
   register("locker", drawLocker());
 
   let c;
