@@ -338,6 +338,11 @@ function sidewalks(map) {
 }
 const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 // a building with its drawn south wall
+// building walls only (no forecourt paving), for what a streetlight must stay clear of
+const wallsOnly = (map) => [
+  ...map.solids.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h + 44, what: `solid at ${s.x},${s.y}` })),
+  ...map.establishments.map((e) => ({ x: e.x, y: e.y, w: T[e.template].w, h: T[e.template].h + 32, what: e.id })),
+];
 const withWall = (map) => [
   ...map.solids.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h + (s.kind === "precinct" ? 44 : 44), what: `solid at ${s.x},${s.y}` })),
   // an enterable building, with its drawn wall or forecourt (petrol stations pave 40px out to each side)
@@ -361,35 +366,46 @@ test("street lamps stand on the sidewalk, close to the kerb and clear of buildin
   for (const name of generated) {
     const map = resolveMap(name);
     const strips = sidewalks(map);
-    const buildings = withWall(map);
+    const buildings = wallsOnly(map);
     for (const l of map.lamps) {
       assert.ok(strips.some((s) => l.x >= s.x && l.x <= s.x + s.w && l.y >= s.y && l.y <= s.y + s.h), `${name}: lamp at ${l.x},${l.y} is on a sidewalk`);
+      // the post, and the head 30px above it with its 24px glow
+      const head = { x: l.x, y: l.y - 30 };
       for (const b of buildings) {
-        const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
-        const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h));
-        assert.ok(Math.hypot(dx, dy) >= 20, `${name}: lamp at ${l.x},${l.y} is ${Math.round(Math.hypot(dx, dy))}px from ${b.what}`);
+        const gap = (p) => Math.hypot(Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), Math.max(b.y - p.y, 0, p.y - (b.y + b.h)));
+        assert.ok(gap(l) >= 20 && gap(head) >= 24, `${name}: lamp at ${l.x},${l.y} is too close to ${b.what} (post ${Math.round(gap(l))}px, head ${Math.round(gap(head))}px)`);
       }
     }
   }
 });
 
-test("stash lockers stand mid-sidewalk, not on a road, a crosswalk or beside a lamp", () => {
+test("stash lockers are on open ground or a sidewalk: off the roads, clear of crossings and lamps, and not inside a building", () => {
   for (const name of generated) {
     const map = resolveMap(name);
-    const strips = sidewalks(map);
     assert.ok(map.deposits.length >= 2);
+    const buildings = withWall(map);
     for (const d of map.deposits) {
-      assert.ok(!map.roads.some((r) => d.x > r.x - 12 && d.x < r.x + r.w + 12 && d.y > r.y - 12 && d.y < r.y + r.h + 12), `${name}: locker at ${d.x},${d.y} is on a road`);
-      assert.ok(strips.some((s) => d.x >= s.x && d.x <= s.x + s.w && d.y >= s.y && d.y <= s.y + s.h), `${name}: locker at ${d.x},${d.y} is on a sidewalk`);
+      const box = { x: d.x - 20, y: d.y - 20, w: 40, h: 40 };
+      assert.ok(!map.roads.some((r) => hit(box, r)), `${name}: locker at ${d.x},${d.y} is on a road`);
       for (const a of map.roads) for (const b of map.roads) {
         if (a.axis === b.axis || !kindOf(a).crosswalk || !kindOf(b).crosswalk) continue;
         const junction = { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), w: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) };
         if (junction.w <= 0 || junction.h <= 0) continue;
-        assert.ok(!hit({ x: d.x - 20, y: d.y - 20, w: 40, h: 40 }, { x: junction.x - 120, y: junction.y - 120, w: junction.w + 240, h: junction.h + 240 }), `${name}: locker at ${d.x},${d.y} is by a crossing`);
+        // the zebra stripes and tactile paving reach 3 units past the road's edge
+        assert.ok(!hit(box, { x: junction.x - 80, y: junction.y - 80, w: junction.w + 160, h: junction.h + 160 }), `${name}: locker at ${d.x},${d.y} is by a crossing`);
       }
       for (const l of map.lamps) assert.ok(Math.hypot(l.x - d.x, l.y - d.y) >= 60, `${name}: locker beside a lamp`);
+      for (const b of buildings) assert.ok(!hit(box, b), `${name}: locker at ${d.x},${d.y} is inside ${b.what}`);
     }
   }
+});
+
+test("the first stash locker in the default city is at the south-east corner of the start junction", () => {
+  const map = resolveMap("downtown");
+  const start = map.playerStart;
+  const [locker] = map.deposits;
+  assert.ok(locker.x > start.x + 60 && locker.y > start.y + 60, `bottom right of the crossing (${locker.x},${locker.y} vs ${start.x},${start.y})`);
+  assert.ok(Math.hypot(locker.x - start.x, locker.y - start.y) < 300, "and close to it");
 });
 
 test("buildings and ground stay on the 20px grid after the sidewalk rule shrank them", () => {
@@ -432,6 +448,23 @@ test("a petrol station's forecourt does not run into its neighbours", () => {
       const paved = { x: e.x - apron.side, y: e.y + T[e.template].h, w: T[e.template].w + apron.side * 2, h: apron.south - 0 };
       for (const s of map.solids) assert.ok(!hit(paved, s), `${name}: ${e.id} forecourt overlaps a building`);
       for (const o of map.establishments.filter((x) => x !== e)) assert.ok(!hit(paved, { x: o.x, y: o.y, w: T[o.template].w, h: T[o.template].h }), `${name}: ${e.id} forecourt overlaps ${o.id}`);
+    }
+  }
+});
+
+test("vehicle service lanes have 2-unit sidewalks on both sides, and buildings keep off them", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    const lanes = map.roads.filter((r) => r.kind === "service");
+    for (const lane of lanes) {
+      assert.equal(kindOf(lane).sidewalk, true, `${name}: lanes have sidewalks`);
+      const north = { x: lane.x, y: lane.y - SIDEWALK, w: lane.w, h: SIDEWALK };
+      const south = { x: lane.x, y: lane.y + lane.h, w: lane.w, h: SIDEWALK };
+      for (const b of withWall(map)) {
+        assert.ok(!hit(b, north) && !hit(b, south), `${name}: ${b.what} is on the sidewalk beside the lane at y=${lane.y}`);
+      }
+      // and they are for driving through: no parked cars on them
+      assert.ok(!map.vehicles.some((v) => hit({ x: v.x - 15, y: v.y - 15, w: 30, h: 30 }, lane)), `${name}: a car is parked in the lane at y=${lane.y}`);
     }
   }
 });

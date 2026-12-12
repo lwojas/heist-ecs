@@ -4,6 +4,7 @@
 // existing systems have more or fewer witnesses, cars and officers to work with.
 //
 //   rowDepth      building depth range along a street frontage
+//   northDepth    depth of the north row beside a vehicle lane
 //   lane          chance a block's rear lane is a vehicle service road (else a 40px pedestrian alley)
 //   laneWidth     width of that service road
 //   gap           the alley between neighbouring buildings is always at least 2 grid units (MIN_GAP);
@@ -18,7 +19,8 @@
 export const districtKinds = {
   downtown: {
     name: "DOWNTOWN",
-    rowDepth: [260, 360],
+    rowDepth: [260, 380],
+    northDepth: 280, // north row beside a vehicle lane (n-front shops are 280 deep); the south row takes the rest
     lane: 0.7,
     laneWidth: 80,
     gap: { chance: 0.25, width: 60 },
@@ -34,7 +36,8 @@ export const districtKinds = {
   },
   mixed: {
     name: "MIXED USE",
-    rowDepth: [240, 300],
+    rowDepth: [260, 340],
+    northDepth: 260,
     lane: 0.5,
     laneWidth: 80,
     gap: { chance: 0.5, width: 60 },
@@ -50,7 +53,8 @@ export const districtKinds = {
   },
   residential: {
     name: "RESIDENTIAL",
-    rowDepth: [220, 280],
+    rowDepth: [260, 340],
+    northDepth: 240,
     lane: 0.2,
     laneWidth: 80,
     gap: { chance: 0.9, width: 60 },
@@ -66,7 +70,8 @@ export const districtKinds = {
   },
   industrial: {
     name: "INDUSTRIAL",
-    rowDepth: [300, 380],
+    rowDepth: [320, 440],
+    northDepth: 280,
     lane: 1,
     laneWidth: 100,
     gap: { chance: 0.7, width: 60 },

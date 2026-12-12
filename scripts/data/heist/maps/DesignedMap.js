@@ -164,6 +164,16 @@ export function buildDesignedMap(spec) {
     m.placed = true;
   }
 
+  // A dead end stays a dead end: no vehicle lane may run across its turning area at the closed end
+  function crossesDeadEnd(lane) {
+    return roads.some((r) => {
+      if (!r.deadEnd || !touchesRoad([r], lane)) return false;
+      const end = r.axis === "v" ? (r.deadEnd === "hi" ? r.y + r.h : r.y) : r.deadEnd === "hi" ? r.x + r.w : r.x;
+      const mid = r.axis === "v" ? lane.y + lane.h / 2 : lane.x + lane.w / 2;
+      return Math.abs(end - mid) < 160;
+    });
+  }
+
   function fillBlock(F) {
     const center = { x: F.x + F.w / 2, y: F.y + F.h / 2 };
     const dk = kindAt(center.x, center.y);
@@ -183,27 +193,35 @@ export function buildDesignedMap(spec) {
       packRow(F.x, F.x + F.w, row, dk, district);
       return;
     }
-    // Rear lane between the rows: a vehicle service road when both ends open onto roads
-    const vehicle = rnd() < dk.lane;
-    const laneW = vehicle ? dk.laneWidth : UNIT * 2;
-    const depth = snap(Math.min(dmax, (F.h - FACE - laneW) / 2));
-    const yard = F.h - FACE - laneW - depth * 2;
-    const laneY = F.y + depth + FACE + snap(yard / 2);
-    let lane = { x: F.x, y: laneY, w: F.w, h: laneW };
-    let isVehicle = false;
-    if (vehicle) {
+    // Rear lane between the rows. A vehicle service road when both ends open onto roads and the rows can
+    // afford it: it has a 2-unit sidewalk on each side like any street, and the buildings stay off them.
+    // The north row is shallow (its shop fronts are 280px deep) and the south row takes the rest.
+    //   north row | wall allowance | sidewalk | lane | sidewalk | south row
+    // Otherwise it is a pedestrian alley between two equal rows.
+    let plan = null;
+    if (rnd() < dk.lane) {
+      const laneW = dk.laneWidth;
+      const northDepth = snap(dk.northDepth);
+      const laneY = F.y + northDepth + FACE + SIDEWALK;
+      const southTop = laneY + laneW + SIDEWALK;
       const open = { x: F.x - SIDEWALK, y: laneY, w: F.w + SIDEWALK * 2, h: laneW };
       const ends = [{ x: open.x - 1, y: laneY, w: 2, h: laneW }, { x: open.x + open.w - 1, y: laneY, w: 2, h: laneW }];
-      if (ends.every((e) => touchesRoad(roads, e))) {
-        lane = open;
-        isVehicle = true;
+      if (F.y + F.h - southTop >= Math.min(dmin, 240) && ends.every((e) => touchesRoad(roads, e)) && !crossesDeadEnd(open)) {
         roads.push({ ...open, axis: "h", name: "SERVICE LANE", kind: "service", lane: true });
+        layout.alleys.push({ ...open, vehicle: true });
+        plan = { north: { top: F.y, bottom: F.y + northDepth }, south: { top: southTop, bottom: F.y + F.h } };
       }
     }
-    layout.alleys.push({ ...lane, vehicle: isVehicle, h: isVehicle ? laneW : UNIT * 2 });
-    const laneBottom = laneY + (isVehicle ? laneW : UNIT * 2);
-    packRow(F.x, F.x + F.w, { side: "n", top: F.y, bottom: F.y + depth }, dk, district);
-    packRow(F.x, F.x + F.w, { side: "s", top: Math.max(laneBottom, F.y + F.h - depth), bottom: F.y + F.h, street: true }, dk, district);
+    if (!plan) {
+      const laneW = UNIT * 2;
+      const depth = snap(Math.min(dmax, (F.h - FACE - laneW) / 2));
+      const yard = F.h - FACE - laneW - depth * 2;
+      const laneY = F.y + depth + FACE + snap(yard / 2);
+      layout.alleys.push({ x: F.x, y: laneY, w: F.w, h: laneW, vehicle: false });
+      plan = { north: { top: F.y, bottom: F.y + depth }, south: { top: Math.max(laneY + laneW, F.y + F.h - depth), bottom: F.y + F.h } };
+    }
+    packRow(F.x, F.x + F.w, { side: "n", ...plan.north }, dk, district);
+    packRow(F.x, F.x + F.w, { side: "s", ...plan.south, street: true }, dk, district);
   }
 
   // Leftover space: parking, a yard, or just nothing
@@ -285,7 +303,8 @@ export function buildDesignedMap(spec) {
   }
 
   // ---- street furniture -----------------------------------------------------------
-  const streets = roads.filter((r) => kindOf(r).sidewalk);
+  // roads that get lamps, parked cars and walkers (service lanes have sidewalks but are for driving through)
+  const streets = roads.filter((r) => kindOf(r).sidewalk && kindOf(r).furniture !== false);
   const along = (r, t) => (r.axis === "h" ? { x: t, y: r.y + r.h / 2 } : { x: r.x + r.w / 2, y: t });
   const lengthOf = (r) => (r.axis === "h" ? r.w : r.h);
   const startOf = (r) => (r.axis === "h" ? r.x : r.y);
@@ -385,8 +404,29 @@ export function buildDesignedMap(spec) {
   const mainH = nearestRoad("h");
   const mainV = nearestRoad("v");
   layout.playerStart = { x: mainV.x + mainV.w / 2, y: mainH.y + mainH.h / 2 };
-  // Lockers stand mid-sidewalk, well clear of the crosswalks and the lamps
-  layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, mainV.x - 220, -1, layout.lamps) });
+  // The first locker is at the start junction: in the open ground past the sidewalk at its south-east corner,
+  // or the next corner that is clear. Anything standing there (building, forecourt, road, lamp) rules a corner out.
+  const reach = SIDEWALK + UNIT * 3;
+  const corners = [
+    { x: mainV.x + mainV.w + reach, y: mainH.y + mainH.h + reach }, // south-east
+    { x: mainV.x - reach, y: mainH.y + mainH.h + reach }, // south-west
+    { x: mainV.x + mainV.w + reach, y: mainH.y - reach }, // north-east
+    { x: mainV.x - reach, y: mainH.y - reach }, // north-west
+  ];
+  const clear = (p) => {
+    const box = { x: p.x - 40, y: p.y - 40, w: 80, h: 80 };
+    const buildings = [
+      ...layout.solids.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h + FACE })),
+      ...layout.establishments.map((e) => {
+        const tpl = T_(e.template);
+        return { x: e.x - sideOf(tpl), y: e.y, w: tpl.w + sideOf(tpl) * 2, h: tpl.h + southOf(tpl) };
+      }),
+    ];
+    return !overlapsRoad(roads, box) && !buildings.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h) && layout.lamps.every((l) => dist2(l, p) >= 60);
+  };
+  const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const first = corners.find(clear) ?? sidewalkSpot(mainH, mainV.x - 220, -1, layout.lamps);
+  layout.deposits.push({ name: "STASH LOCKER", ...first });
   const other = streets.filter((r) => r.axis === "v" && r !== mainV && meets(r, mainH)).sort((a, b) => Math.abs(a.x - mainV.x) - Math.abs(b.x - mainV.x))[0] ?? mainV;
   layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, other.x + other.w + 220, 1, layout.lamps) });
 

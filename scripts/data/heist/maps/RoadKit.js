@@ -76,14 +76,15 @@ export function buildRoads({ width, height, pattern = "cross", roadWidth = ROAD_
 // Road kinds. Every road is a rectangle; the kind says how it is drawn and used.
 //   ring, arterial  the main routes; sidewalks, lane markings and crosswalks
 //   street          local streets: narrower, same dressing
-//   service         vehicle lanes behind buildings: no sidewalks, markings or crosswalks
+//   service         vehicle lanes behind buildings: sidewalks like any street (people walk along them
+//                   too), but no markings, crosswalks, lamps or parked cars (they are for driving through)
 // A pedestrian-only alley is not a road at all (cars never route down it): it is just ground
 // kept clear between buildings (see layout.alleys).
 export const roadKinds = {
   ring: { width: ROAD_WIDTH, sidewalk: true, marking: true, crosswalk: true, label: true },
   arterial: { width: ROAD_WIDTH, sidewalk: true, marking: true, crosswalk: true, label: true },
   street: { width: 100, sidewalk: true, marking: true, crosswalk: true, label: true },
-  service: { width: 80, sidewalk: false, marking: false, crosswalk: false, label: false },
+  service: { width: 80, sidewalk: true, furniture: false, marking: false, crosswalk: false, label: false },
 };
 export const kindOf = (r) => roadKinds[r.kind] ?? roadKinds.arterial;
 
@@ -183,8 +184,8 @@ export function validateNetwork(roads, width, height) {
   for (const r of roads) {
     for (const k of ["x", "y", "w", "h"]) if (r[k] % UNIT !== 0) problems.push(`${r.name}: ${k}=${r[k]} is off the ${UNIT}px grid`);
     if (r.x < 0 || r.y < 0 || r.x + r.w > width || r.y + r.h > height) problems.push(`${r.name}: outside the map`);
-    if (kindOf(r).sidewalk && Math.min(r.w, r.h) < 100) problems.push(`${r.name}: too narrow (${Math.min(r.w, r.h)}px) for a street`);
-    if (!kindOf(r).sidewalk && Math.min(r.w, r.h) < 80) problems.push(`${r.name}: too narrow (${Math.min(r.w, r.h)}px) for a vehicle lane`);
+    if (r.kind !== "service" && kindOf(r).sidewalk && Math.min(r.w, r.h) < 100) problems.push(`${r.name}: too narrow (${Math.min(r.w, r.h)}px) for a street`);
+    if (r.kind === "service" && Math.min(r.w, r.h) < 80) problems.push(`${r.name}: too narrow (${Math.min(r.w, r.h)}px) for a vehicle lane`);
     const horizontal = r.axis === "h";
     for (const end of ["lo", "hi"]) {
       const atEdge = end === "lo" ? (horizontal ? r.x : r.y) <= 0 : (horizontal ? r.x + r.w : r.y + r.h) >= (horizontal ? width : height);

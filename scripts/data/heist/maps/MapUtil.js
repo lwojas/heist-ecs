@@ -21,8 +21,11 @@ export function seeded(seed) {
 // sidewalk edge: the wall art of an enterable building is 32px tall and a plain one 44px, so
 // footprints end that far (rounded up to the grid) before the sidewalk starts.
 export const SIDEWALK = UNIT * 2;
-export const SOUTH_EST = UNIT * 2; // an enterable building's footprint ends this far above the sidewalk
-export const SOUTH_SOLID = UNIT * 3; // a plain building's, which has a taller drawn wall
+// ...and one more unit of clear ground sits between that wall and the sidewalk, so a streetlight's head
+// and glow (30px above its base, 24px across) never overlap a building.
+export const SOUTH_BUFFER = UNIT;
+export const SOUTH_EST = UNIT * 3; // an enterable building's footprint ends this far above the sidewalk
+export const SOUTH_SOLID = UNIT * 4; // a plain building's, which has a taller drawn wall
 // Buildings are always at least this far apart (2 grid units), so there is always an alley between them
 export const MIN_GAP = UNIT * 2;
 export const KERB_OFFSET = 12; // street furniture stands this far from the kerb, on the sidewalk
@@ -42,5 +45,5 @@ export function sidewalkSpot(road, along, side, lamps = [], clear = 80) {
 }
 
 // How far a business reaches south of its footprint and out to each side, on the grid
-export const southOf = (tpl) => Math.ceil(apronOf(tpl).south / UNIT) * UNIT;
+export const southOf = (tpl) => Math.ceil(apronOf(tpl).south / UNIT) * UNIT + SOUTH_BUFFER;
 export const sideOf = (tpl) => apronOf(tpl).side;

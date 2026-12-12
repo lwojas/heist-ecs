@@ -20,7 +20,7 @@ import { establishmentTemplates } from "../Establishments.js";
 //   police      { baseline, stationCars }   per-map overrides of Police.js
 const SIDEWALK = UNIT * 2;
 const LEAF = { maxW: 720, maxH: 460, minW: 260, minH: 220 };
-const MARGIN = { l: UNIT, r: UNIT, t: UNIT, b: UNIT * 4 }; // the south margin keeps the drawn shop front off the 2-unit sidewalk
+const MARGIN = { l: UNIT, r: UNIT, t: UNIT, b: UNIT * 5 }; // the south margin keeps the drawn shop front, and a lamp's glow, off the 2-unit sidewalk
 const PRECINCT = { w: 520, h: 320 };
 
 export // Splits a rect into lots, always on the unit grid
