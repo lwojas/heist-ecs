@@ -129,7 +129,21 @@ Don't assign `task.mode` to hunt, pursue or stand_down anywhere else. Raise a le
 - **Officer hit or killed by the player:** adds an `officer_down` / `officer_hit` lead at the victim's position and sets `report.hostileAt`. The team goes to `hunt`.
 - **Patrol car shot at:** a car's crew are its cargo, not entities, so the car itself is the victim. A hit on a crewed police car (`PoliceWatchSystem.onOfficerAttacked`) marks the car engaged, opens or joins an incident (`dangerous`, `hostileAt`, an `officer_hit` lead at the car) and sets the car's `witnessOf` so the director puts it on that incident instead of letting it patrol on. If the crew can see the shooter (`carCanSee`) the shooter is identified as the suspect and the team goes to `pursue`; if not, the team goes to `hunt` around the shot. No officer is counted as downed.
 - **Gunfire:** a shot an officer heard that was not another officer's fire adds a `gunshot` lead (using the fuzzed estimate if unseen) and sets `hostileAt`. A colleague's shots never redirect the team.
-- **Contact lost:** `pursue` falls back to `hunt`. After 32s with no contact, `hunt` returns to `scene`.
+- **Contact lost:** `pursue` falls back to `hunt`. After 32s with no contact, `hunt` returns to `scene` and the team gives up on the suspect: `forgetSuspect` (`incidents.js`) clears `suspectId`, `suspectTags`, `vehicleId` and `track`. The scene stays open with its leads, but nothing on it points at the old suspect any more, so walking back into the search unarmed is not a reason to be recognised. Being visibly armed still is.
+
+### What the HUD shows (`WantedComponent.standing`)
+
+The status line is a projection of what police are doing about the controlled entity, not of heat. Heat only comes from recorded crimes, so police can hunt someone whose heat is 0 (shooting a patrol car, for example). `OffenceSystem.project` reads the postures of the open incidents whose `suspectId` is that entity:
+
+| `standing` | When | HUD |
+|---|---|---|
+| `pursued` | any such incident is in `pursue` | PURSUED |
+| `hunted` | any is in `hunt` | HUNTED |
+| `identified` | they are the suspect of an incident in any other posture | IDENTIFIED |
+| `searched` | no incident names them, but heat is above 0 | UNIDENTIFIED |
+| `clear` | no incident names them and heat is 0 | UNNOTICED |
+
+Being a suspect also raises the wanted level to at least 1. `clear` is the only state in which the player is safe, so anything that leaves a suspect on an open incident keeps the HUD honest by itself.
 
 ### Scene-phase sub-modes
 
