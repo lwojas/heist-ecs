@@ -1,5 +1,5 @@
 import { NavGrid } from "./NavGrid.js";
-import { WALL, FORECOURT } from "../../../data/heist/Establishments.js";
+import { WALL, FORECOURT, yardOf } from "../../../data/heist/Establishments.js";
 import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
 import { runConfig } from "../../../data/heist/RunConfig.js";
@@ -11,6 +11,7 @@ import { litBox, castShadow, seeded, dimRect } from "./paint.js";
 import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./facadeArt.js";
 import { drawLamp, lampPool } from "./streetArt.js";
 import { drawProp, drawSearchable } from "./propArt.js";
+import { drawYard } from "./yardArt.js";
 import { drawGround, drawGutters, drawLot, spans, UNIT } from "./groundArt.js";
 import { crossingRoads, junctionsOf, kindOf } from "../../../data/heist/maps/RoadKit.js";
 
@@ -70,6 +71,15 @@ export function buildNav(layout, templates) {
     }
     for (const p of tpl.props ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
     for (const p of tpl.extras ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
+    // A chainlink fence stops movement but not sight, so it is low furniture. The gate is the gap in the north run.
+    const yard = yardOf(inst, tpl);
+    if (yard) {
+      const { rect, gate } = yard;
+      nav.blockLow(rect.x, rect.y, WALL, rect.h);
+      nav.blockLow(rect.x + rect.w - WALL, rect.y, WALL, rect.h);
+      nav.blockLow(rect.x, rect.y, gate.x - gate.w / 2 - rect.x, WALL);
+      nav.blockLow(gate.x + gate.w / 2, rect.y, rect.x + rect.w - (gate.x + gate.w / 2), WALL);
+    }
   }
   return nav;
 }
@@ -141,6 +151,9 @@ function drawEstablishment(ctx, inst, tpl) {
   if (tpl.extras?.length) {
     drawForecourt(ctx, x - FORECOURT.side, y + tpl.h, tpl.w + FORECOURT.side * 2, FORECOURT.depth);
   }
+  // a back garden behind the house, fenced
+  const yard = yardOf(inst, tpl);
+  if (yard) drawYard(ctx, yard.rect, yard.gate, x * 5 + y);
   // walls
   ctx.fillStyle = palette.wall;
   ctx.fillRect(x, y, tpl.w, tpl.h);
@@ -488,7 +501,7 @@ export function spawnEstablishment(inst, tpl, city) {
   // The roof sits above everything inside and fades when you step in
   const roofKey = `roof_${id}`;
   if (typeof game !== "undefined" && game.cache?.addImage) {
-    const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y);
+    const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y, tpl.roof);
     if (facadeOf(inst, tpl)?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, facadeOf(inst, tpl));
     game.cache.addImage(roofKey, "", roofTexture);
   }

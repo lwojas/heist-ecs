@@ -5,7 +5,7 @@ import { canvas, register, registerLight } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
 import { drawLocker, drawPickup } from "./propArt.js";
-import { paintRoof } from "./roofArt.js";
+import { paintRoof, paintPitchedRoof } from "./roofArt.js";
 
 export { paintRoof };
 
@@ -32,10 +32,10 @@ function vignette(w, h) {
   return c;
 }
 
-export function drawRoofTexture(w, h, seed = 1) {
+export function drawRoofTexture(w, h, seed = 1, kind = "flat") {
   const c = canvas(w, h);
   const ctx = c.getContext("2d");
-  paintRoof(ctx, 0, 0, w, h, seed);
+  (kind === "pitched" ? paintPitchedRoof : paintRoof)(ctx, 0, 0, w, h, seed);
   return c;
 }
 

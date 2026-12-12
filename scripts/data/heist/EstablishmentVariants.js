@@ -108,7 +108,7 @@ export function buildVariants(base) {
       ],
     }),
     terrace: brand(resize(house, 240), { kind: "residential", name: "TERRACED HOUSE", facade: { material: "slate" } }),
-    townhouse: brand(resize(house, 320, 260), { kind: "residential", name: "TOWNHOUSE", facade: { material: "concrete" } }),
+    townhouse: brand(resize(house, 320, 200), { kind: "residential", name: "TOWNHOUSE", facade: { material: "concrete" } }),
 
     // Industrial: loading doors on the street side, a staff door at the back
     warehouse: {

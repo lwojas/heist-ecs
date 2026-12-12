@@ -1,5 +1,5 @@
 import { buildRoads, blocksOf, validateNetwork, meets, kindOf, roadKinds, crossingRoads, UNIT, RING_INSET } from "./RoadKit.js";
-import { snap, seeded, MIN_GAP, SOUTH_SOLID, KERB_OFFSET, sidewalkSpot, southOf, sideOf } from "./MapUtil.js";
+import { snap, seeded, MIN_GAP, SOUTH_SOLID, KERB_OFFSET, sidewalkSpot, southOf, sideOf, northOf } from "./MapUtil.js";
 import { districtKinds } from "./Districts.js";
 import { brands } from "./Brands.js";
 import { establishmentTemplates as T } from "../Establishments.js";
@@ -154,7 +154,7 @@ export function buildDesignedMap(spec) {
     const tpl = T_(m.template);
     const wantRow = tpl.front === "s" ? "s" : "n";
     const pool = layout.solids
-      .filter((s) => s.row === wantRow && s.w >= tpl.w + sideOf(tpl) * 2 && s.h + (wantRow === "s" ? FACE - southOf(tpl) : 0) >= tpl.h)
+      .filter((s) => s.row === wantRow && s.w >= tpl.w + sideOf(tpl) * 2 && s.h + (wantRow === "s" ? FACE - southOf(tpl) : 0) >= tpl.h + northOf(tpl))
       .sort((a, b) => (districtAt(b.x, b.y).id === m.district) - (districtAt(a.x, a.y).id === m.district) || b.w * b.h - a.w * a.h);
     const s = pool[0];
     if (!s) throw new Error(`map "${spec.id}": nowhere to put required ${m.template}`);
@@ -249,7 +249,7 @@ export function buildDesignedMap(spec) {
       const pool = Object.entries(front === "s" ? dk.south : dk.north);
       const room = x1 - cursor;
       // the drawn south wall must end at the sidewalk edge wherever the row's south side meets a street
-      const roomDepth = (tpl) => (row.street ? depth - southOf(tpl) : depth);
+      const roomDepth = (tpl) => (row.street ? depth - southOf(tpl) : depth) - northOf(tpl);
       const fitsHere = (name) => T_(name).w + sideOf(T_(name)) * 2 <= room && T_(name).h <= roomDepth(T_(name));
       let template = null;
       let id;

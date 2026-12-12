@@ -47,3 +47,5 @@ export function sidewalkSpot(road, along, side, lamps = [], clear = 80) {
 // How far a business reaches south of its footprint and out to each side, on the grid
 export const southOf = (tpl) => Math.ceil(apronOf(tpl).south / UNIT) * UNIT + SOUTH_BUFFER;
 export const sideOf = (tpl) => apronOf(tpl).side;
+// a back garden behind the building: ground it needs to itself, snapped to the grid
+export const northOf = (tpl) => Math.ceil(apronOf(tpl).north / UNIT) * UNIT;

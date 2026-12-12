@@ -11,7 +11,23 @@ export const WALL = 20;
 // building with `extras` (petrol pumps) also has a paved forecourt that reaches 140px south of it
 // and 40px out to each side. Map builders keep all of it off the sidewalks.
 export const FORECOURT = { depth: 140, side: 40 };
-export const apronOf = (tpl) => (tpl.extras?.length ? { south: FORECOURT.depth, side: FORECOURT.side } : { south: 32, side: 0 });
+// `north` is a back garden behind the building, which map builders reserve so nothing is built in it.
+export const apronOf = (tpl) => ({
+  ...(tpl.extras?.length ? { south: FORECOURT.depth, side: FORECOURT.side } : { south: 32, side: 0 }),
+  north: tpl.yard?.depth ?? 0,
+});
+
+// A house's yard: the rectangle behind it (fence included, 20px, the nav grid's cell) and where its gate
+// is, centred on the back door so leaving by the back door leads out through the gate.
+export function yardOf(inst, tpl) {
+  if (!tpl.yard) return null;
+  const back = tpl.doors.find((d) => d.side === "n");
+  const gateX = inst.x + (back?.at ?? tpl.w / 2);
+  return {
+    rect: { x: inst.x, y: inst.y - tpl.yard.depth, w: tpl.w, h: tpl.yard.depth },
+    gate: { x: gateX, w: tpl.yard.gate },
+  };
+}
 
 export const establishmentTemplates = {
   convenience_store: {
@@ -139,22 +155,25 @@ export const establishmentTemplates = {
     kind: "residential",
     name: "RESIDENTIAL",
     w: 280,
-    h: 240,
+    h: 180,
     palette: "home",
+    roof: "pitched",
+    // A fenced back garden behind the house. The back door opens into it and the gate lines up with the door.
+    yard: { depth: 100, gate: 40 },
     facade: { style: "house", material: "brick" },
     doors: [
       { side: "s", at: 140, width: 40, label: "FRONT" },
       { side: "n", at: 200, width: 40, label: "BACK" },
     ],
-    walls: [{ x: 140, y: 20, w: 20, h: 100 }],
+    walls: [{ x: 140, y: 20, w: 20, h: 80 }],
     props: [
-      { kind: "sofa", x: 40, y: 140, w: 80, h: 20 },
-      { kind: "table", x: 180, y: 120, w: 40, h: 40 },
+      { kind: "sofa", x: 40, y: 100, w: 80, h: 20 },
+      { kind: "table", x: 180, y: 100, w: 40, h: 40 },
     ],
     loot: [{ kind: "valuable", name: "JEWELLERY BOX", at: { x: 60, y: 50 }, amount: [150, 400], takeTime: 1.5, noise: 0, guard: "none" }],
     alarms: [],
     cctv: [],
-    npcs: [{ role: "resident", at: { x: 80, y: 180 } }],
+    npcs: [{ role: "resident", at: { x: 80, y: 130 } }],
     searchables: [{ table: "drawer", name: "DRAWER", at: { x: 200, y: 50 } }],
   },
 };

@@ -1,5 +1,5 @@
 import { buildRoads, blocksOf, validateRoads, UNIT } from "./RoadKit.js";
-import { snap, seeded, KERB_OFFSET, sidewalkSpot, southOf, sideOf } from "./MapUtil.js";
+import { snap, seeded, KERB_OFFSET, sidewalkSpot, southOf, sideOf, northOf } from "./MapUtil.js";
 import { buildDesignedMap } from "./DesignedMap.js";
 import { establishmentTemplates } from "../Establishments.js";
 
@@ -49,7 +49,7 @@ const innerOf = (lot) => ({ x: lot.x + MARGIN.l, y: lot.y + MARGIN.t, w: lot.w -
 const extraSouth = (tpl) => Math.max(0, southOf(tpl) + UNIT * 2 - MARGIN.b);
 const fits = (lot, tpl) => {
   const i = innerOf(lot);
-  return tpl.w + sideOf(tpl) * 2 <= i.w && tpl.h + extraSouth(tpl) <= i.h;
+  return tpl.w + sideOf(tpl) * 2 <= i.w && tpl.h + extraSouth(tpl) + northOf(tpl) <= i.h;
 };
 
 function weightedPick(list, rnd) {
@@ -145,7 +145,7 @@ export function buildMap(spec) {
     counts[req.template] = 1;
   }
   free.sort((a, b) => a.r - b.r);
-  const pool = spec.pool ?? [{ template: "residential", weight: 1 }];
+  const pool = [...(spec.pool ?? [{ template: "residential", weight: 1 }])]; // a copy: kinds that no longer fit are dropped from it
   let houses = 10;
   while (layout.establishments.length < budget && free.length) {
     const choice = weightedPick(pool, rnd);

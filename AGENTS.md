@@ -63,6 +63,8 @@ Maps live in `scripts/data/heist/maps/`. `index.js` lists them (`resolveMap(name
 
 - **Per-map police**: a spec's `police: { baseline, stationCars }` overrides `Police.js` (read it through `policeSettings()`); `layout.beats` allocates foot patrols to districts.
 
+- **Houses** (`residential`, `terrace`, `townhouse`) have a pitched roof (`roof: "pitched"`, painted by `paintPitchedRoof`) and a fenced back garden (`yard`: depth, gate). The garden is reserved ground behind the house (`apronOf(tpl).north`, `northOf` in `MapUtil`): map builders must leave it clear, and `yardOf(inst, tpl)` gives its rectangle and the gate, which is centred on the back door. The chainlink fence (`yardArt.js`) follows the perspective rule (rail on top, mesh as a tapered south face), and is low nav furniture: it stops movement, not sight, except at the gate.
+
 ## How to add a component
 
 1. Create `scripts/components/heist/FooComponent.js`, data only:

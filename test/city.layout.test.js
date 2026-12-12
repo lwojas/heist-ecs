@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const { createHeistWorld } = await import("../scripts/heist-world.js");
 const { validateNetwork, meets, kindOf } = await import("../scripts/data/heist/maps/RoadKit.js");
 const { roadGraph, roadRoute } = await import("../scripts/system/utils/heist/roadGraph.js");
-const { establishmentTemplates: T, apronOf } = await import("../scripts/data/heist/Establishments.js");
+const { establishmentTemplates: T, apronOf, yardOf } = await import("../scripts/data/heist/Establishments.js");
 const { spawnPoliceCar } = await import("../scripts/system/utils/heist/fleet.js");
 const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
 const { openReports } = await import("../scripts/system/utils/heist/reports.js");
@@ -465,6 +465,28 @@ test("vehicle service lanes have 2-unit sidewalks on both sides, and buildings k
       }
       // and they are for driving through: no parked cars on them
       assert.ok(!map.vehicles.some((v) => hit({ x: v.x - 15, y: v.y - 15, w: 30, h: 30 }, lane)), `${name}: a car is parked in the lane at y=${lane.y}`);
+    }
+  }
+});
+
+test("every house has a back garden of its own, clear of roads and other buildings, with its gate at the back door", () => {
+  for (const name of mapNames) {
+    const map = resolveMap(name);
+    const houses = map.establishments.filter((e) => T[e.template].yard);
+    assert.ok(houses.length > 0, `${name}: has houses`);
+    for (const h of houses) {
+      const tpl = T[h.template];
+      const { rect, gate } = yardOf(h, tpl);
+      const inner = { x: rect.x + 4, y: rect.y + 4, w: rect.w - 8, h: rect.h - 8 };
+      const others = [
+        ...map.solids,
+        ...map.roads,
+        ...map.establishments.filter((e) => e !== h).map((e) => ({ x: e.x, y: e.y, w: T[e.template].w, h: T[e.template].h })),
+      ];
+      assert.ok(!others.some((o) => hit(inner, o)), `${name}: ${h.id}'s garden is built over`);
+      const back = tpl.doors.find((d) => d.side === "n");
+      assert.equal(gate.x, h.x + back.at, `${name}: ${h.id}'s gate is at its back door`);
+      assert.ok(tpl.roof === "pitched", "houses have pitched roofs");
     }
   }
 });

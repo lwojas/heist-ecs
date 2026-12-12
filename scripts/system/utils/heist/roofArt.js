@@ -176,3 +176,86 @@ export function paintRoof(ctx, x, y, w, h, seed = 1) {
   }
   dimRect(ctx, x, y, w, h);
 }
+
+// ---- a pitched (gabled) roof -----------------------------------------------------------------------
+// The ridge runs along the house. It is seen from the south, so the south slope is the one facing us and
+// is drawn larger, and the ridge sits north of the middle; the north slope is foreshortened (shorter
+// courses, lit from the top-left) and carries the chimney, which obeys the same rule as every upright
+// thing: footprint on top, a tapered south face below.
+
+const SLATE_TONES = ["#3d434c", "#4a3d3b", "#34404a", "#483f35"];
+const RIDGE_AT = 0.4; // how far down the roof the ridge sits (north of the middle: the south slope faces us)
+
+function courses(ctx, x0, y0, w, h, spacing, rnd, tone) {
+  for (let cy = y0, n = 0; cy < y0 + h; cy += spacing, n++) {
+    const hh = Math.min(spacing, y0 + h - cy);
+    // shingles: each course has its own stagger and tone variation
+    const width = 12 + (n % 2) * 2;
+    for (let sx = x0 - (n % 2) * (width / 2); sx < x0 + w; sx += width) {
+      const left = Math.max(sx, x0);
+      const right = Math.min(sx + width, x0 + w);
+      if (right <= left) continue;
+      ctx.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${rnd() * 0.06})` : `rgba(0,0,0,${rnd() * 0.12})`;
+      ctx.fillRect(left, cy, right - left, hh);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(sx, cy, 1, hh);
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.38)"; // the lower edge of each course
+    ctx.fillRect(x0, cy + hh - 1, w, 1);
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fillRect(x0, cy, w, 1);
+  }
+  void tone;
+}
+
+export function paintPitchedRoof(ctx, x, y, w, h, seed = 1) {
+  const rnd = seeded(seed);
+  const tone = SLATE_TONES[Math.floor(rnd() * SLATE_TONES.length)];
+  const ridge = Math.round(y + h * RIDGE_AT);
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x, y, w, h);
+  // north slope: faces away and is foreshortened, but catches the light from the top-left
+  ctx.fillStyle = shade(tone, 0.05);
+  ctx.fillRect(x + 1, y + 1, w - 2, ridge - y - 1);
+  courses(ctx, x + 1, y + 1, w - 2, ridge - y - 1, 5, rnd, tone);
+  // south slope: faces the viewer, so it is bigger and its courses are further apart
+  ctx.fillStyle = shade(tone, -0.16);
+  ctx.fillRect(x + 1, ridge, w - 2, y + h - ridge - 1);
+  courses(ctx, x + 1, ridge, w - 2, y + h - ridge - 1, 8, rnd, tone);
+  // the south slope darkens towards the eave and lightens under the ridge
+  const g = ctx.createLinearGradient(0, ridge, 0, y + h);
+  g.addColorStop(0, "rgba(255,255,255,0.05)");
+  g.addColorStop(1, "rgba(0,0,0,0.22)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x + 1, ridge, w - 2, y + h - ridge - 1);
+  // ridge cap: a lit edge on its north side, a shadow it throws south
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x + 1, ridge - 1, w - 2, 3);
+  ctx.fillStyle = shade(tone, 0.28);
+  ctx.fillRect(x + 1, ridge - 1, w - 2, 1);
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.fillRect(x + 1, ridge + 2, w - 2, 3);
+  // gutters along the eaves, barge boards on the gable ends
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(x + 1, y + h - 4, w - 2, 3);
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(x + 1, y + h - 4, w - 2, 1);
+  ctx.fillStyle = shade(tone, 0.12);
+  ctx.fillRect(x + 1, y + 1, 1, h - 2);
+  ctx.fillRect(x + w - 2, y + 1, 1, h - 2);
+  // chimney on the north slope, off-centre
+  const cw = 18;
+  const ch = 14;
+  const cx = Math.round(x + w * (0.3 + rnd() * 0.4));
+  const cy = Math.round(ridge - ch - 12);
+  litBox(ctx, cx, cy, cw, ch, "#5a3f36");
+  perspectiveFace(ctx, cx, cy + ch, cw, 12, (f, fw, fd) => {
+    f.fillStyle = "#4a3329";
+    f.fillRect(0, 0, fw, fd);
+    f.fillStyle = "rgba(0,0,0,0.35)";
+    for (let by = 3; by < fd; by += 4) f.fillRect(0, by, fw, 1);
+    for (let bx = 4; bx < fw; bx += 6) f.fillRect(bx, 0, 1, fd);
+  });
+  inkedEllipse(ctx, cx + cw / 2, cy + ch / 2, 4, 3, "#15181d");
+  dimRect(ctx, x, y, w, h);
+}
