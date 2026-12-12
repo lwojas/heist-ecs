@@ -196,7 +196,8 @@ function drawEstablishment(ctx, inst, tpl) {
   castShadow(ctx, x, y, WALL, tpl.h, 10, 0.4);
   for (const w of tpl.walls ?? []) castShadow(ctx, x + w.x, y + w.y, w.w, w.h, 10, 0.5);
   ctx.restore();
-  drawBackWall(ctx, { x: fx, y: fy, w: fw, h: fh }, look.light, seeded(x * 3 + y));
+  const backDoors = doorRects(inst, tpl).filter(({ exit }) => exit.side === "n").map(({ rect }) => ({ x: rect.x, w: rect.w }));
+  drawBackWall(ctx, { x: fx, y: fy, w: fw, h: fh }, look.light, seeded(x * 3 + y), backDoors);
   // internal walls
   for (const w of tpl.walls ?? []) {
     litBox(ctx, x + w.x, y + w.y, w.w, w.h, palette.wall);

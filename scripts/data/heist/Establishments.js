@@ -174,7 +174,7 @@ export const establishmentTemplates = {
     alarms: [],
     cctv: [],
     npcs: [{ role: "resident", at: { x: 80, y: 130 } }],
-    searchables: [{ table: "drawer", name: "DRAWER", at: { x: 200, y: 50 } }],
+    searchables: [{ table: "drawer", name: "DRAWER", at: { x: 104, y: 50 } }],
   },
 };
 

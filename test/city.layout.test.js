@@ -490,3 +490,20 @@ test("every house has a back garden of its own, clear of roads and other buildin
     }
   }
 });
+
+test("nothing to rob or search sits in a doorway, and north doors open the interior's back wall", () => {
+  const WALL = 20;
+  for (const [name, tpl] of Object.entries(T)) {
+    for (const d of tpl.doors ?? []) {
+      const half = d.width / 2 + 16;
+      const zone =
+        d.side === "n" ? { x: d.at - half, y: 0, w: half * 2, h: WALL + 34 }
+        : d.side === "s" ? { x: d.at - half, y: tpl.h - WALL - 34, w: half * 2, h: WALL + 34 }
+        : d.side === "w" ? { x: 0, y: d.at - half, w: WALL + 34, h: half * 2 }
+        : { x: tpl.w - WALL - 34, y: d.at - half, w: WALL + 34, h: half * 2 };
+      const at = (p) => ({ x: p.x - 8, y: p.y - 8, w: 16, h: 16 });
+      for (const l of tpl.loot ?? []) assert.ok(!hit(zone, at(l.at)), `${name}: ${l.name} is in the ${d.side} doorway`);
+      for (const s of tpl.searchables ?? []) assert.ok(!hit(zone, at(s.at)), `${name}: ${s.name} is in the ${d.side} doorway`);
+    }
+  }
+});

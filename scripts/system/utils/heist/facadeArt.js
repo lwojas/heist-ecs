@@ -275,7 +275,9 @@ export function drawFacade(ctx, rect, def, doors, rnd) {
 // so perspective is one rule. Strip lights and posters are painted flat then
 // warped. The side walls start where the back wall's slanted edge does and
 // run down the room at that inset, so the two meet in one continuous line.
-export function drawBackWall(ctx, rect, light, rnd) {
+// `openings` are the x ranges of doors in the north wall ({ x, w } in world space): the wall face is cut away
+// there, so the doorway is open like a south door and the floor shows through.
+export function drawBackWall(ctx, rect, light, rnd, openings = []) {
   const { x, y, w, h: roomH } = rect;
   const { height: h, inset } = style.facade;
   const flat = canvas(w, h);
@@ -333,8 +335,45 @@ export function drawBackWall(ctx, rect, light, rnd) {
     ctx.lineWidth = style.outline;
     ctx.stroke();
   }
+  for (const o of openings) f.clearRect(o.x - x, 0, o.w, h);
   warpDown(ctx, flat, x, y, inset);
-  trapezoidEdge(ctx, x, y, w, h, inset);
+  if (!openings.length) {
+    trapezoidEdge(ctx, x, y, w, h, inset);
+    return;
+  }
+  // the same outline, left open at each doorway, with a jamb either side of it
+  const gaps = [...openings].sort((a, b) => a.x - b.x);
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = style.outline;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + inset, y + h);
+  ctx.moveTo(x + w, y);
+  ctx.lineTo(x + w - inset, y + h);
+  let from = x + inset;
+  for (const g of gaps) {
+    if (g.x - 1 > from) {
+      ctx.moveTo(from, y + h);
+      ctx.lineTo(g.x, y + h);
+    }
+    from = g.x + g.w;
+  }
+  if (x + w - inset > from) {
+    ctx.moveTo(from, y + h);
+    ctx.lineTo(x + w - inset, y + h);
+  }
+  ctx.stroke();
+  for (const g of gaps) {
+    ctx.beginPath();
+    ctx.moveTo(g.x, y);
+    ctx.lineTo(g.x, y + h);
+    ctx.moveTo(g.x + g.w, y);
+    ctx.lineTo(g.x + g.w, y + h);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; // the jambs' reveal
+    ctx.fillRect(g.x - 3, y, 3, h);
+    ctx.fillRect(g.x + g.w, y, 3, h);
+  }
 }
 
 // The strip lights' pool on the floor. Called after the room is dimmed, so the
