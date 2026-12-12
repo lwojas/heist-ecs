@@ -16,7 +16,8 @@ export const heistDefaults = {
     AimComponent: {},
     AppearanceComponent: { tags: ["dark_jacket", "jeans", "male"] },
     WalletComponent: {},
-    WantedComponent: {},
+    WantedComponent: {}, // the HUD view of the player's OffenderComponent
+    OffenderComponent: {},
     InteractorComponent: {},
     PrecisionComponent: {},
     KnowledgeComponent: {},
@@ -26,6 +27,7 @@ export const heistDefaults = {
     Position: { x: 0, y: 0 },
     SpriteComponent: { spriteKey: "pawn_customer", layer: "fg2" },
     ActorComponent: { role: "customer", faction: "civilian", name: "NPC", radius: 9 },
+    OffenderComponent: {},
     MoveComponent: { speed: 70, runMult: 1.9 },
     HealthComponent: { health: 40 },
     BodyComponent: {},

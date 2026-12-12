@@ -45,6 +45,8 @@ export class VehicleComponent {
     this.origin = data.origin ?? "baseline"; // baseline | station
     this.aim = null; // the point the current path was aimed at
     this.retargetAt = 0;
+    this.engagedUntil = -999; // as PoliceTaskComponent
+    this.witnessOf = null;
     this.keepChasing = false; // do not unload at the end of the path: the suspect is still driving
   }
 }

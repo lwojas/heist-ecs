@@ -1,10 +1,10 @@
-import { spawn, now, log, emit, getPlayer, entityManager } from "./world.js";
+import { spawn, now, log, emit, entityManager } from "./world.js";
 import { HeistEvents } from "../../../data/heist/HeistEvents.js";
 import { crimeLabels } from "../../../data/heist/Crimes.js";
-import { heatGain, wantedLevels, pressureConfig } from "../../../data/heist/Wanted.js";
+import { wantedLevels, pressureConfig } from "../../../data/heist/Wanted.js";
 import { dist } from "./geometry.js";
 import { establishmentAt } from "./perception.js";
-import { isAnonymous } from "./incidents.js";
+import { isAnonymous, foldsInto } from "./incidents.js";
 
 export function allReports() {
   return entityManager().world.filter((e) => e.hasComponent("CrimeReportComponent"));
@@ -18,16 +18,6 @@ export function levelForHeat(heat) {
   let level = 0;
   for (const row of wantedLevels) if (heat >= row.heat) level = row.level;
   return level;
-}
-
-export function addHeat(amount) {
-  const player = getPlayer();
-  const wanted = player?.getComponent("WantedComponent");
-  if (!wanted) return;
-  wanted.heat += amount;
-  const level = levelForHeat(wanted.heat);
-  if (level > wanted.level) log(`WANTED LEVEL ${level}`, "alert");
-  wanted.level = level;
 }
 
 const LEAD_TYPES = ["violence", "murder", "shooting", "body", "officer_down", "gunshot", "explosion"];
@@ -61,6 +51,8 @@ function addFactLeads(report, facts) {
     addLead(report, f.x, f.y, f.t, f.type);
     if (f.type === "body") countCasualty(report.knownBodies, f);
     if (f.type === "officer_down") countCasualty(report.knownOfficersDown, f);
+    // a death is known: this is a homicide from now on (the lead types above are the ones that mean one)
+    if (["body", "murder", "officer_down"].includes(f.type)) report.homicide = true;
   }
   // A caller outside rarely knows the building, but a body or shot at its walls points to it
   report.establishmentId ??= establishmentAt(report.leads[0]?.x ?? report.location.x, report.leads[0]?.y ?? report.location.y, pressureConfig.buildingMargin)?.id ?? null;
@@ -92,7 +84,10 @@ export function fileReport({ source, facts, establishmentId = null, location = n
   const sightings = facts.filter((f) => f.how === "saw" && f.perpId).sort((a, b) => b.t - a.t);
   const lastKnown = sightings[0] ? { x: sightings[0].x, y: sightings[0].y, t: sightings[0].t } : { ...where, t };
 
-  const existing = openReports().find((e) => {
+  // New evidence that fits a suspect police already have (same person, or close in place and time)
+  // joins their incident rather than opening another
+  const manhunt = openReports().find((e) => foldsInto(e.getComponent("CrimeReportComponent"), facts, where, t));
+  const existing = manhunt ?? openReports().find((e) => {
     const r = e.getComponent("CrimeReportComponent");
     // Evidence near the scene or near any known lead belongs to the same incident
     return (
@@ -118,7 +113,6 @@ export function fileReport({ source, facts, establishmentId = null, location = n
     // makes the units already working the incident more focused
     if (novel) {
       if (!radio) log(`${reporterName} updates the report: ${crimeLabels[worst.type] ?? worst.type}`, "police");
-      if (!radio && !isAnonymous(r)) addHeat(heatGain.perReinforcementReport);
     } else if (!radio) {
       r.corroborations++;
       r.urgency = Math.min(1, r.urgency + pressureConfig.urgencyPerCall);
@@ -156,7 +150,5 @@ export function fileReport({ source, facts, establishmentId = null, location = n
     "police",
   );
   emit(HeistEvents.REPORT_CREATED, { report: entity });
-  // A crime nobody can pin on the player does not heat them up
-  if (!isAnonymous(entity.getComponent("CrimeReportComponent"))) addHeat(heatGain.report);
   return entity;
 }

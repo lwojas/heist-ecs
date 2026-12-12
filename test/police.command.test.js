@@ -121,7 +121,7 @@ test("peaceful city: patrols already exist and keep moving, the station keeps it
   assert.ok(cars(world).every((c) => c.getComponent("VehicleComponent").patrol), "cars are still patrolling");
   assert.ok(cars(world).some((c, i) => dist(posOf(c), start[i]) > 150), "and they actually move");
   assert.ok(officers(world).every((o) => o.getComponent("PoliceTaskComponent").mode === "patrol"));
-  assert.equal(command(world).stats.free, baseline.patrolCars * baseline.officersPerCar + baseline.footPatrols + baseline.stationOfficers);
+  assert.equal(command(world).stats.free, baseline.patrolCars + baseline.footPatrols + baseline.stationOfficers, "2 cars and 4 officers on foot, all free");
 });
 
 // ---- Test 2 ----
@@ -133,8 +133,8 @@ test("normal robbery: the nearest patrol responds, the rest of the force carries
   const [r] = reports();
   assert.ok(r, "robbery reported");
   const assigned = assignedTo(world, r.id);
-  assert.ok(assigned >= 1 && assigned <= 3, `a small response (${assigned} officers)`);
-  assert.ok(command(world).stats.free >= policeConfig.coverage.minFreeOfficers, "baseline coverage kept");
+  assert.ok(assigned >= 1 && assigned <= 3, `a small response: one car and one officer (${assigned} officers)`);
+  assert.ok(command(world).stats.free >= 4, "the rest of the force is still free");
   assert.ok(officers(world).filter((o) => o.getComponent("PoliceTaskComponent").mode === "patrol").length >= 2, "other patrols untouched");
   assert.notEqual(command(world).state, "PEACEFUL");
 });
@@ -245,18 +245,17 @@ test("officer casualties escalate the incident, bring in the station and keep th
   hide(world);
   const r = incident(world);
   const team = waitOnScene(world, r);
-  const demandBefore = r.demand;
-  const carsBefore = station(world).cars;
+  const carsBefore = cars(world).length;
   for (const o of team) applyDamage(o, world.player, "head", 100);
   run(world, 30);
-  assert.ok(officersDown(r) >= team.length, "casualties recorded on the incident");
-  assert.ok(r.demand > demandBefore, `wants more officers (${demandBefore} -> ${r.demand})`);
-  assert.ok(station(world).cars < carsBefore || cars(world).some((c) => c.getComponent("VehicleComponent").origin === "station"), "the station sent reinforcements");
-  assert.ok(["ACTIVE_INCIDENT", "HIGH_ALERT"].includes(command(world).state), command(world).state);
-  assert.ok(["hunt", "pursue"].includes(r.posture), "survivors hunt rather than patrol on");
+  const manhunt = openReports().map((e) => e.getComponent("CrimeReportComponent")).find((x) => x.identified) ?? r;
+  assert.ok(officersDown(manhunt) >= team.length, "casualties recorded on the incident");
+  assert.ok(cars(world).length > carsBefore, `the station sent more cars (${carsBefore} -> ${cars(world).length})`);
+  assert.equal(command(world).state, "HIGH_ALERT");
+  assert.ok(["hunt", "pursue"].includes(manhunt.posture), "survivors hunt rather than patrol on");
   for (const o of officers(world)) {
-    const t = o.getComponent("PoliceTaskComponent");
-    if (t.reportId === r.id) assert.notEqual(t.mode, "patrol");
+    const task = o.getComponent("PoliceTaskComponent");
+    if (task.reportId === manhunt.id) assert.notEqual(task.mode, "patrol", "whoever is on it does not carry on patrolling");
   }
 });
 
@@ -300,24 +299,25 @@ test("bomb with casualties: the incident escalates, more police arrive from the 
   assert.ok(dead.length >= 3, `the blast killed people (${dead.length})`);
   run(world, 20);
   const [r] = reports();
-  const early = r.demand;
-  const stationAtStart = station(world).cars;
   let posture = new Set();
-  let stationSent = false;
-  let peakDemand = 0;
+  const states = new Set();
   let peakAssigned = 0;
   for (let i = 0; i < 100 / DT; i++) {
     world.step(DT);
     posture.add(r.posture);
-    if (station(world).cars < stationAtStart || cars(world).some((c) => c.getComponent("VehicleComponent").origin === "station")) stationSent = true;
-    peakDemand = Math.max(peakDemand, r.demand);
+    states.add(command(world).state);
     if (i % 15 === 0) peakAssigned = Math.max(peakAssigned, assignedTo(world, r.id));
   }
   assert.ok(r.knownBodies.length >= 2, `casualties were found and reported (${r.knownBodies.length})`);
-  assert.ok(peakDemand >= early && peakDemand >= 4, `heavy demand (${peakDemand})`);
-  assert.ok(["ACTIVE_INCIDENT", "HIGH_ALERT"].includes(command(world).state), command(world).state);
-  assert.ok(stationSent, "reinforcements left the station");
-  assert.ok(peakAssigned >= 3, `police concentrated on the scene (${peakAssigned})`);
+  assert.equal(r.homicide, true, "deaths make it a homicide");
+  assert.ok(states.has("ACTIVE_INCIDENT") || states.has("HIGH_ALERT"), `command treated it as a serious incident (${[...states]})`);
+  assert.ok(peakAssigned >= 5, `both cars and two officers on foot concentrated on the scene (${peakAssigned} officers)`);
+  // the investigation ends: one more patrol car is sent out from the station
+  r.searchedOut = true;
+  r.searchedAt = world.clock.now;
+  run(world, 12);
+  assert.equal(cars(world).length, 2 + command(world).extraCars, "the extra cars the rules call for are out");
+  assert.ok(command(world).extraCars >= 1, "at least one more car on patrol once it was investigated");
   assert.equal(r.identified, false);
   assert.ok(!posture.has("pursue") && !posture.has("hunt"), "no pursuit of an unknown suspect");
 });

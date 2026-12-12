@@ -1,6 +1,6 @@
 import { policeConfig } from "../../../data/heist/Police.js";
 import { nav, log, trace } from "./world.js";
-import { clamp } from "./geometry.js";
+import { dist } from "./geometry.js";
 
 // An incident is a CrimeReportComponent. These helpers answer the questions
 // police command asks of it. Nothing here reads the player: intel arrives only
@@ -23,30 +23,71 @@ export function knowledgeState(report, t) {
 
 export const officersDown = (report) => Math.max(report.downedOfficerIds.length, report.knownOfficersDown.length);
 
-// A report about a body is already about that body: only further casualties escalate it
-export const casualties = (report) => Math.max(0, report.knownBodies.length - (report.crimeType === "body" || report.crimeType === "murder" ? 1 : 0));
-
-export function incidentScore(report) {
-  const d = cfg.demand;
+// How dangerous an incident is, from what is known about it and (if police know who it is) about
+// the suspect's record. It never depends on who the suspect is, only on what they have done.
+export function threatOf(report, suspect = null) {
+  const w = cfg.threat;
+  const off = suspect?.getComponent("OffenderComponent");
   return (
-    report.severity +
-    d.casualtyWeight * Math.min(casualties(report), d.casualtyCap) +
-    d.officerDownWeight * officersDown(report) +
-    (report.identified ? d.identifiedWeight : 0) +
-    d.urgencyWeight * report.urgency +
-    (incidentType(report).scoreBonus ?? 0)
+    w.base +
+    (report.homicide ? w.homicide : 0) +
+    (report.identified ? w.identified : 0) +
+    (report.dangerous ? w.dangerous : 0) +
+    officersDown(report) * w.perOfficerDown +
+    (off ? off.kills * w.perKill + off.policeKills * w.perPoliceKill : 0)
   );
 }
 
-// 0 routine, 1 significant, 2 major
-export function escalationLevel(report) {
-  const score = incidentScore(report);
-  return score >= cfg.demand.highAlertScore ? 2 : score >= cfg.demand.activeScore ? 1 : 0;
+// The plan for a threat: how many cars and officers on foot ("rest" = every uncommitted unit)
+export const tierFor = (threat) => cfg.tiers.find((t) => threat >= t.minThreat) ?? cfg.tiers[cfg.tiers.length - 1];
+export const planFor = (report, suspect = null) => {
+  const { cars, foot } = tierFor(threatOf(report, suspect));
+  return { cars: cars === "rest" ? Infinity : cars, foot: foot === "rest" ? Infinity : foot };
+};
+
+// Does new evidence belong to an incident that already has a suspect? Yes if it names the same
+// person, or is close to where they were last seen and recent enough to be the same spree.
+export function foldsInto(report, facts, where, t) {
+  if (report.status !== "open" || !report.identified) return false;
+  if (facts.some((f) => f.perpId && f.perpId === report.suspectId)) return true;
+  const last = report.lastKnown ?? report.location;
+  return !!last && dist(last.x, last.y, where.x, where.y) < cfg.merge.radius && t - lastLeadAt(report) < cfg.merge.seconds;
 }
 
-export function baseDemand(report) {
-  const d = cfg.demand;
-  return clamp(Math.round(incidentScore(report) * d.perScore), d.min, d.max);
+// A word for logs and the command state; the response itself comes from the threat
+export const incidentClass = (report) => (report.identified ? "manhunt" : report.homicide ? "homicide" : "disturbance");
+
+const tagsInCommon = (a, b) => a.filter((tag) => b.includes(tag)).length;
+
+// How quickly police recognise `actor` as the person they want, in identifications per second, and
+// which incident that belongs to. It works on any actor: what matters is whether they are armed,
+// in the vehicle police were told about, match the description, or are where a known suspect was last seen.
+// Standing near a crime scene is not a reason.
+export function recognitionRate(reports, actor, t) {
+  const r = cfg.recognition;
+  const appearance = actor.getComponent("AppearanceComponent");
+  const at = actor.getComponent("Position");
+  const holder = actor.getComponent("WeaponHolderComponent");
+  const body = actor.getComponent("BodyComponent");
+  const raised = !!holder?.raised && !!holder.weaponId;
+  const recentlyShot = !!body && !!holder && t - body.lastCombatAt < 4 && holder.raisedUntil > t - 4;
+  let best = { rate: 0, report: null };
+  const consider = (seconds, report) => {
+    if (1 / seconds > best.rate) best = { rate: 1 / seconds, report };
+  };
+  const open = reports.filter((x) => x.status === "open");
+  const newest = open.reduce((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), null);
+  if (raised || recentlyShot) consider(r.armedSeconds, open.find((x) => x.suspectId === actor.id) ?? newest);
+  for (const rep of open) {
+    if (appearance?.vehicleId && (rep.vehicleId === appearance.vehicleId || rep.track?.vehicleId === appearance.vehicleId)) consider(r.vehicleSeconds, rep);
+    const common = tagsInCommon(rep.suspectTags, appearance?.tags ?? []);
+    if (common >= r.minDescriptionTags) consider(r.descriptionSeconds / (common >= 3 ? 1.5 : 1), rep);
+    if (rep.suspectId === actor.id && trackConfidence(rep, t) >= cfg.track.minConfidence) {
+      const guess = predictPosition(rep, t);
+      if (guess && Math.hypot(guess.x - at.x, guess.y - at.y) < r.trackRadius) consider(r.trackSeconds, rep);
+    }
+  }
+  return best;
 }
 
 // The freshest moment police learned anything about this incident
@@ -113,11 +154,11 @@ export function predictPosition(report, t, extraSeconds = 0) {
   return { x: tr.x + ux * reach, y: tr.y + uy * reach };
 }
 
-export function closeIncident(report, t, reason = "no leads on the suspect") {
+export function closeIncident(report, t, reason = "no leads on the suspect", { silent = false } = {}) {
   if (report.status === "closed") return;
   report.status = "closed";
   report.phase = "resolved";
   report.closedAt = t;
   trace(`${report.id}: resolved (${reason})`);
-  log(`Police stand down: ${reason}`, "police");
+  if (!silent) log(`Police stand down: ${reason}`, "police");
 }

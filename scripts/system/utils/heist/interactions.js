@@ -48,23 +48,26 @@ function attentiveStaff(player, establishmentId) {
   return null;
 }
 
-function takeLoot(player, target) {
+// Anyone can take loot: the player, or a civilian who steals. Only the crime is recorded; what police
+// do about it depends on what they see.
+function takeLoot(actor, target) {
   const loot = target.getComponent("LootComponent");
   const inter = target.getComponent("InteractableComponent");
   if (loot.taken) return;
   loot.taken = true;
   inter.enabled = false;
-  player.getComponent("WalletComponent").cash += loot.amount;
+  const wallet = actor.getComponent("WalletComponent");
+  if (wallet) wallet.cash += loot.amount;
   const tp = target.getComponent("Position");
   log(`Took $${loot.amount.toLocaleString("en-US")} from ${loot.name}`, "good");
-  if (loot.noise) emit(HeistEvents.NOISE, { x: tp.x, y: tp.y, loudness: loot.noise, kind: "glass", sourceId: player.id });
+  if (loot.noise) emit(HeistEvents.NOISE, { x: tp.x, y: tp.y, loudness: loot.noise, kind: "glass", sourceId: actor.id });
 
   const staffPresent = loot.guard !== "none";
   emit(HeistEvents.CRIME, {
     type: staffPresent ? "robbery" : "burglary",
     x: tp.x,
     y: tp.y,
-    perpetratorId: player.id,
+    perpetratorId: actor.id,
     victimId: null,
     establishmentId: loot.establishmentId,
     severity: staffPresent ? 1 : 0.7,

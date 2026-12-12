@@ -18,8 +18,8 @@ const pool = () => [
   { template: "petrol_station", weight: 0.5 },
   { template: "jewellery_store", weight: 0.4 },
 ];
-// Police presence is per map: a bigger city needs more patrols and a bigger pool
-const police = (k) => ({ baseline: { patrolCars: 2 * k, footPatrols: 3 * k, stationOfficers: 2 }, stationCars: 4 + 2 * k });
+// Police presence: 2 patrol cars and 4 officers on foot, with 6 more cars at the station (8 in all, the most the force fields)
+const police = () => ({ baseline: { patrolCars: 2, footPatrols: 4, stationOfficers: 0 }, stationCars: 6 });
 
 // The designed city. Coordinates are in cells (CELL px each); change MAP_SCALE (or CELL) to resize the map.
 // The three tiers: ring road (automatic), arterials (120px, long straight routes with choices at every
@@ -62,13 +62,13 @@ const designedDowntown = {
     { id: "petrol", template: "petrol_station", district: "mixed" },
   ],
   station: { at: [14.5, 12] },
-  police: police(MAP_SCALE),
+  police: police(),
 };
 
 export const mapSpecs = {
   downtown: designedDowntown,
   // An even grid
-  uptown: { id: "uptown", seed: 23, size: scaled(MAP_SCALE), roads: { pattern: "grid", ring: true }, required, pool: pool(), station: { at: [0.5, 0.5] }, police: police(MAP_SCALE) },
+  uptown: { id: "uptown", seed: 23, size: scaled(MAP_SCALE), roads: { pattern: "grid", ring: true }, required, pool: pool(), station: { at: [0.5, 0.5] }, police: police() },
   // A main street with side streets off it
-  docks: { id: "docks", seed: 37, size: scaled(MAP_SCALE), roads: { pattern: "spine", ring: true }, required, pool: pool(), station: { at: [0.75, 0.4] }, police: police(MAP_SCALE) },
+  docks: { id: "docks", seed: 37, size: scaled(MAP_SCALE), roads: { pattern: "spine", ring: true }, required, pool: pool(), station: { at: [0.75, 0.4] }, police: police() },
 };

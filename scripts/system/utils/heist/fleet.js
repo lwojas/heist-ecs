@@ -1,7 +1,7 @@
 import { policeConfig } from "../../../data/heist/Police.js";
 import { weapons } from "../../../data/heist/Weapons.js";
 import { nav, svc, spawn, entityManager } from "./world.js";
-import { dist } from "./geometry.js";
+import { dist, angleDiff, angleTo } from "./geometry.js";
 import { random } from "./rng.js";
 import { roadRoute, patrolPoints } from "./roadGraph.js";
 
@@ -121,3 +121,16 @@ export function spawnPoliceCar({ x, y, angle, officers, weapon, speed = 1, origi
 
 let unitCounter = 0;
 export const nextUnitNumber = () => ++unitCounter;
+
+// What the crew of a car can see: all round close up, and ahead and to the sides further out.
+// Cars carry their officers as cargo, not as entities, so this stands in for their eyes.
+export function carCanSee(car, x, y) {
+  const v = car.getComponent("VehicleComponent");
+  if (!v || v.kind !== "police" || v.disabled || !v.cargo.length) return false;
+  const pos = car.getComponent("Position");
+  const d = dist(pos.x, pos.y, x, y);
+  const w = policeConfig.witness;
+  if (d > w.carSightRange) return false;
+  if (d > 120 && Math.abs(angleDiff(v.angle, angleTo(pos.x, pos.y, x, y))) > w.carFov / 2) return false;
+  return nav().lineClear(pos.x, pos.y, x, y);
+}

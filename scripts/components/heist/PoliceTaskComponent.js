@@ -23,7 +23,10 @@ export class PoliceTaskComponent {
     this.home = data.home ?? null; // { x, y } beat or station spot to return to
     this.origin = data.origin ?? "baseline"; // baseline | station (reinforcement, returns to be restocked)
     this.spec = data.spec ?? null; // the cargo entry this officer came from, so they can board again
-    this.role = null; // chase | intercept | search while the team hunts
+    this.role = null;
+    this.engagedUntil = -999; // in contact with a suspect until this time: not to be reassigned mid-fight
+    this.witnessOf = null; // the incident this officer saw happen (the director puts them on it)
+    this.standSince = null; // when this officer started walking back after being released // chase | intercept | search while the team hunts
     this.patrolWaitUntil = 0;
   }
 }

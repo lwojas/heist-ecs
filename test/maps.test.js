@@ -162,7 +162,7 @@ test("on the big default map a report far from the station is answered by the ne
   const world = createHeistWorld({ headless: true, seed: 9 });
   assert.equal(world.layout.width, 4800);
   const foot = world.entityManager.world.filter((e) => e.hasComponent("PoliceTaskComponent")).length;
-  assert.equal(foot, 3 * MAP_SCALE + 2, "baseline foot presence scales with the map");
+  assert.equal(foot, 4, "4 officers on foot on every map");
   const shop = world.layout.establishments.find((e) => e.id === "corner_store");
   fileReport({
     source: "witness",

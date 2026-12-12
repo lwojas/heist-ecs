@@ -10,13 +10,17 @@ export const wantedLevels = [
   { level: 4, heat: 125, officers: 3, weapon: "smg", speed: 1.45, searchRadius: 480, shoot: true },
 ];
 
-export const heatGain = {
-  report: 20,
-  identified: 15,
-  shotAtPolice: 25,
-  killedCivilian: 20,
-  killedPolice: 45,
-  perReinforcementReport: 6,
+// Heat an offence adds to whoever committed it. Anything a person can do wrong is here, so a
+// civilian who robs a shop is wanted in exactly the way the player is.
+export const offenceHeat = {
+  robbery: 20,
+  burglary: 12,
+  theft_vehicle: 10,
+  violence: 8,
+  shooting: 8,
+  murder: 20,
+  armed_person: 0,
+  policeVictim: 25, // extra when the victim was an officer (killing one adds the murder heat too)
 };
 
 // Pressure after carnage: how fast replacement squads follow it and how widely they search.
@@ -29,7 +33,6 @@ export const pressureConfig = {
   noveltyDistance: 90, // a call about evidence this close to what police already know adds nothing new
   urgencyPerCall: 0.34, // each corroborating call raises the report's urgency (0..1) instead of the wanted level
   urgentSkipQuestioningAt: 0.5, // at this urgency units stop interviewing and go straight for the area
-  urgentSuspicion: 1.2, // extra identification suspicion near the scene at full urgency
   urgentWaitScale: 0.5, // search points are checked this much faster at full urgency
   buildingMargin: 70, // a lead this close to a building's walls counts as being at that building
   trailAhead: [0.8, 1.4], // search points projected along the carnage trail, in multiples of the radius
@@ -39,6 +42,4 @@ export const pressureConfig = {
 export const wantedConfig = {
   heatDecayPerSecond: 2.2, // while no officer has seen the player
   decayDelay: 18, // seconds unseen before heat starts to drain
-  identifyRange: 330,
-  identifySeconds: 2.2, // at point-blank with a matching description
   };

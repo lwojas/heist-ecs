@@ -1,23 +1,20 @@
 import { System } from "../System.js";
-import { ServiceLocator } from "../../services/ServiceLocator.js";
-import { HeistEvents } from "../../data/heist/HeistEvents.js";
-import { wantedLevels, wantedConfig, heatGain, pressureConfig } from "../../data/heist/Wanted.js";
+import { wantedLevels, pressureConfig } from "../../data/heist/Wanted.js";
 import { policeConfig } from "../../data/heist/Police.js";
 import { weapons } from "../../data/heist/Weapons.js";
-import { now, getPlayer, isAlive, nav, log, despawn, entityManager, svc, trace } from "../utils/heist/world.js";
-import { canSeePoint, isDodgy, addFact, describeAppearance } from "../utils/heist/perception.js";
+import { now, isAlive, nav, log, despawn, entityManager, svc, trace } from "../utils/heist/world.js";
+import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
-import { addHeat, levelForHeat, openReports, allReports, addLead, pressurePoint, fileReport } from "../utils/heist/reports.js";
-import { isAnonymous, trackSuspect, predictPosition } from "../utils/heist/incidents.js";
+import { levelForHeat, allReports, addLead, pressurePoint } from "../utils/heist/reports.js";
+import { predictPosition } from "../utils/heist/incidents.js";
 import { standDownCar } from "../utils/heist/fleet.js";
-import { dist, angleTo, clamp, rectContains } from "../utils/heist/geometry.js";
+import { dist, angleTo, rectContains } from "../utils/heist/geometry.js";
 import { random, randRange } from "../utils/heist/rng.js";
 
 const WITNESS_CALL_RANGE = 220; // officers can call a witness to a halt from this far
 const WITNESS_CHASE_SECONDS = 12; // give up on a witness who can't be reached
 
-const RADIO_TYPES = ["body", "officer_down", "explosion", "murder", "shooting", "violence"];
-
+const STAND_DOWN_GIVE_UP = 40; // seconds a returning officer tries before resuming patrol where they are
 const EDGE_MARGIN = 60; // search points keep this far from the map border
 const CONTACT_MEMORY = 1.5; // seconds after the last sighting that the team still counts as in contact
 
@@ -27,10 +24,6 @@ const MODE_LABELS = {
   question: "QUESTIONING WITNESS",
   stand_down: "RETURNING TO VEHICLE",
 };
-
-export function descriptionMatches(suspectTags, playerTags) {
-  return suspectTags.some((tag) => playerTags.includes(tag));
-}
 
 // One authority for state: the *team posture* on the crime report
 // (scene | hunt | pursue | stand_down). Only setPosture() changes it, driven by
@@ -60,58 +53,18 @@ export class PoliceSystem extends System {
       "AimComponent",
     ]);
     this.witnessTimer = 0;
-    // Officers radio in when a colleague is shot or killed: that is a lead and a hostile contact
-    const events = ServiceLocator.resolve("game", "EventSystem");
-    events.on(HeistEvents.KILLED, (ev) => this.onOfficerAttacked(ev.targetId, ev.shooterId, "officer_down"));
-    events.on(HeistEvents.HIT, (ev) => this.onOfficerAttacked(ev.targetId, ev.shooterId, "officer_hit"));
-  }
-
-  onOfficerAttacked(victimId, shooterId, kind) {
-    const victim = entityManager().getEntityById(victimId);
-    if (victim?.getComponent("ActorComponent")?.faction !== "police") return;
-    const shooter = shooterId ? entityManager().getEntityById(shooterId) : null;
-    if (shooter?.getComponent("ActorComponent")?.faction !== "player") return;
-    const p = victim.getComponent("Position");
-    const t = now();
-    let report = entityManager().getEntityById(victim.getComponent("PoliceTaskComponent")?.reportId)?.getComponent("CrimeReportComponent");
-    // A patrol officer shot with no incident yet: the radio call opens one
-    if (!report) {
-      const filed = fileReport({
-        source: "radio",
-        facts: [{ type: "officer_down", how: "saw", x: p.x, y: p.y, t, perpId: null, tags: [], severity: 0.95 }],
-        reporterName: victim.getComponent("ActorComponent").name,
-      });
-      report = filed.getComponent("CrimeReportComponent");
-    }
-    addLead(report, p.x, p.y, t, kind);
-    if (!report.downedOfficerIds.includes(victimId)) report.downedOfficerIds.push(victimId);
-    report.hostileAt = t;
-    report.updatedAt = t;
   }
 
   update(dt) {
-    const player = getPlayer();
-    if (!player) return;
-    const wanted = player.getComponent("WantedComponent");
     const t = now();
-    let seenByAny = false;
-    let anyIdentified = false;
-
     this.updatePostures(t);
     for (const officer of [...this.entities]) {
-      const task = officer.getComponent("PoliceTaskComponent");
-      const knowledge = officer.getComponent("KnowledgeComponent");
       if (!isAlive(officer)) continue;
-      const seen = this.updateOfficer(officer, task, knowledge, player, wanted, dt, t);
-      if (seen) seenByAny = true;
-      if (task.identified) anyIdentified = true;
+      const task = officer.getComponent("PoliceTaskComponent");
+      this.updateOfficer(officer, task, dt, t);
       const label = officer.getComponent("LabelComponent");
       if (label) label.text = task.label;
     }
-
-    wanted.unseenFor = seenByAny ? 0 : wanted.unseenFor + dt;
-    if (!anyIdentified) wanted.identified = false;
-    this.updateHeat(wanted, dt, t);
   }
 
   // Team posture: the only place that decides how a whole incident is being handled
@@ -126,6 +79,7 @@ export class PoliceSystem extends System {
     for (const e of allReports()) {
       const report = e.getComponent("CrimeReportComponent");
       const officers = groups.get(report.id) ?? [];
+      if (report.mergedInto) continue; // the director is moving its units onto the incident it became part of
       if (report.status === "open" || officers.length) this.updatePosture(report, officers, t);
     }
   }
@@ -157,7 +111,7 @@ export class PoliceSystem extends System {
       case "hunt":
         if (knownSuspect) this.setPosture(report, "pursue", t);
         else if (t - Math.max(report.postureSince, report.hostileAt, report.lastContactAt) > this.huntSeconds(report)) {
-          report.identified = false;
+          report.suspectId = null;
           this.setPosture(report, "scene", t);
         } else if (officers.length) this.assignRoles(report, officers, t);
         break;
@@ -214,7 +168,6 @@ export class PoliceSystem extends System {
         if (task.mode === "hunt" || task.mode === "pursue" || task.mode === "stand_down") {
           task.mode = "search";
           task.target = null;
-          task.identified = false;
           task.ident = Math.min(task.ident, 0.2);
         }
         break;
@@ -226,7 +179,6 @@ export class PoliceSystem extends System {
           task.target = null;
           task.action = null;
           if (report.posture === "pursue") {
-            task.identified = true; // the radio call identifies the suspect for the whole team
             task.pursueStart = t;
           }
         }
@@ -234,58 +186,30 @@ export class PoliceSystem extends System {
     }
   }
 
-  updateHeat(wanted, dt, t) {
-    const reports = openReports();
-    const floor = reports.length ? wantedLevels[1].heat : 0;
-    if (wanted.unseenFor > wantedConfig.decayDelay && wanted.heat > floor) {
-      wanted.heat = Math.max(floor, wanted.heat - wantedConfig.heatDecayPerSecond * dt);
-    }
-    const level = levelForHeat(wanted.heat);
-    if (wanted.level > 0 && level === 0) log("You lost them. Wanted level cleared.", "good");
-    wanted.level = level;
-  }
-
-  updateOfficer(o, task, knowledge, player, wanted, dt, t) {
+  // What one officer does this tick. Whoever they are after is the suspect of their incident; this
+  // never looks at any particular entity.
+  updateOfficer(o, task, dt, t) {
     const pos = o.getComponent("Position");
     const holder = o.getComponent("WeaponHolderComponent");
     const aim = o.getComponent("AimComponent");
-    const reportEntity = task.reportId ? entityManager().getEntityById(task.reportId) : null;
-    let report = reportEntity?.getComponent("CrimeReportComponent") ?? null;
-    const pp = player.getComponent("Position");
-    const pBody = player.getComponent("BodyComponent");
-    const pHolder = player.getComponent("WeaponHolderComponent");
-    const playerAlive = isAlive(player);
+    let report = task.reportId ? entityManager().getEntityById(task.reportId)?.getComponent("CrimeReportComponent") ?? null : null;
+    if (report?.mergedInto) report = null; // the director is moving them onto the incident it became part of
+    const suspect = report?.suspectId ? entityManager().getEntityById(report.suspectId) : null;
     aim.wantsFire = false;
     holder.raised = false;
 
-    const sees = playerAlive && canSeePoint(o, pp.x, pp.y);
-    const raised = pHolder.raised && !!pHolder.weaponId;
-    const recentlyShot = t - pBody.lastCombatAt < 4 && pHolder.raisedUntil > t - 4;
-
-    // A patrolling officer files what they see themselves, and takes the job
-    if (!report && task.mode === "patrol") {
-      report = this.patrolReport(o, task, knowledge, player, sees, raised, recentlyShot, pos, t);
-    }
-
-    if (sees) {
-      task.lastSeenPlayerAt = t;
-      knowledge.lastSeen.player = { x: pp.x, y: pp.y, t };
-      wanted.lastSeenAt = t;
-      wanted.unseenFor = 0;
-      this.identify(o, task, report, player, wanted, dt, dist(pos.x, pos.y, pp.x, pp.y), raised, recentlyShot, t);
-    } else {
-      task.ident = Math.max(0, task.ident - 0.12 * dt);
-    }
+    const alive = !!suspect && isAlive(suspect);
+    const sp = alive ? suspect.getComponent("Position") : null;
+    const sHolder = alive ? suspect.getComponent("WeaponHolderComponent") : null;
+    const sBody = alive ? suspect.getComponent("BodyComponent") : null;
+    const sees = alive && canSeePoint(o, sp.x, sp.y);
+    const raised = !!sHolder?.raised && !!sHolder.weaponId;
+    const recentlyShot = !!sBody && !!sHolder && t - sBody.lastCombatAt < 4 && sHolder.raisedUntil > t - 4;
     if (report) {
       if (sees) report.lastContactAt = t;
-      // Radio update: once the suspect is identified, every sighting refreshes the shared track
-      if (sees && report.identified) {
-        trackSuspect(report, { x: pp.x, y: pp.y, vehicleId: player.getComponent("AppearanceComponent")?.vehicleId ?? null }, t);
-      }
       this.conform(task, report, t);
-      this.radioIn(o, knowledge, report, t);
     } else if (task.mode !== "stand_down" && task.mode !== "patrol") {
-      task.mode = "stand_down"; // the report is gone
+      task.mode = "stand_down"; // the incident is gone
     }
 
     switch (task.mode) {
@@ -299,7 +223,7 @@ export class PoliceSystem extends System {
         this.question(o, task, report, pos, dt, t);
         break;
       case "pursue":
-        this.pursue(o, task, report, player, pos, holder, aim, wanted, sees, raised, recentlyShot, t);
+        this.pursue(o, task, report, suspect, pos, holder, aim, sees, raised, recentlyShot, t);
         break;
       case "hunt":
         this.hunt(o, task, report, pos, holder, dt, t);
@@ -314,36 +238,6 @@ export class PoliceSystem extends System {
     // Question, hunt and pursue set their own labels
     if (MODE_LABELS[task.mode] && task.mode !== "question") task.label = MODE_LABELS[task.mode];
     return sees;
-  }
-
-  identify(o, task, report, player, wanted, dt, d, raised, recentlyShot, t) {
-    const appearance = player.getComponent("AppearanceComponent");
-    let suspicion = 0;
-    const matches = report && descriptionMatches(report.suspectTags, appearance.tags);
-    const vehicleMatch = report?.vehicleId && report.vehicleId === appearance.vehicleId;
-    if (raised || recentlyShot) suspicion = 3;
-    else if (vehicleMatch) suspicion = 1.5;
-    else if (matches) suspicion = 1;
-    else if (report && report.status === "open" && !isAnonymous(report)) {
-      const near = pressurePoint(report);
-      // Several callers about the same scene mean the suspect is likely still around it
-      const reach = report.searchRadius * (1 + report.urgency);
-      if (near && dist(near.x, near.y, player.getComponent("Position").x, player.getComponent("Position").y) < reach) {
-        suspicion = 0.35 + report.urgency * pressureConfig.urgentSuspicion;
-      }
-    }
-    if (report?.identified) suspicion *= 2;
-    const closeness = clamp(1 - d / wantedConfig.identifyRange, 0, 1);
-    task.ident += (suspicion * closeness * dt) / wantedConfig.identifySeconds;
-    if (!task.identified && task.ident >= 1) {
-      task.identified = true;
-      if (!wanted.identified) {
-        wanted.identified = true;
-        addHeat(heatGain.identified);
-        log(`${o.getComponent("ActorComponent").name} identified you!`, "alert");
-      }
-      if (report) report.identified = true;
-    }
   }
 
   investigate(o, task, report, pos) {
@@ -532,8 +426,6 @@ export class PoliceSystem extends System {
       }
       f.reported = true;
     }
-    const seen = knowledge.lastSeen.player;
-    if (seen && (!report.lastKnown || seen.t > report.lastKnown.t)) report.lastKnown = { ...seen };
     report.updatedAt = t;
     const actor = witness.getComponent("ActorComponent");
     log(
@@ -618,18 +510,16 @@ export class PoliceSystem extends System {
     report.searchedOut = false;
   }
 
-  pursue(o, task, report, player, pos, holder, aim, wanted, sees, raised, recentlyShot, t) {
+  pursue(o, task, report, suspect, pos, holder, aim, sees, raised, recentlyShot, t) {
     // Without line of sight an officer works from the radio's last known position,
-    // never the player's real one
-    const pp = sees
-      ? player.getComponent("Position")
-      : (report?.track ? predictPosition(report, t) : report?.lastKnown) ?? o.getComponent("KnowledgeComponent").lastSeen.player;
+    // never the suspect's real one
+    const pp = sees ? suspect.getComponent("Position") : report?.track ? predictPosition(report, t) : report?.lastKnown;
     if (!pp) {
       stopMoving(o);
       return;
     }
-    const cfg = wantedLevels[Math.min(Math.max(1, wanted.level), wantedLevels.length - 1)];
-    const shootAllowed = cfg.shoot || raised || recentlyShot;
+    // They shoot when the suspect is dangerous (has killed, shot at police or been seen armed), not because of a heat number
+    const shootAllowed = report?.dangerous || raised || recentlyShot;
     const d = dist(pos.x, pos.y, pp.x, pp.y);
     faceToward(o, pp.x, pp.y);
     if (shootAllowed && holder.weaponId) {
@@ -673,7 +563,7 @@ export class PoliceSystem extends System {
     // Without a heading there is no route to cut off: the second officer just searches too
     const intercept = task.role === "intercept" && heading != null;
     const target = intercept ? this.along(anchor, heading, h.interceptDistance) : anchor;
-    holder.raised = report.hostileAt > 0 || !!tracked;
+    holder.raised = report.hostileAt > -1 || !!tracked;
     // A target that has really moved restarts the approach
     if (!task.huntFor || dist(task.huntFor.x, task.huntFor.y, target.x, target.y) > 80) {
       task.huntFor = { x: target.x, y: target.y };
@@ -698,8 +588,8 @@ export class PoliceSystem extends System {
     if (atGoal && !task.sweepWaitUntil) task.sweepWaitUntil = t + 1.5;
     const waiting = atGoal && t < task.sweepWaitUntil;
     if (!sg || t > task.sweepAt || (atGoal && !waiting)) {
-      const level = getPlayer()?.getComponent("WantedComponent")?.level ?? 1;
-      const cfg = wantedLevels[Math.min(Math.max(1, level), wantedLevels.length - 1)];
+      const heat = (report.suspectId && entityManager().getEntityById(report.suspectId)?.getComponent("OffenderComponent")?.heat) || 0;
+      const cfg = wantedLevels[Math.min(Math.max(1, levelForHeat(heat)), wantedLevels.length - 1)];
       const grown = tracked ? Math.min(pressureConfig.maxSearchGrowth, (t - report.track.t) * pressureConfig.searchGrowthPerSecond) : 0;
       const maxR = intercept ? 120 : Math.max(150, cfg.searchRadius * pressureConfig.sweepRadiusFactor) + grown;
       // Knowing the heading narrows the search to where the suspect was going
@@ -749,49 +639,19 @@ export class PoliceSystem extends System {
     task.target.asked = true;
   }
 
-  // What a patrolling officer witnesses becomes a report of their own, and they take the job.
-  // They can recognise an armed or shooting player on sight; that is all they know.
-  patrolReport(o, task, knowledge, player, sees, raised, recentlyShot, pos, t) {
-    const pp = player.getComponent("Position");
-    if (sees && (raised || recentlyShot)) {
-      addFact(knowledge, {
-        type: raised ? "armed_person" : "shooting",
-        how: "saw",
-        x: pp.x,
-        y: pp.y,
-        t,
-        perpId: player.id,
-        tags: describeAppearance(player, dist(pos.x, pos.y, pp.x, pp.y)),
-        weaponId: player.getComponent("WeaponHolderComponent").weaponId,
-        vehicleId: player.getComponent("AppearanceComponent")?.vehicleId ?? null,
-      });
-    }
-    const colleaguesShot = knowledge.lastHeardShot?.byPolice ? knowledge.lastHeardShot.factId : null;
-    const facts = knowledge.facts.filter((f) => !f.reported && f.id !== colleaguesShot);
-    if (!facts.length) return null;
-    const entity = fileReport({ source: "radio", facts, reporterName: o.getComponent("ActorComponent").name });
-    facts.forEach((f) => (f.reported = true));
-    const report = entity.getComponent("CrimeReportComponent");
-    task.reportId = report.id;
-    task.mode = "investigate";
-    task.target = null;
-    report.unitsSent++;
-    return report;
-  }
-
-  // Officers on an incident radio in what they find (bodies, downed colleagues, what they saw)
-  radioIn(o, knowledge, report, t) {
-    const facts = knowledge.facts.filter((f) => !f.reported && RADIO_TYPES.includes(f.type));
-    if (!facts.length) return;
-    fileReport({ source: "radio", facts, reporterName: o.getComponent("ActorComponent").name });
-    facts.forEach((f) => (f.reported = true));
-    void report;
-    void t;
-  }
-
   // Released or stood down: back into the car if there is one, else back to the beat
   standDown(o, task, pos) {
     task.label = "RETURNING TO VEHICLE";
+    // Nobody is left walking back forever: stuck behind a parked car, they just resume patrol where they stand
+    task.standSince ??= now();
+    if (now() - task.standSince > STAND_DOWN_GIVE_UP && !task.carId) {
+      task.standSince = null;
+      task.reportId = null;
+      task.target = null;
+      task.home = { x: pos.x, y: pos.y, radius: task.home?.radius ?? 120 };
+      task.mode = "patrol";
+      return;
+    }
     const car = task.carId ? entityManager().getEntityById(task.carId) : null;
     const v = car?.getComponent("VehicleComponent");
     if (car && v && !v.disabled) {
@@ -807,6 +667,7 @@ export class PoliceSystem extends System {
     task.reportId = null;
     task.target = null;
     task.carId = null;
+    task.standSince = null;
     task.mode = "patrol";
   }
 

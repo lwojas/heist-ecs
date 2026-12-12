@@ -149,18 +149,29 @@ Officers with line of sight fire in bursts from a standoff distance (about 45% o
 
 `hunt` reads its target from `pressurePoint(report)` every frame, the freshest of the last sighting and any lead, so one radio update moves everyone. Each officer approaches their own spot around the target, then sweeps to random points (commit until reached, wait 1.5s, 10s timeout). Officers push apart gently (`PathFollowSystem.separatePolice`) so they don't stack.
 
-### Identification
+### Offenders, suspects and identification
 
-An officer who sees the player accumulates suspicion each tick:
+Police behaviour is about **offenders**, never about "the player". Four systems, one transition each, run in this order every tick:
 
-| Condition | Suspicion |
-|---|---|
-| Weapon raised, or recently shot | 3 |
-| Matches the report's vehicle | 1.5 |
-| Matches a description tag | 1 |
-| Within the search area of the scene | 0.35 + urgency x 1.2 |
+```
+CRIME events (any actor's unlawful harm, theft, robbery, vehicle theft)
+  -> OffenceSystem        writes OffenderComponent on whoever did it; heat fades; the HUD's
+                          WantedComponent is a projection of the offender the player controls
+  -> PoliceWatchSystem    ALL police perception: who saw what, who is recognised, who the suspect is
+  -> PoliceSystem         unit behaviour only (investigate, search, pursue, hunt, patrol)
+  -> PoliceDirectorSystem ALL assignment: threat, plans, commitment, caps, deployment
+```
 
-It is doubled if the report is already identified, then scaled by closeness (within `identifyRange`). When the meter reaches 1 the officer is identified: heat is added, the report is marked identified, and the posture logic takes over.
+**What is a crime** (`utils/heist/law.js`, `data/heist/Law.js`): any actor's harm to another is a crime unless the shooter's faction is lawful (police) or the victim offended in the last 60s (self-defence). Robbery, burglary and vehicle theft are crimes for whoever does them. So a civilian who steals, or one who shoots someone, is an offender exactly as the player is.
+
+**The suspect** is an entity id on the incident (`CrimeReportComponent.suspectId`; `identified` is derived from it). Two things make someone the suspect, both in `PoliceWatchSystem.identify`:
+
+1. **Police see them commit it.** Any officer or patrol car crew that could see the crime and the person doing it identifies them at once. "Could see" is line of sight, or anyone within 260px with a clear line. Being in a car makes no difference.
+2. **Police recognise them** (`recognitionRate`) after a few seconds of looking, which needs a reason: a raised weapon or having just fired (0.8s), driving the vehicle the suspect was reported in (1.2s), being where an identified suspect was last seen (1.5s), or matching at least two details of a description (3s). Only actors worth watching are considered: anyone who has offended in the last 10 minutes, anyone police are after, anyone armed in the open. Standing near a crime scene is not a reason, and heat is not a reason.
+
+Every sighting of a suspect refreshes the incident's shared track (position, heading, vehicle) and marks the observer **engaged**. Evidence that fits an existing suspect (the same person, or close in place and time) is folded into their incident; unrelated incidents stay separate, so the player and a civilian thief are two cases with two suspects.
+
+**Shooting** is permitted when the suspect is `dangerous` (has killed, shot at police, or been seen armed). Officers otherwise close in to arrest.
 
 ### Reports, leads, and escalation
 
@@ -168,7 +179,7 @@ It is doubled if the report is already identified, then scaled by closeness (wit
 
 **Leads** are `{ x, y, t, kind }` points of evidence: bodies, shots, officers down, suspects. `pressurePoint(report)` is the freshest. A lead near a building's walls attaches the report to that building so units search it.
 
-**Novel versus corroborating calls.** A repeat call that adds nothing new (the same evidence within 90px) does not add heat or send more units. It raises the report's `urgency` (0..1) by 0.34. At urgency 0.5+ units stop questioning witnesses, they check search points up to twice as fast, and officers identify the player faster near the scene. Only a new lead, a more severe crime, or a real sighting escalates heat and the wanted level.
+**Novel versus corroborating calls.** A repeat call that adds nothing new (the same evidence within 90px) does not add heat or send more units. It raises the report's `urgency` (0..1) by 0.34. At urgency 0.5+ units stop questioning witnesses and check search points up to twice as fast. Only a new lead, a more severe crime, or a real sighting escalates heat and the wanted level.
 
 ## Police command
 
@@ -176,21 +187,34 @@ It is doubled if the report is already identified, then scaled by closeness (wit
 
 | Concept | Where it lives | Written by |
 |---|---|---|
-| Incident (what is going on, how bad, how old) | `CrimeReportComponent` | reports.js, director (phase, demand), PoliceSystem (posture) |
-| Assignment (who is on it) | `PoliceTaskComponent.reportId`, `VehicleComponent.reportId` (null = free) | director (assign, release), PoliceSystem (patrol officers filing their own report) |
-| Perception (what a unit knows) | `KnowledgeComponent`, plus the report's `track` for radioed intel | InformationSystem, PoliceSystem, car crews via the director |
-| Operational state (what command is doing) | `PoliceCommandComponent.state` | director, derived every tick |
-| Unit state (what this officer is doing) | `PoliceTaskComponent.mode` | PoliceSystem only |
+| What someone has done | `OffenderComponent` (any actor) | OffenceSystem |
+| Incident: evidence and suspect | `CrimeReportComponent` | reports.js (evidence), PoliceWatchSystem (suspect, leads) |
+| Assignment (who is on it) | `reportId` on an officer or car | PoliceDirectorSystem only (units that witnessed something ask via `witnessOf`) |
+| In contact with a suspect | `engagedUntil` on an officer or car | PoliceWatchSystem |
+| Unit state | `PoliceTaskComponent.mode` | PoliceSystem only |
+| Operational state | `PoliceCommandComponent.state` | director, derived every tick |
 
-**Operational state** is derived from the open incidents, never set by hand: `PEACEFUL`, `INVESTIGATING` (open, routine), `ACTIVE_INCIDENT` (significant, or the suspect identified), `ACTIVE_PURSUIT` (identified and located), `HIGH_ALERT` (major). Changes appear in the feed ("POLICE COMMAND: ...").
+**Operational state** is derived from the open incidents, never set by hand: `PEACEFUL`, `INVESTIGATING` (a disturbance), `ACTIVE_INCIDENT` (a homicide, or the suspect identified), `ACTIVE_PURSUIT` (identified and located), `HIGH_ALERT` (an officer down, or a second homicide). Changes appear in the feed ("POLICE COMMAND: ...").
 
-**What police know** is three separate things, derived by `knowledgeState()`: a *crime* happened here; a suspect is *described* or *identified* (an officer saw the player and judged them to be the suspect); the suspect is *located* (identified, and the intel is still fresh). An explosion is `crime` only. Nothing makes it `identified` except an officer actually seeing the player.
+**What police know** is three separate things, derived by `knowledgeState()`: a *crime* happened here; a suspect is *described* or *identified* (an officer saw the player and judged them to be the suspect); the suspect is *located* (identified, and the intel is still fresh). An explosion is `crime` only. Nothing makes it `identified` except police seeing the player commit a crime or recognising them for a reason (see Identification).
 
-**Persistent presence.** `spawnPoliceBaseline()` puts patrol cars on the road, foot patrols on pavements and officers at the station before any crime. Response time is simply who is nearest (ETA by distance and speed). A patrol that is not assigned keeps wandering its beat (`mode: patrol`). A patrolling officer who sees something (an armed or shooting player, a body, an explosion) files a `radio` report themselves and takes the job.
+**Persistent presence.** The force starts as 2 patrol cars and 4 officers on foot (`baseline` in `Police.js`, the same on every map). Response time is simply who is nearest (ETA by distance and speed). A patrol that is not assigned keeps wandering its beat (`mode: patrol`). A patrolling officer who *hears* something reports it and carries on (command sends the nearest units); one who *sees* it stays on it as a witness.
 
-**Station = resource pool.** `PoliceStationComponent.cars` is a pool (restocked one per 45s). A station car physically drives out of the garage, and when released drives back, despawns and returns to the pool. Cars never appear next to the player.
+**Station = where the other cars are.** `PoliceStationComponent.cars` holds the 6 cars not yet out (8 in all). A station car physically drives out of the garage and, when recalled, drives back and returns to the pool. Cars never appear next to the player.
 
-**Staffing** (`demandNow`, `staff`). Each incident has a score (severity, casualties found, officers down, identified, type bonus) which becomes a number of officers wanted (`demand` in `data/heist/Police.js`). The director fills it from free patrols, nearest ETA first, but will not take the last `minFreeOfficers` free (a major incident may go lower) so the rest of the city stays covered. Only what the street cannot supply is requested from the station, rate limited per incident and overall. If patrols were pulled away, a coverage car is sent out to replace them. Incidents are staffed in priority order, so two simultaneous incidents each get the nearest units rather than one blob.
+**Threat and plans** (`threatOf`, `tiers` in `Police.js`). Each incident has a threat, worked out from what is known about it and about its suspect's *record*: it is a homicide, the suspect is identified, dangerous, has killed (and killed police), officers are down. The threat picks a tier:
+
+| Threat | Sends | Typically |
+|---|---|---|
+| under 3 | the nearest car and the nearest officer on foot | a disturbance, a petty thief |
+| 3 or more | both cars' worth: 2 cars and 2 on foot | a homicide, an armed suspect |
+| 9 or more | every uncommitted unit ("rest") | a killing spree, a dead officer |
+
+So the same crime gets the same response whoever commits it, and an identified petty thief does not bring out the whole force.
+
+**Weighting without thrashing** (director `staff`). Incidents are staffed heaviest first from the nearest free units, and may take units from lighter incidents, with three limits: a unit that is **engaged** (it can see its suspect, or has just been shot at) is never taken or released mid-fight; a lighter incident always keeps its **reserve** (1 car, 1 officer); and the force is finite (baseline units plus the station's cars, at most `maxCars`).
+
+**How many cars are out** (`deploy`, `deployment` in `Police.js`). One more patrol car goes out once the first homicide has been investigated; every *different* homicide brings two more at once; each officer killed in a manhunt brings one. Never more than 8 cars. With nothing open for `calmSeconds` the extra cars go home one at a time.
 
 **Lifecycle.** An incident ages from its last lead: `fresh` (full concentration) -> `investigating` -> `stale` (no leads: demand shrinks and units are released one at a time, station cars first) -> `resolved` (stand down, units return to patrol or the station). New evidence pulls it back to fresh. A fully searched scene starts going stale sooner. An incident with a hunt or pursuit in progress is never released or resolved.
 
@@ -201,9 +225,9 @@ It is doubled if the report is already identified, then scaled by closeness (wit
 
 An officer who is out of sight still uses the track, not the player's real position. Roles are reassigned each second by distance, and every officer still takes their own route and can lose, get stuck or arrive late.
 
-**Vehicle pursuit.** If the suspect was last seen driving, the incident wants `pursuitCars` mobile units whatever else is going on. Free cars (or cars on lesser incidents, within `pursuitJoinRange`) are pulled onto it. Cars en route are re-aimed every 1.2s at the predicted position (the second car aims further ahead) and do not unload at the end of the path while the suspect is still driving (`keepChasing`). Their crews can see through the windscreen and update the track, but only for a suspect an officer has already identified. When the suspect stops or goes on foot, cars unload and officers take over. The hunt lasts 25s longer for a suspect last seen in a vehicle.
+**Vehicle pursuit.** The manhunt takes every car, so a suspect last seen driving is chased by all of them. Cars en route are re-aimed every 1.2s at the predicted position (the second car aims further ahead) and do not unload at the end of the path while the suspect is still driving (`keepChasing`). Their crews can see through the windscreen, update the track, and recognise the suspect like an officer would. When the suspect stops or goes on foot, cars unload and officers take over. The hunt lasts 25s longer for a suspect last seen in a vehicle.
 
-**Anonymous incidents** (`incidentTypes` in Police.js, currently `explosion`) do not heat up the player and do not give officers proximity-based suspicion of whoever happens to be near. Seeing an armed player still identifies them.
+**Anonymous incidents** (`incidentTypes` in Police.js, currently `explosion`) do not heat up the player. Seeing an armed player still identifies them.
 
 **Cars.** A car that makes no progress for 2.5s reverses and retries up to twice, then the officers get out and walk the rest. A car pointing the wrong way at low speed reverses round (up to twice per route). Patrol cars never give up: they reverse and pick another street. Patrols brake for sharp corners and look further ahead for parked cars, and a badly damaged patrol car returns to the station and is replaced.
 

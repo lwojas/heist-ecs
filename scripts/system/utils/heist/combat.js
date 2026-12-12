@@ -1,8 +1,7 @@
 import { bodyRegions } from "../../../data/heist/Weapons.js";
 import { HeistEvents } from "../../../data/heist/HeistEvents.js";
-import { heatGain } from "../../../data/heist/Wanted.js";
 import { now, emit, log, spawn, entityManager } from "./world.js";
-import { addHeat } from "./reports.js";
+import { isLawfulHarm } from "./law.js";
 import { runConfig } from "../../../data/heist/RunConfig.js";
 
 export function getRun() {
@@ -71,19 +70,8 @@ export function applyDamage(target, shooter, region, rawDamage) {
   health.health -= amount;
   emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter?.id ?? null, region, damage: amount });
 
-  const shooterActor = shooter?.getComponent("ActorComponent");
-  const playerShooter = shooterActor?.faction === "player";
-  const police = actor?.faction === "police";
-  if (playerShooter && police) {
-    addHeat(heatGain.shotAtPolice);
-    const task = target.getComponent("PoliceTaskComponent");
-    if (task) {
-      task.ident = 1;
-      task.identified = true;
-      task.lastSeenPlayerAt = t;
-    }
-  }
-  if (playerShooter && actor && actor.faction !== "player") {
+  // Any actor's unlawful harm is a crime, whoever they are (see law.js)
+  if (shooter && actor && shooter !== target && !isLawfulHarm(shooter, target)) {
     const pos = target.getComponent("Position");
     emit(HeistEvents.CRIME, {
       type: health.health <= 0 ? "murder" : "violence",
@@ -123,9 +111,5 @@ export function kill(target, shooter) {
     endRun("dead", "SHOT DEAD");
     return;
   }
-  const playerShooter = shooter?.getComponent("ActorComponent")?.faction === "player";
-  if (playerShooter && actor) {
-    log(`${actor.name} killed`, "combat");
-    addHeat(actor.faction === "police" ? heatGain.killedPolice : heatGain.killedCivilian);
-  }
+  if (shooter?.hasComponent("PlayerComponent") && actor) log(`${actor.name} killed`, "combat");
 }

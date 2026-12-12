@@ -296,7 +296,7 @@ test("a vehicle chase on the real roads: cars follow the suspect's heading along
     report = openReports()[0]?.getComponent("CrimeReportComponent");
   }
   assert.ok(report);
-  report.identified = true;
+  report.suspectId = world.player.id;
   // the suspect drives east along Mercer Ave at speed, as seen by an officer
   let x = shop.x;
   for (let i = 0; i < 2 / DT; i++) {
