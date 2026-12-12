@@ -11,6 +11,7 @@ import { litBox, castShadow, seeded, dimRect } from "./paint.js";
 import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./facadeArt.js";
 import { drawLamp, lampPool } from "./streetArt.js";
 import { drawProp, drawSearchable } from "./propArt.js";
+import { drawGround, drawGutters, drawLot, spans, UNIT } from "./groundArt.js";
 
 // Everything about the world is built from data: CityLayout + establishment
 // templates. buildNav() is pure and testable; renderCity() paints the
@@ -104,17 +105,14 @@ function drawForecourt(ctx, x, y, w, h) {
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = "rgba(0,0,0,0.3)";
   ctx.lineWidth = 1;
-  for (let gx = x + 40; gx < x + w; gx += 40) {
-    ctx.beginPath();
-    ctx.moveTo(gx + 0.5, y);
-    ctx.lineTo(gx + 0.5, y + h);
-    ctx.stroke();
+  // joints on every unit line, deeper every second one, so it meets the sidewalk's flags
+  for (let gx = x + UNIT; gx < x + w; gx += UNIT) {
+    ctx.fillStyle = (gx - x) % (UNIT * 2) === 0 ? "rgba(0,0,0,0.38)" : "rgba(0,0,0,0.22)";
+    ctx.fillRect(gx, y, 1, h);
   }
-  for (let gy = y + 50; gy < y + h; gy += 50) {
-    ctx.beginPath();
-    ctx.moveTo(x, gy + 0.5);
-    ctx.lineTo(x + w, gy + 0.5);
-    ctx.stroke();
+  for (let gy = y + UNIT; gy < y + h; gy += UNIT) {
+    ctx.fillStyle = (gy - y) % (UNIT * 2) === 0 ? "rgba(0,0,0,0.38)" : "rgba(0,0,0,0.22)";
+    ctx.fillRect(x, gy, w, 1);
   }
   noise(ctx, x, y, w, h, 260, 0.1);
   // oil stains under the pumps' bays
@@ -137,7 +135,7 @@ function drawEstablishment(ctx, inst, tpl) {
   const face = style.facade.height;
   // exterior hard-standing for extras (forecourt)
   if (tpl.extras?.length) {
-    drawForecourt(ctx, x - 40, y + tpl.h, tpl.w + 80, 150);
+    drawForecourt(ctx, x - 40, y + tpl.h, tpl.w + 80, 140);
   }
   // walls
   ctx.fillStyle = palette.wall;
@@ -207,7 +205,7 @@ function drawEstablishment(ctx, inst, tpl) {
   }
   // Everything above is lit only by ambient light: dim it, then add the lights
   dimRect(ctx, x - 1, y - 1, tpl.w + 2, tpl.h + 2);
-  if (tpl.extras?.length) dimRect(ctx, x - 40, y + tpl.h + face, tpl.w + 80, 150 - face);
+  if (tpl.extras?.length) dimRect(ctx, x - 40, y + tpl.h + face, tpl.w + 80, 140 - face);
   drawBackWallLight(ctx, { x: fx, y: fy, w: fw }, look.light);
   // interior lighting pool
   ctx.save();
@@ -223,15 +221,6 @@ function drawEstablishment(ctx, inst, tpl) {
   // and through the shop window onto the pavement
   if (tpl.facade?.style === "shop") radial(ctx, x + tpl.w / 2, y + tpl.h + face + 14, tpl.w * 0.42, look.light, 0.1);
   ctx.restore();
-}
-
-// Pieces of [from, to] that are not inside any of the cut ranges
-function spans(from, to, cuts) {
-  let out = [[from, to]];
-  for (const [c0, c1] of cuts) {
-    out = out.flatMap(([a, b]) => (c1 <= a || c0 >= b ? [[a, b]] : [[a, Math.max(a, c0)], [Math.min(b, c1), b]].filter(([p, q]) => q > p)));
-  }
-  return out;
 }
 
 const CURB = "#3a4048";
@@ -259,8 +248,8 @@ function manhole(ctx, x, y) {
 }
 
 function stormDrain(ctx, x, y, horizontal) {
-  const w = horizontal ? 18 : 6;
-  const h = horizontal ? 6 : 18;
+  const w = horizontal ? UNIT : 6;
+  const h = horizontal ? 6 : UNIT;
   ctx.fillStyle = palette.ink;
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "#1b1f26";
@@ -306,41 +295,47 @@ function drawRoads(ctx, layout) {
       for (const [a, b] of spans(r.y, r.y + r.h, cross.map((o) => [o.y, o.y + o.h]))) ctx.fillRect(r.x - 3, a, 1, b - a);
     }
   }
-  // utility covers: manholes in the lanes, storm drains at the kerb
+  drawGutters(ctx, layout);
+  // utility covers on the grid: manholes at the centre of a cell in a lane,
+  // storm drains one cell wide along the kerb
   for (const r of layout.roads) {
     const along = r.axis === "h" ? r.w : r.h;
     for (let t = 180 + rnd() * 120; t < along - 120; t += 340 + rnd() * 220) {
-      const lane = (rnd() > 0.5 ? 0.27 : 0.73) * (r.axis === "h" ? r.h : r.w);
-      if (r.axis === "h") manhole(ctx, r.x + t, r.y + lane);
-      else manhole(ctx, r.x + lane, r.y + t);
+      const at = Math.round(t / UNIT) * UNIT;
+      const lane = rnd() > 0.5 ? UNIT * 1.5 : r.axis === "h" ? r.h - UNIT * 1.5 : r.w - UNIT * 1.5;
+      if (r.axis === "h") manhole(ctx, r.x + at + UNIT / 2, r.y + lane);
+      else manhole(ctx, r.x + lane, r.y + at + UNIT / 2);
       const edge = rnd() > 0.5 ? 0 : 1;
-      const u = t + 90 + rnd() * 80;
-      if (r.axis === "h") stormDrain(ctx, r.x + u, edge ? r.y + r.h - 7 : r.y + 1, true);
-      else stormDrain(ctx, edge ? r.x + r.w - 7 : r.x + 1, r.y + u, false);
+      const u = Math.round((t + 90 + rnd() * 80) / UNIT) * UNIT;
+      if (r.axis === "h") stormDrain(ctx, r.x + u, edge ? r.y + r.h - 6 : r.y, true);
+      else stormDrain(ctx, edge ? r.x + r.w - 6 : r.x, r.y + u, false);
     }
   }
   // lane markings
   ctx.fillStyle = "rgba(226,178,60,0.55)";
   for (const r of layout.roads) {
     if (r.axis === "h") {
-      for (let x = r.x; x < r.x + r.w; x += 40) ctx.fillRect(x, r.y + r.h / 2 - 1, 24, 2);
+      for (let x = r.x; x < r.x + r.w; x += UNIT * 2) ctx.fillRect(x, r.y + r.h / 2 - 1, UNIT, 2);
     } else {
-      for (let y = r.y; y < r.y + r.h; y += 40) ctx.fillRect(r.x + r.w / 2 - 1, y, 2, 24);
+      for (let y = r.y; y < r.y + r.h; y += UNIT * 2) ctx.fillRect(r.x + r.w / 2 - 1, y, 2, UNIT);
     }
   }
   // crosswalks at each intersection
   ctx.fillStyle = "rgba(210,214,220,0.38)";
   const hs = layout.roads.filter((r) => r.axis === "h");
   const vs = layout.roads.filter((r) => r.axis === "v");
+  // zebra stripes: half a unit wide, centred in each unit, two units deep, one
+  // unit back from the junction; the tactile paving on the sidewalk matches
+  const stripe = UNIT / 2;
   for (const h of hs) {
     for (const v of vs) {
-      for (let i = 0; i < v.w; i += 12) {
-        ctx.fillRect(v.x + i, h.y - 34, 7, 28);
-        ctx.fillRect(v.x + i, h.y + h.h + 6, 7, 28);
+      for (let i = 0; i < v.w; i += UNIT) {
+        ctx.fillRect(v.x + i + stripe / 2, h.y - UNIT * 3, stripe, UNIT * 2);
+        ctx.fillRect(v.x + i + stripe / 2, h.y + h.h + UNIT, stripe, UNIT * 2);
       }
-      for (let i = 0; i < h.h; i += 12) {
-        ctx.fillRect(v.x - 34, h.y + i, 28, 7);
-        ctx.fillRect(v.x + v.w + 6, h.y + i, 28, 7);
+      for (let i = 0; i < h.h; i += UNIT) {
+        ctx.fillRect(v.x - UNIT * 3, h.y + i + stripe / 2, UNIT * 2, stripe);
+        ctx.fillRect(v.x + v.w + UNIT, h.y + i + stripe / 2, UNIT * 2, stripe);
       }
     }
   }
@@ -363,36 +358,11 @@ export function renderCity(layout, templates) {
   c.width = layout.width;
   c.height = layout.height;
   const ctx = c.getContext("2d");
-  // pavement everywhere, roads over the top
-  ctx.fillStyle = palette.pavement;
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = palette.pavementLine;
-  ctx.lineWidth = 1;
-  for (let x = 0; x < c.width; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, c.height);
-    ctx.stroke();
-  }
-  for (let y = 0; y < c.height; y += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(c.width, y + 0.5);
-    ctx.stroke();
-  }
-  noise(ctx, 0, 0, c.width, c.height, 24000, 0.1);
+  // ground and sidewalks first, then the roads over them
+  drawGround(ctx, layout);
   drawRoads(ctx, layout);
-
   // behind-the-store parking lot, as in the concept map
-  ctx.fillStyle = "#1c2026";
-  ctx.fillRect(170, 250, 540, 200);
-  ctx.strokeStyle = "rgba(220,224,230,0.25)";
-  for (let x = 190; x < 700; x += 60) {
-    ctx.beginPath();
-    ctx.moveTo(x, 270);
-    ctx.lineTo(x, 330);
-    ctx.stroke();
-  }
+  drawLot(ctx, 160, 260, 560, 180);
 
   dimRect(ctx, 0, 0, c.width, c.height);
   // streetlight pools baked under everything else
