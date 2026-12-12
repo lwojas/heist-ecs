@@ -7,6 +7,7 @@ import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
+import { PITCH_RISE } from "./roofArt.js";
 import { litBox, castShadow, seeded, dimRect } from "./paint.js";
 import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./facadeArt.js";
 import { drawLamp, lampPool } from "./streetArt.js";
@@ -505,7 +506,8 @@ export function spawnEstablishment(inst, tpl, city) {
     if (facadeOf(inst, tpl)?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, facadeOf(inst, tpl));
     game.cache.addImage(roofKey, "", roofTexture);
   }
-  spawn("roof", { Position: { x, y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });
+  // a pitched roof's ridge stands above its eaves, so its sprite reaches north of the footprint
+  spawn("roof", { Position: { x, y: tpl.roof === "pitched" ? y - PITCH_RISE : y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });
 
   for (const n of tpl.npcs ?? []) {
     const route = (n.route ?? []).map((p) => ({ x: x + p.x, y: y + p.y }));

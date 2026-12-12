@@ -1,4 +1,4 @@
-import { palette } from "../../../data/heist/VisualStyle.js";
+import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { dimRect, inkedEllipse, litBox, perspectiveFace, seeded, shade } from "./paint.js";
 
 // A flat roof: a parapet lit on its north and west edges, the shadow it throws
@@ -178,76 +178,159 @@ export function paintRoof(ctx, x, y, w, h, seed = 1) {
 }
 
 // ---- a pitched (gabled) roof -----------------------------------------------------------------------
-// The ridge runs along the house. It is seen from the south, so the south slope is the one facing us and
-// is drawn larger, and the ridge sits north of the middle; the north slope is foreshortened (shorter
-// courses, lit from the top-left) and carries the chimney, which obeys the same rule as every upright
-// thing: footprint on top, a tapered south face below.
+// The ridge runs north-south and the house shows its gable end to the south, like the front of a cottage.
+// The eaves sit on the building's footprint (so the wall below them is untouched) and the ridge, being
+// higher, is lifted RISE towards the north by the same perspective rule as every upright thing here.
+// Both ends of the roof are therefore chevrons (^): the south one is the thick bargeboard over the gable
+// wall, the north one is the back gable's edge, and the slopes between them lean. The slopes face west
+// (lit) and east (shaded). The texture is RISE taller than the footprint and is drawn RISE above it.
 
+export const PITCH_RISE = 34;
 const SLATE_TONES = ["#3d434c", "#4a3d3b", "#34404a", "#483f35"];
-const RIDGE_AT = 0.4; // how far down the roof the ridge sits (north of the middle: the south slope faces us)
+const BARGE = 11; // thickness of the bargeboard chevron
+const TRIM = "#b4bbc3";
+const SIDING = "#9ba1a9";
 
-function courses(ctx, x0, y0, w, h, spacing, rnd, tone) {
-  for (let cy = y0, n = 0; cy < y0 + h; cy += spacing, n++) {
-    const hh = Math.min(spacing, y0 + h - cy);
-    // shingles: each course has its own stagger and tone variation
-    const width = 12 + (n % 2) * 2;
-    for (let sx = x0 - (n % 2) * (width / 2); sx < x0 + w; sx += width) {
-      const left = Math.max(sx, x0);
-      const right = Math.min(sx + width, x0 + w);
-      if (right <= left) continue;
+// courses are columns of tiles running parallel to the ridge; `dir` points up the slope to the ridge
+function courses(ctx, x0, y0, w, h, rnd, eave, dir) {
+  const count = Math.round(w / 7);
+  for (let n = 0; n < count; n++) {
+    const t = n / count; // 0 at the eave, 1 at the ridge
+    const cx = eave + dir * t * w;
+    const cw = 7 - t * 2.5; // foreshortened near the ridge
+    const left = dir > 0 ? cx : cx - cw;
+    const tile = 10 + (n % 2) * 5;
+    for (let ty = y0 - (n % 2) * (tile / 2); ty < y0 + h; ty += tile) {
       ctx.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${rnd() * 0.06})` : `rgba(0,0,0,${rnd() * 0.12})`;
-      ctx.fillRect(left, cy, right - left, hh);
-      ctx.fillStyle = "rgba(0,0,0,0.3)";
-      ctx.fillRect(sx, cy, 1, hh);
+      ctx.fillRect(left, ty, cw, tile);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.fillRect(left, ty, cw, 1);
     }
-    ctx.fillStyle = "rgba(0,0,0,0.38)"; // the lower edge of each course
-    ctx.fillRect(x0, cy + hh - 1, w, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.36)";
+    ctx.fillRect(dir > 0 ? left + cw - 1 : left, y0, 1, h);
     ctx.fillStyle = "rgba(255,255,255,0.05)";
-    ctx.fillRect(x0, cy, w, 1);
+    ctx.fillRect(dir > 0 ? left : left + cw - 1, y0, 1, h);
   }
-  void tone;
+}
+
+function polygon(ctx, points) {
+  ctx.beginPath();
+  points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.closePath();
 }
 
 export function paintPitchedRoof(ctx, x, y, w, h, seed = 1) {
   const rnd = seeded(seed);
   const tone = SLATE_TONES[Math.floor(rnd() * SLATE_TONES.length)];
-  const ridge = Math.round(y + h * RIDGE_AT);
+  const R = PITCH_RISE;
+  const ridge = Math.round(x + w / 2);
+  const N = y + R; // the north eave line: the footprint's north edge
+  const S = y + R + h; // the south eave line: the footprint's south edge, where the wall starts
+  const top = y; // the ridge's north end
+  const low = S - R; // the ridge's south end
+  const lean = (style.facade.inset * R) / style.facade.height;
+  // the slopes end where the bargeboard begins: its upper edge climbs from the eave corners to the ridge end
+  const west = [[x, N], [ridge, top], [ridge, low], [x, S - BARGE]];
+  const east = [[ridge, top], [x + w, N], [x + w, S - BARGE], [ridge, low]];
+  const slope = (pts, fill, ex, dir, g0, g1, gx0, gx1) => {
+    ctx.save();
+    polygon(ctx, pts);
+    ctx.clip();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h + R);
+    courses(ctx, Math.min(ex, ridge), y, Math.abs(ridge - ex), h + R, rnd, ex, dir);
+    const g = ctx.createLinearGradient(gx0, 0, gx1, 0);
+    g.addColorStop(0, g0);
+    g.addColorStop(1, g1);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h + R);
+    ctx.restore();
+    polygon(ctx, pts);
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = style.outline;
+    ctx.stroke();
+  };
+  slope(west, shade(tone, 0.12), x, 1, "rgba(0,0,0,0.2)", "rgba(255,255,255,0.07)", x, ridge);
+  slope(east, shade(tone, -0.3), x + w, -1, "rgba(0,0,0,0.05)", "rgba(0,0,0,0.3)", ridge, x + w);
+  // ridge cap, lit on its west side, throwing a shadow east
   ctx.fillStyle = palette.ink;
-  ctx.fillRect(x, y, w, h);
-  // north slope: faces away and is foreshortened, but catches the light from the top-left
-  ctx.fillStyle = shade(tone, 0.05);
-  ctx.fillRect(x + 1, y + 1, w - 2, ridge - y - 1);
-  courses(ctx, x + 1, y + 1, w - 2, ridge - y - 1, 5, rnd, tone);
-  // south slope: faces the viewer, so it is bigger and its courses are further apart
-  ctx.fillStyle = shade(tone, -0.16);
-  ctx.fillRect(x + 1, ridge, w - 2, y + h - ridge - 1);
-  courses(ctx, x + 1, ridge, w - 2, y + h - ridge - 1, 8, rnd, tone);
-  // the south slope darkens towards the eave and lightens under the ridge
-  const g = ctx.createLinearGradient(0, ridge, 0, y + h);
-  g.addColorStop(0, "rgba(255,255,255,0.05)");
-  g.addColorStop(1, "rgba(0,0,0,0.22)");
-  ctx.fillStyle = g;
-  ctx.fillRect(x + 1, ridge, w - 2, y + h - ridge - 1);
-  // ridge cap: a lit edge on its north side, a shadow it throws south
-  ctx.fillStyle = palette.ink;
-  ctx.fillRect(x + 1, ridge - 1, w - 2, 3);
-  ctx.fillStyle = shade(tone, 0.28);
-  ctx.fillRect(x + 1, ridge - 1, w - 2, 1);
-  ctx.fillStyle = "rgba(0,0,0,0.25)";
-  ctx.fillRect(x + 1, ridge + 2, w - 2, 3);
-  // gutters along the eaves, barge boards on the gable ends
+  ctx.fillRect(ridge - 2, top, 4, low - top);
+  ctx.fillStyle = shade(tone, 0.3);
+  ctx.fillRect(ridge - 2, top, 1, low - top);
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.fillRect(ridge + 2, top + 1, 4, low - top - 2);
+  // gutters down both side eaves (they run the length of the footprint)
   ctx.fillStyle = "rgba(0,0,0,0.5)";
-  ctx.fillRect(x + 1, y + h - 4, w - 2, 3);
-  ctx.fillStyle = "rgba(255,255,255,0.12)";
-  ctx.fillRect(x + 1, y + h - 4, w - 2, 1);
-  ctx.fillStyle = shade(tone, 0.12);
-  ctx.fillRect(x + 1, y + 1, 1, h - 2);
-  ctx.fillRect(x + w - 2, y + 1, 1, h - 2);
-  // chimney on the north slope, off-centre
-  const cw = 18;
+  ctx.fillRect(x + 1, N + 1, 3, h - BARGE - 2);
+  ctx.fillRect(x + w - 4, N + 1, 3, h - BARGE - 2);
+  // the back gable: a thinner bargeboard along the north edge, a chevron too
+  ctx.lineJoin = "miter";
+  for (const [lw, col] of [[5, palette.ink], [3, TRIM]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x + 1, N + 1);
+    ctx.lineTo(ridge, top + 1.5);
+    ctx.lineTo(x + w - 1, N + 1);
+    ctx.stroke();
+  }
+  // the gable wall: the triangle under the south chevron, board-and-batten siding, tapered like every south face
+  const tri = [[x + lean, S], [ridge, low + BARGE], [x + w - lean, S]];
+  ctx.save();
+  polygon(ctx, tri);
+  ctx.clip();
+  const gw = ctx.createLinearGradient(0, low + BARGE, 0, S);
+  gw.addColorStop(0, shade(SIDING, 0.05));
+  gw.addColorStop(1, shade(SIDING, -0.35));
+  ctx.fillStyle = gw;
+  ctx.fillRect(x, low, w, R + 1);
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  for (let bx = x + 4; bx < x + w; bx += 10) ctx.fillRect(bx, low, 1, R + 1);
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  for (let bx = x + 5; bx < x + w; bx += 10) ctx.fillRect(bx, low, 1, R + 1);
+  const sh = ctx.createLinearGradient(0, low, 0, low + 10);
+  sh.addColorStop(0, "rgba(0,0,0,0.35)");
+  sh.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = sh;
+  ctx.fillRect(x, low, w, 10);
+  ctx.restore();
+  polygon(ctx, tri);
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = style.outline;
+  ctx.stroke();
+  // a small louvred vent in the gable
+  const vx = ridge - 6;
+  const vy = low + BARGE + 7;
+  litBox(ctx, vx, vy, 12, 8, "#2a2f36");
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  for (let ly = vy + 2; ly < vy + 7; ly += 2) ctx.fillRect(vx + 1, ly, 10, 1);
+  // the thick chevron over the gable: bargeboards from each eave up to the ridge end, outlined, lit from the left
+  polygon(ctx, [[x, S - BARGE], [ridge, low], [x + w, S - BARGE], [x + w, S], [ridge, low + BARGE], [x, S]]);
+  ctx.fillStyle = TRIM;
+  ctx.fill();
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = style.outline;
+  ctx.stroke();
+  // the west board catches the light along its top edge; the east board's lower edge is in shadow
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 1, S - BARGE + 1);
+  ctx.lineTo(ridge, low + 1);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath();
+  ctx.moveTo(ridge, low + BARGE - 1);
+  ctx.lineTo(x + w - 1, S - 1);
+  ctx.stroke();
+  // the join at the apex
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(ridge - 0.5, low, 1, BARGE);
+  // chimney on the west slope near the ridge, towards the north
+  const cw = 16;
   const ch = 14;
-  const cx = Math.round(x + w * (0.3 + rnd() * 0.4));
-  const cy = Math.round(ridge - ch - 12);
+  const cx = Math.round(ridge - cw - 8);
+  const cy = Math.round(N + h * (0.12 + rnd() * 0.2));
   litBox(ctx, cx, cy, cw, ch, "#5a3f36");
   perspectiveFace(ctx, cx, cy + ch, cw, 12, (f, fw, fd) => {
     f.fillStyle = "#4a3329";
@@ -257,5 +340,10 @@ export function paintPitchedRoof(ctx, x, y, w, h, seed = 1) {
     for (let bx = 4; bx < fw; bx += 6) f.fillRect(bx, 0, 1, fd);
   });
   inkedEllipse(ctx, cx + cw / 2, cy + ch / 2, 4, 3, "#15181d");
-  dimRect(ctx, x, y, w, h);
+  // lit by ambient light only, like the flat roof: darken what was painted, not the clear corners
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = `rgba(0,0,0,${style.ambientDim})`;
+  ctx.fillRect(x, y, w, h + R);
+  ctx.restore();
 }
