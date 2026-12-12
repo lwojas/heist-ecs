@@ -1,6 +1,6 @@
 import { ServiceLocator } from "./services/ServiceLocator.js";
 import { initialiseSpriteLayers } from "./system/utils/spriteLayers.js";
-import { cityLayout } from "./data/heist/CityLayout.js";
+import { resolveMap } from "./data/heist/maps/index.js";
 import { createHeistWorld } from "./heist-world.js";
 
 // The HEIST prototype level. Same shape as level-whiteroom.js (create/update/
@@ -8,12 +8,13 @@ import { createHeistWorld } from "./heist-world.js";
 export class Heist {
   create() {
     game.stage.backgroundColor = "#07090c";
-    game.world.setBounds(0, 0, cityLayout.width, cityLayout.height);
+    const params = new URLSearchParams(window.location.search);
+    const map = resolveMap(params.get("map") ?? undefined);
+    game.world.setBounds(0, 0, map.width, map.height);
     initialiseSpriteLayers();
     this.ready = false;
-    const params = new URLSearchParams(window.location.search);
     const seed = params.has("seed") ? Number(params.get("seed")) : undefined;
-    this.heist = createHeistWorld({ seed });
+    this.heist = createHeistWorld({ seed, map });
     BasicGame.heist = this.heist; // handy in the browser console
     BasicGame.service = ServiceLocator;
     const sprite = this.heist.player.getComponent("SpriteComponent").sprite;

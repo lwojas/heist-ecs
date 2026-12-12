@@ -42,14 +42,15 @@ export const cityLayout = {
     { x: 1620, y: 1120 }, { x: 1900, y: 800 }, { x: 460, y: 330 },
   ],
 
+  // Cars on roads sit against the kerb (road edge +/- 22px), leaving the centre lane clear
   vehicles: [
-    { model: "sedan", x: 260, y: 860, angle: 0, color: 0, locked: false },
-    { model: "muscle", x: 520, y: 905, angle: Math.PI, color: 1, locked: true },
-    { model: "sports", x: 1200, y: 865, angle: 0, color: 2, locked: false },
+    { model: "sedan", x: 260, y: 842, angle: 0, color: 0, locked: false },
+    { model: "muscle", x: 520, y: 918, angle: Math.PI, color: 1, locked: true },
+    { model: "sports", x: 1200, y: 842, angle: 0, color: 2, locked: false },
     { model: "van", x: 340, y: 330, angle: Math.PI / 2, color: 3, locked: true },
     { model: "sedan", x: 440, y: 330, angle: Math.PI / 2, color: 0, locked: false },
-    { model: "muscle", x: 860, y: 640, angle: Math.PI / 2, color: 3, locked: false },
-    { model: "sports", x: 1490, y: 905, angle: Math.PI, color: 1, locked: false },
+    { model: "muscle", x: 825, y: 640, angle: Math.PI / 2, color: 3, locked: false },
+    { model: "sports", x: 1490, y: 918, angle: Math.PI, color: 1, locked: false },
   ],
 
   searchables: [
@@ -70,6 +71,9 @@ export const cityLayout = {
     { route: [{ x: 1060, y: 790 }, { x: 1560, y: 790 }] },
     { route: [{ x: 300, y: 985 }, { x: 580, y: 985 }] },
   ],
+
+  // Surface car parks painted into the ground (behind the corner store)
+  lots: [{ x: 160, y: 260, w: 560, h: 180 }],
 
   police: {
     garage: { x: 1900, y: 880 },

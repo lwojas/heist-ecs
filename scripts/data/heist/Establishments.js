@@ -152,3 +152,7 @@ export const establishmentTemplates = {
     searchables: [{ table: "drawer", name: "DRAWER", at: { x: 200, y: 50 } }],
   },
 };
+
+// Variants (resized and re-branded copies, plus warehouse and workshop) join the base templates
+import { buildVariants } from "./EstablishmentVariants.js";
+Object.assign(establishmentTemplates, buildVariants(establishmentTemplates));

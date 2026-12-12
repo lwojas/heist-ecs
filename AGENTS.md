@@ -39,9 +39,29 @@ npm start            # serves the game (ES modules need http, not file://)
 npm test             # node --test: engine tests + headless heist simulation
 ```
 
-URL param `?seed=123` changes the RNG seed. In the browser console `BasicGame.heist` exposes the world (`.entityManager`, `.systems`, `.player`, `.clock`). Press **F2** in game for the debug overlay (NPC states, police modes, sight cones, report markers).
+URL params: `?seed=123` changes the RNG seed, `?map=uptown` picks a map (see Maps). In the browser console `BasicGame.heist` exposes the world (`.entityManager`, `.systems`, `.player`, `.clock`). Press **F2** in game for the debug overlay (NPC states, police modes, sight cones, report markers).
 
 **Always run `npm test` before committing.** Tests must be deterministic; see Gotchas.
+
+## Maps
+
+Maps live in `scripts/data/heist/maps/`. `index.js` lists them (`resolveMap(name)`, `?map=name` in the URL, `createHeistWorld({ map })`). `node tools/map-ascii.mjs [map]` prints one as text.
+
+- **`downtown`** (default) is the designed city: roads, districts and landmarks are authored in `MapSpecs.js` (coordinates in cells of `CELL` px; change `MAP_SCALE` to resize); `DesignedMap.js` places the buildings from the space the roads leave.
+- **`uptown`, `docks`** are pattern maps (`MapBuilder.js`): a road pattern plus a ring road, filled by simple lot rules.
+- **`prototype`** is the original hand-placed block (`CityLayout.js`). Tests use it because they hard-code coordinates.
+
+**Road hierarchy** (`RoadKit.js`): ring road (automatic, with a sidewalk outside it) > arterials (120px, long routes) > streets (100px, may stop at a T junction or, flagged `deadEnd`, end on purpose) > service lanes (80px+ vehicle lanes behind buildings, no sidewalk). A pedestrian-only alley is *not* a road: it is 40px of kept-clear ground (`layout.alleys`, `vehicle: false`), so car routing never enters it. Everything is on the 20px grid; `validateNetwork` rejects off-grid roads, accidental dead ends, roads too close together and disconnected pieces. To add a road, add a line to the spec (`at` centreline in cells, `from`/`to` as a cell number or `"@OTHER ROAD"` for a T junction).
+
+**Districts** (`Districts.js`): `downtown`, `mixed`, `residential`, `industrial`. A district kind is data: row depth, how often the rear lane is a vehicle road, building mix on each side of the street (`south`/`north` pools), plain-building looks, and the density numbers the simulation reads (pedestrians, parked cars, patrol weight, lamp spacing). Add a kind there and a rect in the spec's `districts`.
+
+**Frontage rows**: a block becomes street > row > rear lane > row > street. Templates have a `front` (the wall with the street door): south-front businesses go in the south row, north-front ones (jewellery, bank, electronics) in the north row, and both get their back or service door on the lane. `mustHave` lists buildings scenarios depend on (`corner_store`, `jewellers`, `petrol`).
+
+**Businesses** (`Establishments.js` + `EstablishmentVariants.js`): variants are resized, re-branded copies of existing templates plus warehouse and workshop. Brand names and colours for repeated types are in `Brands.js` and applied per placed instance (`inst.facade`), so two corner shops look different.
+
+**Car routing** (`system/utils/heist/roadGraph.js`): police cars route along road centrelines over a junction graph (`roadRoute`), not through `NavGrid.findPath`, so they take corners at junctions. Pedestrians still use the nav grid. A map change that breaks routing shows up in `test/city.layout.test.js` (cars driving service lanes and the dead-end court).
+
+- **Per-map police**: a spec's `police: { baseline, stationCars }` overrides `Police.js` (read it through `policeSettings()`); `layout.beats` allocates foot patrols to districts.
 
 ## How to add a component
 

@@ -168,7 +168,7 @@ export class NavGrid {
   }
 
   // A* over the grid. Returns an array of {x, y} waypoints (empty if none).
-  findPath(sx, sy, gx, gy, { roadOnly = false, radius = 8, maxNodes = 9000 } = {}) {
+  findPath(sx, sy, gx, gy, { roadOnly = false, radius = 8, maxNodes = Math.floor(this.cols * this.rows * 0.4) } = {}) {
     const start = this.nearestFree(sx, sy, roadOnly);
     const goal = this.nearestFree(gx, gy, roadOnly);
     if (!start || !goal) return [];

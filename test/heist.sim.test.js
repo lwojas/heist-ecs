@@ -14,7 +14,7 @@ const { interactionActions, interactionGuards } = await import("../scripts/syste
 const DT = 1 / 30;
 
 function boot(seed = 7) {
-  const world = createHeistWorld({ headless: true, seed });
+  const world = createHeistWorld({ headless: true, seed, map: "prototype" });
   const events = ServiceLocator.resolve("game", "EventSystem");
   const log = [];
   events.on(HeistEvents.LOG, (e) => log.push(e.text));
@@ -374,7 +374,7 @@ function squadOnScene(seed = 13) {
   const { world } = boot(seed);
   robCornerStore(world);
   lowerWeapon(world);
-  teleportPlayer(world, 860, 880);
+  teleportPlayer(world, 1500, 1650);
   let officers = [];
   for (let i = 0; i < 90 / DT && officers.length < 2; i++) {
     world.step(DT);
@@ -389,6 +389,8 @@ test("police shots pass through other police", () => {
   const [a, b] = officers;
   const pa = a.getComponent("Position");
   const pb = b.getComponent("Position");
+  pa.x = 1000; // open road, so the shots are not stopped by a wall wherever the squad happened to arrive
+  pa.y = 880;
   pb.x = pa.x + 80;
   pb.y = pa.y;
   const hp = b.getComponent("HealthComponent").health;

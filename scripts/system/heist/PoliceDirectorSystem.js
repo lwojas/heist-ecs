@@ -14,7 +14,7 @@ import {
   predictPosition,
   closeIncident,
 } from "../utils/heist/incidents.js";
-import { findStation, findCommand, routeCar, standDownCar, spawnPoliceCar, nextUnitNumber, roadWaypoints } from "../utils/heist/fleet.js";
+import { policeSettings, findStation, findCommand, routeCar, standDownCar, spawnPoliceCar, nextUnitNumber, roadWaypoints } from "../utils/heist/fleet.js";
 import { dist, angleTo, angleDiff, clamp } from "../utils/heist/geometry.js";
 
 const cfg = policeConfig;
@@ -248,7 +248,7 @@ export class PoliceDirectorSystem extends System {
 
   requestFromStation(r, station, ctx, t) {
     const gate = cfg.station;
-    if (station.cars <= 0 || t < station.nextDispatchAt || ctx.carsOnRoad >= gate.maxCarsOnRoad) return;
+    if (station.cars <= 0 || t < station.nextDispatchAt || ctx.carsOnRoad >= Math.max(gate.maxCarsOnRoad, policeSettings().stationCars)) return;
     if (r.lastDispatchAt && t - r.lastDispatchAt < gate.incidentCooldown) return;
     const at = this.focus(r, t);
     const wanted = getPlayer()?.getComponent("WantedComponent");
@@ -321,10 +321,10 @@ export class PoliceDirectorSystem extends System {
   // Keep enough police free for the rest of the city, and the patrol cars on the
   // streets: if an incident has soaked them up, the station covers what they left.
   holdCoverage(ctx, station, t) {
-    const short = ctx.freeOfficers < cfg.coverage.minFreeOfficers || ctx.patrolCars < cfg.baseline.patrolCars;
+    const short = ctx.freeOfficers < cfg.coverage.minFreeOfficers || ctx.patrolCars < policeSettings().patrolCars;
     if (!short || station.cars <= 0) return;
-    if (t < station.nextDispatchAt || ctx.carsOnRoad >= cfg.station.maxCarsOnRoad) return;
-    const c = cfg.baseline;
+    if (t < station.nextDispatchAt || ctx.carsOnRoad >= Math.max(cfg.station.maxCarsOnRoad, policeSettings().stationCars)) return;
+    const c = policeSettings();
     const car = this.sendStationCar(station, t, { officers: c.officersPerCar, weapon: c.weapon, patrol: true });
     const stops = roadWaypoints();
     const stop = stops[Math.floor(stops.length / 2)];
@@ -343,7 +343,7 @@ export class PoliceDirectorSystem extends System {
         u.kind === "car" &&
         u.origin === "station" &&
         u.entity.getComponent("VehicleComponent").patrol &&
-        ctx.patrolCars > cfg.baseline.patrolCars &&
+        ctx.patrolCars > policeSettings().patrolCars &&
         ctx.freeOfficers - u.officers >= cfg.coverage.minFreeOfficers,
     );
     if (!spare) return;

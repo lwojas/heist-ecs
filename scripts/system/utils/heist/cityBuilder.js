@@ -12,6 +12,7 @@ import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./fac
 import { drawLamp, lampPool } from "./streetArt.js";
 import { drawProp, drawSearchable } from "./propArt.js";
 import { drawGround, drawGutters, drawLot, spans, UNIT } from "./groundArt.js";
+import { crossingRoads, junctionsOf, kindOf } from "../../../data/heist/maps/RoadKit.js";
 
 // Everything about the world is built from data: CityLayout + establishment
 // templates. buildNav() is pure and testable; renderCity() paints the
@@ -123,6 +124,9 @@ function drawForecourt(ctx, x, y, w, h) {
   ctx.fillRect(x, y + h - 4, w, 0.8);
 }
 
+// A template's look, with the instance's own brand on top (name, colours, awning, goods)
+export const facadeOf = (inst, tpl) => (tpl.facade ? { ...tpl.facade, ...(inst.facade ?? {}) } : null);
+
 function facadeDoors(inst, tpl) {
   return doorRects(inst, tpl)
     .filter(({ exit }) => exit.side === "s")
@@ -144,7 +148,7 @@ function drawEstablishment(ctx, inst, tpl) {
   ctx.lineWidth = 2;
   ctx.strokeRect(x - 1, y - 1, tpl.w + 2, tpl.h + 2);
   if (tpl.facade) {
-    const def = { ...tpl.facade, number: inst.number };
+    const def = { ...facadeOf(inst, tpl), number: inst.number };
     drawFacade(ctx, { x, y: y + tpl.h, w: tpl.w }, def, facadeDoors(inst, tpl), seeded(x * 7 + y));
   }
   // floor
@@ -272,7 +276,7 @@ function drawRoads(ctx, layout) {
   // (otherwise a curb line is drawn across the other road's asphalt)
   ctx.fillStyle = CURB;
   for (const r of layout.roads) {
-    const cross = layout.roads.filter((o) => o.axis !== r.axis);
+    const cross = crossingRoads(layout.roads, r);
     if (r.axis === "h") {
       for (const [a, b] of spans(r.x, r.x + r.w, cross.map((o) => [o.x, o.x + o.w]))) {
         ctx.fillRect(a, r.y - 3, b - a, 3);
@@ -288,7 +292,7 @@ function drawRoads(ctx, layout) {
   // curb face: a lit lip on the pavement side
   ctx.fillStyle = "rgba(255,255,255,0.07)";
   for (const r of layout.roads) {
-    const cross = layout.roads.filter((o) => o.axis !== r.axis);
+    const cross = crossingRoads(layout.roads, r);
     if (r.axis === "h") {
       for (const [a, b] of spans(r.x, r.x + r.w, cross.map((o) => [o.x, o.x + o.w]))) ctx.fillRect(a, r.y - 3, b - a, 1);
     } else {
@@ -313,7 +317,7 @@ function drawRoads(ctx, layout) {
   }
   // lane markings
   ctx.fillStyle = "rgba(226,178,60,0.55)";
-  for (const r of layout.roads) {
+  for (const r of layout.roads.filter((r) => kindOf(r).marking)) {
     if (r.axis === "h") {
       for (let x = r.x; x < r.x + r.w; x += UNIT * 2) ctx.fillRect(x, r.y + r.h / 2 - 1, UNIT, 2);
     } else {
@@ -322,26 +326,23 @@ function drawRoads(ctx, layout) {
   }
   // crosswalks at each intersection
   ctx.fillStyle = "rgba(210,214,220,0.38)";
-  const hs = layout.roads.filter((r) => r.axis === "h");
-  const vs = layout.roads.filter((r) => r.axis === "v");
   // zebra stripes: half a unit wide, centred in each unit, two units deep, one
   // unit back from the junction; the tactile paving on the sidewalk matches
   const stripe = UNIT / 2;
-  for (const h of hs) {
-    for (const v of vs) {
-      for (let i = 0; i < v.w; i += UNIT) {
-        ctx.fillRect(v.x + i + stripe / 2, h.y - UNIT * 3, stripe, UNIT * 2);
-        ctx.fillRect(v.x + i + stripe / 2, h.y + h.h + UNIT, stripe, UNIT * 2);
-      }
-      for (let i = 0; i < h.h; i += UNIT) {
-        ctx.fillRect(v.x - UNIT * 3, h.y + i + stripe / 2, UNIT * 2, stripe);
-        ctx.fillRect(v.x + v.w + UNIT, h.y + i + stripe / 2, UNIT * 2, stripe);
-      }
+  for (const { h, v, arms, crosswalk } of junctionsOf(layout.roads)) {
+    if (!crosswalk) continue;
+    for (let i = 0; i < v.w; i += UNIT) {
+      if (arms.n) ctx.fillRect(v.x + i + stripe / 2, h.y - UNIT * 3, stripe, UNIT * 2);
+      if (arms.s) ctx.fillRect(v.x + i + stripe / 2, h.y + h.h + UNIT, stripe, UNIT * 2);
+    }
+    for (let i = 0; i < h.h; i += UNIT) {
+      if (arms.w) ctx.fillRect(v.x - UNIT * 3, h.y + i + stripe / 2, UNIT * 2, stripe);
+      if (arms.e) ctx.fillRect(v.x + v.w + UNIT, h.y + i + stripe / 2, UNIT * 2, stripe);
     }
   }
   ctx.font = "14px Menlo, monospace";
   ctx.fillStyle = "rgba(210,214,220,0.16)";
-  for (const r of layout.roads) {
+  for (const r of layout.roads.filter((r) => kindOf(r).label)) {
     ctx.save();
     if (r.axis === "h") ctx.fillText(r.name.split("").join(" "), r.x + 300, r.y + r.h / 2 + 22);
     else {
@@ -361,8 +362,7 @@ export function renderCity(layout, templates) {
   // ground and sidewalks first, then the roads over them
   drawGround(ctx, layout);
   drawRoads(ctx, layout);
-  // behind-the-store parking lot, as in the concept map
-  drawLot(ctx, 160, 260, 560, 180);
+  for (const lot of layout.lots ?? []) drawLot(ctx, lot.x, lot.y, lot.w, lot.h);
 
   dimRect(ctx, 0, 0, c.width, c.height);
   // streetlight pools baked under everything else
@@ -379,11 +379,12 @@ export function renderCity(layout, templates) {
   layout.solids.forEach((s, i) => {
     const kind = s.kind === "precinct" ? "precinct" : "block";
     const doors = kind === "precinct" ? [{ x: s.x + s.w / 2, w: 44 }] : [];
-    const def = { style: kind, material: kind === "precinct" ? "slate" : material[i % material.length] };
+    const def = { style: kind, material: s.material ?? (kind === "precinct" ? "slate" : material[i % material.length]) };
     drawFacade(ctx, { x: s.x, y: s.y + s.h, w: s.w, h: style.facade.tall.height }, def, doors, seeded(s.x + s.y));
   });
   for (const s of layout.solids) {
     paintRoof(ctx, s.x, s.y, s.w, s.h, s.x + s.y);
+    if (s.sign && s.kind !== "precinct") drawRoofSign(ctx, { x: s.x, y: s.y, w: s.w, h: s.h }, { sign: s.sign, signColor: s.signColor ?? "#c9d2dc" });
     if (s.kind === "precinct") {
       ctx.fillStyle = "#1b2a4f";
       ctx.fillRect(s.x + 20, s.y + s.h - 30, 120, 12);
@@ -488,7 +489,7 @@ export function spawnEstablishment(inst, tpl, city) {
   const roofKey = `roof_${id}`;
   if (typeof game !== "undefined" && game.cache?.addImage) {
     const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y);
-    if (tpl.facade?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, tpl.facade);
+    if (facadeOf(inst, tpl)?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, facadeOf(inst, tpl));
     game.cache.addImage(roofKey, "", roofTexture);
   }
   spawn("roof", { Position: { x, y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });

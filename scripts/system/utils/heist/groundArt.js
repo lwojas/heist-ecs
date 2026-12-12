@@ -1,5 +1,6 @@
 import { palette } from "../../../data/heist/VisualStyle.js";
 import { litBox, seeded } from "./paint.js";
+import { blocksOf, crossingRoads, junctionsOf, kindOf } from "../../../data/heist/maps/RoadKit.js";
 
 // The ground between the roads. Each block (the area the roads enclose) gets
 // one of a few surface variants, and a sidewalk of paving flags runs along
@@ -33,24 +34,7 @@ function hash(x, y) {
   return n - Math.floor(n);
 }
 
-function blocks(layout) {
-  const cuts = (axis, size) => {
-    const list = layout.roads.filter((r) => r.axis === axis).sort((a, b) => (axis === "v" ? a.x - b.x : a.y - b.y));
-    const out = [];
-    let at = 0;
-    for (const r of list) {
-      const start = axis === "v" ? r.x : r.y;
-      const len = axis === "v" ? r.w : r.h;
-      out.push([at, start]);
-      at = start + len;
-    }
-    out.push([at, size]);
-    return out;
-  };
-  const xs = cuts("v", layout.width);
-  const ys = cuts("h", layout.height);
-  return xs.flatMap(([x0, x1]) => ys.map(([y0, y1]) => ({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 })));
-}
+const blocks = (layout) => blocksOf(layout.roads, layout.width, layout.height);
 
 function clipTo(ctx, r, paint) {
   ctx.save();
@@ -148,7 +132,7 @@ function speckle(ctx, r, rnd, density, strength) {
 // Sidewalk strips: exactly SIDEWALK wide, flush with the road edge
 function stripsOf(layout) {
   const out = [];
-  for (const r of layout.roads) {
+  for (const r of layout.roads.filter((r) => kindOf(r).sidewalk)) {
     if (r.axis === "h") {
       out.push({ x: r.x, y: r.y - SIDEWALK, w: r.w, h: SIDEWALK });
       out.push({ x: r.x, y: r.y + r.h, w: r.w, h: SIDEWALK });
@@ -184,8 +168,8 @@ function flags(ctx, s) {
 // The sidewalk's outer edge where it meets the block's own surface: a dark
 // joint with a lit lip. It stops where another sidewalk takes over.
 function outerEdges(ctx, layout) {
-  for (const r of layout.roads) {
-    const cross = layout.roads.filter((o) => o.axis !== r.axis);
+  for (const r of layout.roads.filter((r) => kindOf(r).sidewalk)) {
+    const cross = crossingRoads(layout.roads, r);
     const reach = SIDEWALK;
     if (r.axis === "h") {
       const cuts = cross.map((o) => [o.x - reach, o.x + o.w + reach]);
@@ -228,21 +212,20 @@ function tactile(ctx, layout) {
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   };
-  const hs = layout.roads.filter((r) => r.axis === "h");
-  const vs = layout.roads.filter((r) => r.axis === "v");
-  for (const h of hs) {
-    for (const v of vs) {
-      // crossings of the vertical road, a unit back from the junction: one unit
-      // wide on the sidewalk, as deep as the zebra stripes (two units)
-      for (const y of [h.y - UNIT * 3, h.y + h.h + UNIT]) {
-        patch(v.x - UNIT, y, UNIT, UNIT * 2);
-        patch(v.x + v.w, y, UNIT, UNIT * 2);
-      }
-      // crossings of the horizontal road
-      for (const x of [v.x - UNIT * 3, v.x + v.w + UNIT]) {
-        patch(x, h.y - UNIT, UNIT * 2, UNIT);
-        patch(x, h.y + h.h, UNIT * 2, UNIT);
-      }
+  for (const { h, v, arms, crosswalk } of junctionsOf(layout.roads)) {
+    if (!crosswalk) continue;
+    // crossings of the vertical road, a unit back from the junction: one unit
+    // wide on the sidewalk, as deep as the zebra stripes (two units)
+    for (const [on, y] of [[arms.n, h.y - UNIT * 3], [arms.s, h.y + h.h + UNIT]]) {
+      if (!on) continue;
+      patch(v.x - UNIT, y, UNIT, UNIT * 2);
+      patch(v.x + v.w, y, UNIT, UNIT * 2);
+    }
+    // crossings of the horizontal road
+    for (const [on, x] of [[arms.w, v.x - UNIT * 3], [arms.e, v.x + v.w + UNIT]]) {
+      if (!on) continue;
+      patch(x, h.y - UNIT, UNIT * 2, UNIT);
+      patch(x, h.y + h.h, UNIT * 2, UNIT);
     }
   }
 }
@@ -335,7 +318,7 @@ export function drawGround(ctx, layout) {
 // road settles into its edge instead of stopping at a hard line
 export function drawGutters(ctx, layout) {
   for (const r of layout.roads) {
-    const cross = layout.roads.filter((o) => o.axis !== r.axis);
+    const cross = crossingRoads(layout.roads, r);
     const band = (x, y, w, h) => {
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.fillRect(x, y, w, h);

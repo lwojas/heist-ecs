@@ -3,7 +3,7 @@ import { EventBus } from "./services/EventBus.js";
 import { EntityManager } from "./services/EntityManager.js";
 import { PrefabFactory } from "./services/PrefabFactory.js";
 import { heistDefaults, stripSprites } from "./data/heist/Prefabs.js";
-import { cityLayout } from "./data/heist/CityLayout.js";
+import { resolveMap } from "./data/heist/maps/index.js";
 import { establishmentTemplates } from "./data/heist/Establishments.js";
 import { runConfig } from "./data/heist/RunConfig.js";
 import { seedRandom } from "./system/utils/heist/rng.js";
@@ -37,7 +37,8 @@ import { HeistDebugSystem } from "./system/heist/HeistDebugSystem.js";
 // With { headless: true } nothing touches Phaser, so tests can run the full
 // robbery -> witness -> report -> police loop in Node. The presentation
 // systems (input, HUD, fx) only touch Phaser when constructed.
-export function createHeistWorld({ headless = false, seed = runConfig.seed } = {}) {
+export function createHeistWorld({ headless = false, seed = runConfig.seed, map } = {}) {
+  const cityLayout = typeof map === "object" && map ? map : resolveMap(map);
   seedRandom(seed);
   new EventBus("game");
   const entityManager = new EntityManager();
@@ -127,5 +128,5 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     s.debug?.update();
   }
 
-  return { entityManager, systems, clock, player, step, nav: ServiceLocator.resolve("game", "NavGrid"), run };
+  return { entityManager, systems, clock, player, step, layout: cityLayout, nav: ServiceLocator.resolve("game", "NavGrid"), run };
 }

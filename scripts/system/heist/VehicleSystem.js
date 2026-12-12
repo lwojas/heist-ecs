@@ -5,8 +5,7 @@ import { clamp, dist, angleDiff } from "../utils/heist/geometry.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { integrate, collideCars, collideWalls, circleVsCar, velocityAt } from "../utils/heist/carPhysics.js";
 import { weapons } from "../../data/heist/Weapons.js";
-import { policeConfig } from "../../data/heist/Police.js";
-import { patrolLeg, receiveAtStation } from "../utils/heist/fleet.js";
+import { patrolLeg, receiveAtStation, policeSettings } from "../utils/heist/fleet.js";
 
 const SUBSTEPS = 3; // physics steps per tick, so fast cars cannot tunnel through walls or each other
 const CRASH_MIN = 40; // speed change (px/s) below which a bump does no damage
@@ -14,7 +13,7 @@ const CRASH_NOISE_GAP = 0.35; // seconds between crash sounds from one car
 const PED_MASS = 80;
 const STUCK_SECONDS = 2.5; // no progress toward the destination for this long = wedged
 const REVERSE_SECONDS = 1.1;
-const CORNER_RANGE = 170; // a patrol starts braking this far from a sharp turn
+const CORNER_RANGE = 190; // cars start braking this far from a sharp turn
 const CORNER_SPEED = 55;
 const MAX_K_TURNS = 2; // turn-arounds per route before the stuck logic takes over
 const MAX_RECOVERIES = 2; // reverse attempts before the officers just get out
@@ -43,7 +42,7 @@ export class VehicleSystem extends System {
         const auto = this.autopilot(car, v, pos, dt);
         throttle = auto.throttle;
         steer = auto.steer;
-        maxSpeed = Math.min(maxSpeed, v.patrol ? policeConfig.baseline.carPatrolSpeed : 215 * (v.speedMult ?? 1));
+        maxSpeed = Math.min(maxSpeed, v.patrol ? policeSettings().carPatrolSpeed : 215 * (v.speedMult ?? 1));
         if (auto.done) continue;
       } else if (!v.driverId) {
         throttle = 0;
@@ -172,7 +171,7 @@ export class VehicleSystem extends System {
     if (v.arrived && !v.leaving) return { throttle: 0, steer: 0, done: false };
     v.pathIndex ??= 0;
     let target = v.path[v.pathIndex];
-    while (target && dist(pos.x, pos.y, target.x, target.y) < 36) {
+    while (target && dist(pos.x, pos.y, target.x, target.y) < this.reach(v, pos, target)) {
       v.pathIndex++;
       target = v.path[v.pathIndex];
     }
@@ -203,14 +202,16 @@ export class VehicleSystem extends System {
       v.reverseUntil = t + REVERSE_SECONDS;
     }
     if (t < (v.reverseUntil ?? 0)) return { throttle: -1, steer: -clamp(diff * 2.5, -1, 1), done: false };
-    const last = v.path[v.path.length - 1];
-    const left = dist(pos.x, pos.y, last.x, last.y);
+    // Progress is the route left to drive, which falls as the car follows it round a corner
+    // (the straight-line distance to the end does not: a route may head away before it turns back)
+    let left = dist(pos.x, pos.y, target.x, target.y);
+    for (let i = v.pathIndex; i + 1 < v.path.length; i++) left += dist(v.path[i].x, v.path[i].y, v.path[i + 1].x, v.path[i + 1].y);
     if (!v.progress || left < v.progress.best - 15) v.progress = { best: left, at: t };
     else if (t - v.progress.at > STUCK_SECONDS) {
       v.recoveries = (v.recoveries ?? 0) + 1;
       v.progress = { best: left, at: t };
       if (v.recoveries <= MAX_RECOVERIES || v.patrol) {
-        v.reverseUntil = t + REVERSE_SECONDS;
+        v.reverseUntil = t + REVERSE_SECONDS * (v.patrol ? 2 : 1);
         // A patrol has nowhere it must be: after a couple of tries it picks another street
         if (v.patrol && v.recoveries > MAX_RECOVERIES) patrolLeg(car);
       } else if (v.leaving) {
@@ -226,13 +227,28 @@ export class VehicleSystem extends System {
     // Heading error steers, the yaw rate damps it so the car does not weave
     const steer = clamp(diff * 2 - v.spin * 0.35, -1, 1);
     let throttle = Math.abs(diff) > 1.1 ? 0.25 : clamp(1.4 - Math.abs(diff), 0.4, 1);
-    // Patrols brake for a sharp corner instead of putting the cruiser into the kerb
-    const next = v.path[v.pathIndex + 1];
-    if (v.patrol && next && dist(pos.x, pos.y, target.x, target.y) < CORNER_RANGE) {
-      const turn = Math.abs(angleDiff(Math.atan2(target.y - pos.y, target.x - pos.x), Math.atan2(next.y - target.y, next.x - target.x)));
-      if (turn > 0.6 && v.speed > CORNER_SPEED) throttle = -0.6;
+    // Pointing well off the target at speed: slow down to turn instead of arcing wide
+    if (Math.abs(diff) > 0.8 && v.speed > 60) throttle = -0.5;
+    // Brake for a corner instead of putting the car into the kerb: the sharper, the slower
+    const turn = this.turnAt(pos, target, v.path[v.pathIndex + 1]);
+    if (turn > 0.5 && dist(pos.x, pos.y, target.x, target.y) < CORNER_RANGE) {
+      const limit = turn > 1.2 ? CORNER_SPEED : CORNER_SPEED * 1.6;
+      if (v.speed > limit) throttle = -0.6;
     }
     return { throttle, steer, done: false };
+  }
+
+  // How sharply the route turns at `target` (0 straight on, ~1.57 a right angle)
+  turnAt(pos, target, next) {
+    if (!next) return 0;
+    return Math.abs(angleDiff(Math.atan2(target.y - pos.y, target.x - pos.x), Math.atan2(next.y - target.y, next.x - target.x)));
+  }
+
+  // How close counts as having reached a waypoint: a turn starts a little early so the car
+  // swings round inside the junction instead of overshooting its far side
+  reach(v, pos, target) {
+    const next = v.path[v.pathIndex + 1];
+    return clamp(36 + this.turnAt(pos, target, next) * 22, 36, 66);
   }
 
   // Steer wide of any other car sitting in the way, to the side it is not on
@@ -251,7 +267,7 @@ export class VehicleSystem extends System {
         bias += (rel > 0 ? -1 : 1) * (1 - d / look);
       }
     }
-    return want + clamp(bias, -1, 1) * (v.patrol ? 1.0 : 0.6);
+    return want + clamp(bias, -1, 1) * 0.6;
   }
 
   // A car back at the station goes back into the pool

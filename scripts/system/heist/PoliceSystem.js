@@ -18,6 +18,7 @@ const WITNESS_CHASE_SECONDS = 12; // give up on a witness who can't be reached
 
 const RADIO_TYPES = ["body", "officer_down", "explosion", "murder", "shooting", "violence"];
 
+const EDGE_MARGIN = 60; // search points keep this far from the map border
 const CONTACT_MEMORY = 1.5; // seconds after the last sighting that the team still counts as in contact
 
 const MODE_LABELS = {
@@ -586,7 +587,9 @@ export class PoliceSystem extends System {
     const outdoor = [];
     const add = (x, y) => {
       const p = nav().nearestFree(x, y);
-      if (p) outdoor.push({ ...p, inside: false });
+      // The strip along the map edge is a dead end for officers on foot
+      const edge = svc("City").layout;
+      if (p && p.x > EDGE_MARGIN && p.y > EDGE_MARGIN && p.x < edge.width - EDGE_MARGIN && p.y < edge.height - EDGE_MARGIN) outdoor.push({ ...p, inside: false });
     };
     // Follow the carnage: project ahead of the trail from older leads to the newest
     const trail = report.leads.filter((l) => t - l.t < pressureConfig.leadMemory && dist(l.x, l.y, centre.x, centre.y) > 40);

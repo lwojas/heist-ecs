@@ -176,6 +176,26 @@ function paintElevation(ctx, w, h, def, doors, rnd) {
     }
     // doors run almost the full height of the wall
     for (const d of doors) door(ctx, d.x, y + 4, d.w, h - 7, def.light ?? COOL);
+  } else if (def.style === "industrial") {
+    // high slit windows along the wall, roller shutters where the doors are
+    for (const [a, b] of spans) {
+      for (let wx = a + 6; wx + 20 < b; wx += 40) {
+        ctx.fillStyle = palette.ink;
+        ctx.fillRect(wx - 1, y + 5, 22, 7);
+        ctx.fillStyle = rnd() > 0.5 ? alpha(COOL, 0.45) : "#0f1318";
+        ctx.fillRect(wx, y + 6, 20, 5);
+      }
+    }
+    for (const d of doors) {
+      ctx.fillStyle = palette.ink;
+      ctx.fillRect(d.x - d.w / 2 - 1, y + 3, d.w + 2, h - 5);
+      ctx.fillStyle = "#4a515b";
+      ctx.fillRect(d.x - d.w / 2, y + 4, d.w, h - 7);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      for (let sy = y + 8; sy < y + h - 4; sy += 4) ctx.fillRect(d.x - d.w / 2, sy, d.w, 1);
+      ctx.fillStyle = def.signColor ?? "#e2c26a";
+      ctx.fillRect(d.x - d.w / 2, y + 4, d.w, 2);
+    }
   } else if (def.style === "house") {
     for (const [a, b] of spans) {
       for (let wx = a + 8; wx + 14 < b; wx += 36) {

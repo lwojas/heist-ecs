@@ -1,38 +1,41 @@
 import { policeConfig } from "../../../data/heist/Police.js";
 import { weapons } from "../../../data/heist/Weapons.js";
 import { nav, svc, spawn, entityManager } from "./world.js";
-import { dist, angleDiff, angleTo } from "./geometry.js";
-import { pick } from "./rng.js";
+import { dist } from "./geometry.js";
+import { random } from "./rng.js";
+import { roadRoute, patrolPoints } from "./roadGraph.js";
 
 // Police cars: routing, patrol legs and the trip to and from the station.
 // The cars themselves are driven by VehicleSystem's autopilot.
 
+// Police.js numbers with the current map's overrides (a bigger city has more patrols)
+export function policeSettings() {
+  const city = svc("City");
+  return { ...policeConfig.baseline, ...(city.police?.baseline ?? {}), stationCars: city.police?.stationCars ?? policeConfig.station.cars };
+}
+
 export const findStation = () => entityManager().world.find((e) => e.hasComponent("PoliceStationComponent"));
 export const findCommand = () => entityManager().world.find((e) => e.hasComponent("PoliceCommandComponent"));
 
-// Points along the road centrelines that patrols cruise between
+// Places patrols cruise between: junctions and the middle of long stretches of through roads
 export function roadWaypoints() {
   const city = svc("City");
-  if (city.patrolPoints) return city.patrolPoints;
-  const points = [];
-  for (const r of city.layout.roads) {
-    const horizontal = r.axis === "h";
-    const length = horizontal ? r.w : r.h;
-    for (let s = 200; s < length - 100; s += 300) {
-      const p = nav().nearestFree(horizontal ? r.x + s : r.x + r.w / 2, horizontal ? r.y + r.h / 2 : r.y + s, true);
-      if (p) points.push({ ...p, heading: horizontal ? 0 : Math.PI / 2 });
-    }
-  }
-  city.patrolPoints = points;
-  return points;
+  return (city.patrolPoints ??= patrolPoints(city.layout.roads));
 }
 
 // Aim a car at a point by road. Sets the path only; the autopilot does the driving.
 export function routeCar(car, x, y) {
   const v = car.getComponent("VehicleComponent");
   const pos = car.getComponent("Position");
-  const road = nav().nearestFree(x, y, true) ?? { x, y };
-  v.path = nav().findPath(pos.x, pos.y, road.x, road.y, { roadOnly: true, radius: 14 });
+  const roads = svc("City").layout.roads;
+  // A moving car carries on the way it is pointing rather than turning round to start
+  const heading = Math.abs(v.speed) > 25 ? v.angle : null;
+  let path = roadRoute(roads, pos, { x, y }, { heading });
+  if (!path.length) {
+    const road = nav().nearestFree(x, y, true) ?? { x, y };
+    path = nav().findPath(pos.x, pos.y, road.x, road.y, { roadOnly: true, radius: 14 });
+  }
+  v.path = path;
   v.pathIndex = 0;
   // Re-aiming at roughly the same place must not reset the stuck detector
   if (!v.aim || dist(v.aim.x, v.aim.y, x, y) > 100) {
@@ -43,40 +46,23 @@ export function routeCar(car, x, y) {
   v.arrived = false;
 }
 
-// Cruising stays on the road centrelines: out to the nearest one, along it, round the
-// junction onto the next. Long diagonal paths cut corners into kerbs.
+// Cruising: a random through-road junction somewhere ahead, routed along the centrelines
 export function patrolLeg(car) {
-  const city = svc("City");
   const v = car.getComponent("VehicleComponent");
   const pos = car.getComponent("Position");
-  const roads = city.layout.roads.map((r) => ({ ...r, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }));
-  const roadOf = (p) =>
-    roads.reduce((best, r) => {
-      const d = r.axis === "h" ? Math.abs(p.y - r.cy) : Math.abs(p.x - r.cx);
-      return d < best.d ? { r, d } : best;
-    }, { r: roads[0], d: Infinity }).r;
-  const here = roadOf(pos);
-  // Prefer somewhere ahead: a U-turn at speed ends in a kerb
+  const roads = svc("City").layout.roads;
   const far = roadWaypoints().filter((p) => dist(pos.x, pos.y, p.x, p.y) > 300);
-  const ahead = far.filter((p) => Math.abs(angleDiff(v.angle, angleTo(pos.x, pos.y, p.x, p.y))) < 1.2);
-  const goal = pick(ahead.length ? ahead : far.length ? far : roadWaypoints());
-  const there = roadOf(goal);
-  const onRoad = (r, p) => (r.axis === "h" ? { x: p.x, y: r.cy } : { x: r.cx, y: p.y });
-  const path = [];
-  if (here === there) path.push(onRoad(here, goal));
-  else if (here.axis !== there.axis) {
-    const h = here.axis === "h" ? here : there;
-    const vr = here.axis === "h" ? there : here;
-    path.push(onRoad(here, { x: vr.cx, y: h.cy }), onRoad(there, goal));
-  } else {
-    // parallel roads: go across on the nearest cross street
-    const cross = roads.find((r) => r.axis !== here.axis);
-    const mid = here.axis === "h" ? { x: cross.cx, y: here.cy } : { x: here.cx, y: cross.cy };
-    path.push(mid, here.axis === "h" ? { x: cross.cx, y: there.cy } : { x: there.cx, y: cross.cy }, onRoad(there, goal));
+  const goals = [...(far.length ? far : roadWaypoints())];
+  const moving = Math.abs(v.speed) > 25;
+  let path = [];
+  for (let tries = 0; tries < 6 && goals.length; tries++) {
+    const goal = goals.splice(Math.floor(random() * goals.length), 1)[0];
+    path = roadRoute(roads, pos, goal, { heading: moving ? v.angle : null });
+    if (path.length) break;
   }
   v.path = path;
   v.pathIndex = 0;
-  v.aim = path[path.length - 1];
+  v.aim = path[path.length - 1] ?? null;
   v.progress = null;
   v.kTurns = 0;
   v.arrived = false;
