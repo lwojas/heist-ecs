@@ -5,6 +5,8 @@ import { clamp, dist, angleDiff } from "../utils/heist/geometry.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { integrate, collideCars, collideWalls, circleVsCar, velocityAt } from "../utils/heist/carPhysics.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { policeConfig } from "../../data/heist/Police.js";
+import { patrolLeg, receiveAtStation } from "../utils/heist/fleet.js";
 
 const SUBSTEPS = 3; // physics steps per tick, so fast cars cannot tunnel through walls or each other
 const CRASH_MIN = 40; // speed change (px/s) below which a bump does no damage
@@ -12,6 +14,9 @@ const CRASH_NOISE_GAP = 0.35; // seconds between crash sounds from one car
 const PED_MASS = 80;
 const STUCK_SECONDS = 2.5; // no progress toward the destination for this long = wedged
 const REVERSE_SECONDS = 1.1;
+const CORNER_RANGE = 170; // a patrol starts braking this far from a sharp turn
+const CORNER_SPEED = 55;
+const MAX_K_TURNS = 2; // turn-arounds per route before the stuck logic takes over
 const MAX_RECOVERIES = 2; // reverse attempts before the officers just get out
 
 // Vehicles are ordinary entities. This system turns driver / autopilot input into
@@ -38,7 +43,7 @@ export class VehicleSystem extends System {
         const auto = this.autopilot(car, v, pos, dt);
         throttle = auto.throttle;
         steer = auto.steer;
-        maxSpeed = Math.min(maxSpeed, 215 * (v.speedMult ?? 1));
+        maxSpeed = Math.min(maxSpeed, v.patrol ? policeConfig.baseline.carPatrolSpeed : 215 * (v.speedMult ?? 1));
         if (auto.done) continue;
       } else if (!v.driverId) {
         throttle = 0;
@@ -172,8 +177,14 @@ export class VehicleSystem extends System {
       target = v.path[v.pathIndex];
     }
     if (!target) {
+      if (v.patrol) {
+        patrolLeg(car);
+        return { throttle: 0, steer: 0, done: false };
+      }
+      // The suspect is still driving: wait for command to aim the car at the next fix
+      if (v.keepChasing) return { throttle: 0, steer: 0, done: false };
       if (v.leaving) {
-        despawn(car);
+        this.retire(car, v);
         return { throttle: 0, steer: 0, done: true };
       }
       v.arrived = true;
@@ -186,6 +197,11 @@ export class VehicleSystem extends System {
     const diff = angleDiff(v.angle, want);
     // Wedged against a building: back out a couple of times, then give up and let
     // the officers walk the rest rather than sit in the car
+    // Pointing the wrong way and nearly stopped: back out turning rather than creep round on the spot
+    if (Math.abs(diff) > 2.2 && Math.abs(v.speed) < 40 && t >= (v.reverseUntil ?? 0) + 1 && (v.kTurns ?? 0) < MAX_K_TURNS) {
+      v.kTurns = (v.kTurns ?? 0) + 1;
+      v.reverseUntil = t + REVERSE_SECONDS;
+    }
     if (t < (v.reverseUntil ?? 0)) return { throttle: -1, steer: -clamp(diff * 2.5, -1, 1), done: false };
     const last = v.path[v.path.length - 1];
     const left = dist(pos.x, pos.y, last.x, last.y);
@@ -193,9 +209,12 @@ export class VehicleSystem extends System {
     else if (t - v.progress.at > STUCK_SECONDS) {
       v.recoveries = (v.recoveries ?? 0) + 1;
       v.progress = { best: left, at: t };
-      if (v.recoveries <= MAX_RECOVERIES) v.reverseUntil = t + REVERSE_SECONDS;
-      else if (v.leaving) {
-        despawn(car);
+      if (v.recoveries <= MAX_RECOVERIES || v.patrol) {
+        v.reverseUntil = t + REVERSE_SECONDS;
+        // A patrol has nowhere it must be: after a couple of tries it picks another street
+        if (v.patrol && v.recoveries > MAX_RECOVERIES) patrolLeg(car);
+      } else if (v.leaving) {
+        this.retire(car, v);
         return { throttle: 0, steer: 0, done: true };
       } else {
         v.arrived = true;
@@ -206,25 +225,39 @@ export class VehicleSystem extends System {
     }
     // Heading error steers, the yaw rate damps it so the car does not weave
     const steer = clamp(diff * 2 - v.spin * 0.35, -1, 1);
-    return { throttle: Math.abs(diff) > 1.1 ? 0.25 : clamp(1.4 - Math.abs(diff), 0.4, 1), steer, done: false };
+    let throttle = Math.abs(diff) > 1.1 ? 0.25 : clamp(1.4 - Math.abs(diff), 0.4, 1);
+    // Patrols brake for a sharp corner instead of putting the cruiser into the kerb
+    const next = v.path[v.pathIndex + 1];
+    if (v.patrol && next && dist(pos.x, pos.y, target.x, target.y) < CORNER_RANGE) {
+      const turn = Math.abs(angleDiff(Math.atan2(target.y - pos.y, target.x - pos.x), Math.atan2(next.y - target.y, next.x - target.x)));
+      if (turn > 0.6 && v.speed > CORNER_SPEED) throttle = -0.6;
+    }
+    return { throttle, steer, done: false };
   }
 
   // Steer wide of any other car sitting in the way, to the side it is not on
   avoidCars(car, v, pos, want) {
     let bias = 0;
+    const look = v.patrol ? 170 : 120; // cruising patrols look further ahead for parked cars on the road
     for (const e of entityManager().world) {
       const ov = e !== car && e.getComponent("VehicleComponent");
       if (!ov) continue;
       const op = e.getComponent("Position");
       const d = dist(pos.x, pos.y, op.x, op.y);
-      if (d > 120) continue;
+      if (d > look) continue;
       const rel = angleDiff(want, Math.atan2(op.y - pos.y, op.x - pos.x));
       // clearance needed to the side shrinks with distance, so only react to what we would clip
       if (Math.abs(rel) < Math.asin(Math.min(1, (v.handling.width * 2 + 10) / Math.max(d, 1)))) {
-        bias += (rel > 0 ? -1 : 1) * (1 - d / 120);
+        bias += (rel > 0 ? -1 : 1) * (1 - d / look);
       }
     }
-    return want + clamp(bias, -1, 1) * 0.6;
+    return want + clamp(bias, -1, 1) * (v.patrol ? 1.0 : 0.6);
+  }
+
+  // A car back at the station goes back into the pool
+  retire(car, v) {
+    receiveAtStation(v);
+    despawn(car);
   }
 
   // Officers step out of the car at the scene
@@ -247,7 +280,7 @@ export class VehicleSystem extends System {
           // Deliberately slower than the player (walk 112, run 185) so you can outmanoeuvre them
           MoveComponent: { speed: 66 * (1 + (spec.speed - 1) * 0.4), runMult: 1.45 },
           AimComponent: { spreadMult: 2.1 },
-          PoliceTaskComponent: { reportId: v.reportId, carId: car.id, mode: "investigate" },
+          PoliceTaskComponent: { reportId: v.reportId, carId: car.id, mode: "investigate", origin: v.origin, spec, home: { x: free.x, y: free.y, radius: 120 } },
         },
       );
     });

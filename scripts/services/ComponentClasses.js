@@ -47,6 +47,8 @@ import { AppearanceComponent } from "../components/heist/AppearanceComponent.js"
 import { BodyComponent } from "../components/heist/BodyComponent.js";
 import { BombCollarComponent } from "../components/heist/BombCollarComponent.js";
 import { CCTVComponent } from "../components/heist/CCTVComponent.js";
+import { PoliceStationComponent } from "../components/heist/PoliceStationComponent.js";
+import { PoliceCommandComponent } from "../components/heist/PoliceCommandComponent.js";
 import { CrimeReportComponent } from "../components/heist/CrimeReportComponent.js";
 import { EstablishmentComponent } from "../components/heist/EstablishmentComponent.js";
 import { HearingComponent } from "../components/heist/HearingComponent.js";
@@ -123,6 +125,8 @@ export const componentClasses = {
   BombCollarComponent: BombCollarComponent,
   CCTVComponent: CCTVComponent,
   CrimeReportComponent: CrimeReportComponent,
+  PoliceStationComponent: PoliceStationComponent,
+  PoliceCommandComponent: PoliceCommandComponent,
   EstablishmentComponent: EstablishmentComponent,
   HearingComponent: HearingComponent,
   HittableComponent: HittableComponent,

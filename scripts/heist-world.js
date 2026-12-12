@@ -8,6 +8,7 @@ import { establishmentTemplates } from "./data/heist/Establishments.js";
 import { runConfig } from "./data/heist/RunConfig.js";
 import { seedRandom } from "./system/utils/heist/rng.js";
 import { buildNav, renderCity, spawnCity } from "./system/utils/heist/cityBuilder.js";
+import { spawnPoliceBaseline } from "./system/utils/heist/policeBaseline.js";
 import { generateTextures } from "./system/utils/heist/textures.js";
 import { spriteLayers } from "./system/utils/spriteLayers.js";
 import { InformationSystem } from "./system/heist/InformationSystem.js";
@@ -15,7 +16,7 @@ import { CCTVSystem } from "./system/heist/CCTVSystem.js";
 import { ReactionSystem } from "./system/heist/ReactionSystem.js";
 import { BehaviourSystem } from "./system/heist/BehaviourSystem.js";
 import { PoliceSystem } from "./system/heist/PoliceSystem.js";
-import { DispatchSystem } from "./system/heist/DispatchSystem.js";
+import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
@@ -57,6 +58,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
   }
 
   const player = spawnCity(cityLayout, establishmentTemplates);
+  spawnPoliceBaseline();
 
   const systems = {
     information: new InformationSystem(),
@@ -64,7 +66,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
     reaction: new ReactionSystem(),
     behaviour: new BehaviourSystem(),
     police: new PoliceSystem(),
-    dispatch: new DispatchSystem(),
+    director: new PoliceDirectorSystem(),
     pathFollow: new PathFollowSystem(),
     firearm: new FirearmSystem(),
     movement: new MovementSystem(),
@@ -108,7 +110,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed } = {
       s.reaction.update();
       s.behaviour.update(dt);
       s.police.update(dt);
-      s.dispatch.update();
+      s.director.update(dt);
       s.pathFollow.update();
       s.firearm.update(dt);
       s.movement.update(dt);

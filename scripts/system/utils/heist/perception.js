@@ -72,6 +72,7 @@ export function addFact(knowledge, fact) {
       f.type === fact.type &&
       f.how === fact.how &&
       f.perpId === fact.perpId &&
+      f.subjectId === (fact.subjectId ?? null) &&
       t - f.t < 4 &&
       dist(f.x, f.y, fact.x, fact.y) < 80,
   );
@@ -95,12 +96,13 @@ export function addFact(knowledge, fact) {
     weaponId: fact.weaponId ?? null,
     vehicleId: fact.vehicleId ?? null,
     establishmentId: fact.establishmentId ?? null,
+    subjectId: fact.subjectId ?? null, // the body or car this is about, so one casualty is counted once
     severity,
     reported: false,
   };
   knowledge.facts.push(stored);
   // Bodies are evidence, not an ongoing threat: they draw curiosity, not panic
-  if (["violence", "murder", "shooting"].includes(stored.type)) knowledge.seenViolenceAt = t;
+  if (["violence", "murder", "shooting", "explosion"].includes(stored.type)) knowledge.seenViolenceAt = t;
   return stored;
 }
 

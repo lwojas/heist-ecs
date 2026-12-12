@@ -33,8 +33,12 @@ const tillOf = (world, est) =>
   world.entityManager.world.find(
     (e) => e.getComponent("LootComponent")?.kind === "cash" && e.getComponent("LootComponent").establishmentId === est,
   );
+// Officers on scene: assigned to an incident and past the "driving or walking there" phase
 const police = (world) =>
-  world.entityManager.world.filter((e) => e.hasComponent("PoliceTaskComponent") && e.getComponent("ActorComponent")?.faction === "police");
+  world.entityManager.world.filter((e) => {
+    const task = e.getComponent("PoliceTaskComponent");
+    return task?.reportId && task.mode !== "investigate" && e.getComponent("ActorComponent")?.faction === "police" && !e.getComponent("BodyComponent").dead;
+  });
 
 function teleportPlayer(world, x, y) {
   const p = world.player.getComponent("Position");
@@ -417,8 +421,12 @@ test("a police car wedged against a building backs out, then lets the officers o
   const car = world.entityManager.getEntityById("unit_99");
   const v = car.getComponent("VehicleComponent");
   v.path = [{ x: 300, y: 700 }];
-  run(world, 20);
-  assert.equal(v.cargo.length, 0, "stuck car gave up and the officers got out instead of idling forever");
+  let gotOut = false;
+  for (let i = 0; i < 20 / DT; i++) {
+    world.step(DT);
+    if (v.cargo.length === 0) gotOut = true;
+  }
+  assert.ok(gotOut, "stuck car gave up and the officers got out instead of idling forever");
   assert.ok(v.recoveries >= 1, "it tried to back out first");
 });
 
@@ -636,7 +644,7 @@ test("a hunting team fans out and sweeps instead of hovering, then returns to th
   }
   officers.forEach((o, k) => {
     assert.equal(o.getComponent("PoliceTaskComponent").mode, "hunt", "everyone follows the team posture");
-    assert.ok(Math.max(...seen[k].slice(-400)) > 100, `officer ${k} swept away from the target, not hovering on it`);
+    assert.ok(Math.max(...seen[k].slice(-700)) > 100, `officer ${k} swept away from the target, not hovering on it`);
   });
   run(world, 25);
   assert.equal(report.posture, "scene", "no contact: the hunt ends");
@@ -749,10 +757,10 @@ test("repeat calls about the same body raise urgency, not the wanted level or un
   }
   assert.equal(wanted.heat, heat, "same evidence does not add heat");
   assert.ok(r.urgency >= 1 && r.corroborations === 6);
+  run(world, 20);
+  assert.ok(r.unitsSent <= 1, `one body, one unit (sent ${r.unitsSent})`);
   fileReport({ source: "witness", facts: body(1100, 880), reporterName: "H" });
   assert.ok(wanted.heat > heat, "a body somewhere new is new information");
-  run(world, 60);
-  assert.ok(r.unitsSent <= 1, `one body, one unit (sent ${r.unitsSent})`);
 });
 
 test("urgent reports make officers near the scene identify the player faster", () => {

@@ -37,7 +37,7 @@ export class InformationSystem extends System {
       if (sight.scanTimer > 0) continue;
       sight.scanTimer = 0.25;
       const knowledge = observer.getComponent("KnowledgeComponent");
-      if (observer.getComponent("ActorComponent").faction === "civilian") this.noticeScenes(observer, knowledge, scenes, t);
+      if (observer.getComponent("ActorComponent").faction !== "player") this.noticeScenes(observer, knowledge, scenes, t);
       if (!canSeePoint(observer, pp.x, pp.y)) continue;
       knowledge.lastSeen.player = { x: pp.x, y: pp.y, t };
       if (holder.raised && holder.weaponId) {
@@ -90,7 +90,7 @@ export class InformationSystem extends System {
     for (const s of scenes) {
       if (knowledge.seenScenes.has(s.id) || !canSeePoint(observer, s.x, s.y)) continue;
       knowledge.seenScenes.add(s.id);
-      addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [] });
+      addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id });
       // Make the discovery visible: a feed line and a short label over the finder
       const mind = observer.getComponent("MindComponent");
       if (mind) {

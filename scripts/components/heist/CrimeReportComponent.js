@@ -35,5 +35,15 @@ export class CrimeReportComponent {
     this.leads = []; // { x, y, t, kind } evidence of where the carnage moved
     this.pointsFor = -1; // lead time the current search points were built from
     this.searchedInteriors = []; // establishment ids whose interior points were already queued
+    // Incident state. Knowledge (crime / described / identified / located) is derived, never stored
+    this.track = null; // { x, y, t, vx, vy, speed, heading, vehicleId, inVehicle } best intel on the suspect
+    this.phase = "fresh"; // fresh | investigating | stale | resolved, owned by PoliceDirectorSystem
+    this.knownBodies = []; // { x, y } casualties police know about
+    this.knownOfficersDown = []; // { x, y } downed officers police know about
+    this.downedOfficerIds = []; // officers of this incident who were shot or killed
+    this.searchedOut = false; // every search point has been checked
+    this.searchedAt = 0;
+    this.demand = 0; // officers the director currently wants here (for debugging)
+    this.nextReleaseAt = 0;
   }
 }

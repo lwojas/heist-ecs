@@ -19,5 +19,11 @@ export class PoliceTaskComponent {
     this.pursueStart = 0;
     this.lastShotReact = -999;
     this.lostAt = 0;
+    // Assignment is reportId (null = unassigned). patrol | stand_down units are free for the director.
+    this.home = data.home ?? null; // { x, y } beat or station spot to return to
+    this.origin = data.origin ?? "baseline"; // baseline | station (reinforcement, returns to be restocked)
+    this.spec = data.spec ?? null; // the cargo entry this officer came from, so they can board again
+    this.role = null; // chase | intercept | search while the team hunts
+    this.patrolWaitUntil = 0;
   }
 }

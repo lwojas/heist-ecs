@@ -40,5 +40,11 @@ export class VehicleComponent {
     this.unit = data.unit ?? null;
     this.speedMult = data.speedMult ?? 1;
     this.pathIndex = 0;
+    // Police fleet state: patrol (cruising, free) | otherwise assigned by reportId
+    this.patrol = data.patrol ?? false;
+    this.origin = data.origin ?? "baseline"; // baseline | station
+    this.aim = null; // the point the current path was aimed at
+    this.retargetAt = 0;
+    this.keepChasing = false; // do not unload at the end of the path: the suspect is still driving
   }
 }

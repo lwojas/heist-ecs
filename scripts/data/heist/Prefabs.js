@@ -122,6 +122,15 @@ export const heistDefaults = {
     CrimeReportComponent: {},
   },
 
+  police_station: {
+    Position: { x: 0, y: 0 },
+    PoliceStationComponent: {},
+  },
+
+  police_command: {
+    PoliceCommandComponent: {},
+  },
+
   run_state: {
     RunStateComponent: {},
   },

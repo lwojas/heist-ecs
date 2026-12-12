@@ -13,6 +13,7 @@ export const crimeSeverity = {
   alarm: 0.8,
   body: 0.85, // found a dead body
   officer_down: 0.95, // found a dead officer or an abandoned police car
+  explosion: 1,
 };
 
 export const crimeLabels = {
@@ -28,4 +29,5 @@ export const crimeLabels = {
   alarm: "ALARM ACTIVATION",
   body: "BODY FOUND",
   officer_down: "OFFICER DOWN",
+  explosion: "EXPLOSION",
 };
