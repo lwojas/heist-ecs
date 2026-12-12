@@ -294,3 +294,19 @@ test("the HUD's identified flag always agrees with the incidents", () => {
     if (i % 10 === 0) assert.equal(wanted.identified, openReports().some((e) => comp(e).identified), `at ${i}`);
   }
 });
+
+test("shooting at a patrolling car makes its crew pursue the shooter", () => {
+  const world = boot();
+  const car = cars(world).find((c) => c.getComponent("VehicleComponent").patrol);
+  const v = car.getComponent("VehicleComponent");
+  const cp = car.getComponent("Position");
+  at(world.player, cp.x + 100, cp.y);
+  world.step(DT);
+  emit(HeistEvents.HIT, { targetId: car.id, shooterId: world.player.id, region: "vehicle", damage: 10 });
+  const r = openReports().map(comp).find((x) => x.suspectId === world.player.id);
+  assert.ok(r, "the shooter became the suspect of an incident");
+  assert.equal(r.dangerous, true);
+  run(world, 1);
+  assert.equal(v.reportId, r.id, "the car left its patrol for the incident");
+  assert.equal(world.player.getComponent("WantedComponent").identified, true);
+});

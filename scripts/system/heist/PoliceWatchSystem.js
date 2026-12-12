@@ -170,29 +170,37 @@ export class PoliceWatchSystem extends System {
   // A colleague was shot or killed: that is a lead and a hostile contact on their incident
   onOfficerAttacked(ev, kind) {
     const victim = entityManager().getEntityById(ev.targetId);
-    if (victim?.getComponent("ActorComponent")?.faction !== "police") return;
+    const car = victim?.getComponent("VehicleComponent");
+    const isCar = car?.kind === "police" && !car.disabled && car.cargo.length > 0;
+    if (!isCar && victim?.getComponent("ActorComponent")?.faction !== "police") return;
     const shooter = ev.shooterId ? entityManager().getEntityById(ev.shooterId) : null;
     if (!shooter || shooter.getComponent("ActorComponent")?.faction === "police") return;
     const p = victim.getComponent("Position");
     const t = now();
-    const task = victim.getComponent("PoliceTaskComponent");
-    if (task) task.engagedUntil = t + cfg.engage.seconds;
-    let report = task?.reportId ? entityManager().getEntityById(task.reportId)?.getComponent("CrimeReportComponent") : null;
+    // A car's crew are its cargo, not entities: the car itself is the unit in contact
+    const unit = isCar ? car : victim.getComponent("PoliceTaskComponent");
+    if (unit) unit.engagedUntil = t + cfg.engage.seconds;
+    let report = unit?.reportId ? entityManager().getEntityById(unit.reportId)?.getComponent("CrimeReportComponent") : null;
     if (report?.mergedInto) report = null;
-    // A patrol officer shot with no incident yet: the radio call opens one
+    // A patrol unit shot with no incident yet: the radio call opens one
     report ??= comp(
       fileReport({
         source: "radio",
-        facts: [{ type: "officer_down", how: "saw", x: p.x, y: p.y, t, perpId: null, tags: [], severity: 0.95 }],
-        reporterName: victim.getComponent("ActorComponent").name,
+        facts: [{ type: isCar ? "shooting" : "officer_down", how: "saw", x: p.x, y: p.y, t, perpId: null, tags: [], severity: 0.95 }],
+        reporterName: isCar ? `UNIT ${car.unit ?? ""}` : victim.getComponent("ActorComponent").name,
       }),
     );
     addLead(report, p.x, p.y, t, kind);
-    if (!report.downedOfficerIds.includes(ev.targetId)) report.downedOfficerIds.push(ev.targetId);
+    if (!isCar && !report.downedOfficerIds.includes(ev.targetId)) report.downedOfficerIds.push(ev.targetId);
     if (kind === "officer_down") report.homicide = true;
     report.dangerous = true; // they have shot at or killed police
     report.hostileAt = t;
     report.updatedAt = t;
+    if (!isCar) return;
+    // The crew stay on it (the director puts them on the incident), and if they can see who fired, that is the suspect
+    unit.witnessOf = report.id;
+    const at = shooter.getComponent("Position");
+    if (at && carCanSee(victim, at.x, at.y)) this.identify(shooter, { report, at, by: `UNIT ${car.unit ?? ""}`, dangerous: true });
   }
 
   // What an officer knows becomes reports: bodies found, shots heard, what they saw. Hearing something
