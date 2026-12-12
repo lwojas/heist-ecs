@@ -127,6 +127,7 @@ Don't assign `task.mode` to hunt, pursue or stand_down anywhere else. Raise a le
 
 - **Identified:** `report.identified` is set when any officer's identification meter fills. With line of sight on the player (contact within 1.5s), the whole team goes to `pursue`. Officers who didn't identify the suspect are told over the radio.
 - **Officer hit or killed by the player:** adds an `officer_down` / `officer_hit` lead at the victim's position and sets `report.hostileAt`. The team goes to `hunt`.
+- **Patrol car shot at:** a car's crew are its cargo, not entities, so the car itself is the victim. A hit on a crewed police car (`PoliceWatchSystem.onOfficerAttacked`) marks the car engaged, opens or joins an incident (`dangerous`, `hostileAt`, an `officer_hit` lead at the car) and sets the car's `witnessOf` so the director puts it on that incident instead of letting it patrol on. If the crew can see the shooter (`carCanSee`) the shooter is identified as the suspect and the team goes to `pursue`; if not, the team goes to `hunt` around the shot. No officer is counted as downed.
 - **Gunfire:** a shot an officer heard that was not another officer's fire adds a `gunshot` lead (using the fuzzed estimate if unseen) and sets `hostileAt`. A colleague's shots never redirect the team.
 - **Contact lost:** `pursue` falls back to `hunt`. After 32s with no contact, `hunt` returns to `scene`.
 
