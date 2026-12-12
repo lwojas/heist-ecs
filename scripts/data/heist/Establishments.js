@@ -7,6 +7,12 @@
 // CityLayout.js; no system code changes.
 export const WALL = 20;
 
+// What a building takes up beyond its walls. A building's drawn south wall is 32px tall, and a
+// building with `extras` (petrol pumps) also has a paved forecourt that reaches 140px south of it
+// and 40px out to each side. Map builders keep all of it off the sidewalks.
+export const FORECOURT = { depth: 140, side: 40 };
+export const apronOf = (tpl) => (tpl.extras?.length ? { south: FORECOURT.depth, side: FORECOURT.side } : { south: 32, side: 0 });
+
 export const establishmentTemplates = {
   convenience_store: {
     kind: "shop",

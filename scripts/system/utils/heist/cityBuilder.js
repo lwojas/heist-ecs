@@ -1,5 +1,5 @@
 import { NavGrid } from "./NavGrid.js";
-import { WALL } from "../../../data/heist/Establishments.js";
+import { WALL, FORECOURT } from "../../../data/heist/Establishments.js";
 import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
 import { runConfig } from "../../../data/heist/RunConfig.js";
@@ -139,7 +139,7 @@ function drawEstablishment(ctx, inst, tpl) {
   const face = style.facade.height;
   // exterior hard-standing for extras (forecourt)
   if (tpl.extras?.length) {
-    drawForecourt(ctx, x - 40, y + tpl.h, tpl.w + 80, 140);
+    drawForecourt(ctx, x - FORECOURT.side, y + tpl.h, tpl.w + FORECOURT.side * 2, FORECOURT.depth);
   }
   // walls
   ctx.fillStyle = palette.wall;
@@ -209,7 +209,7 @@ function drawEstablishment(ctx, inst, tpl) {
   }
   // Everything above is lit only by ambient light: dim it, then add the lights
   dimRect(ctx, x - 1, y - 1, tpl.w + 2, tpl.h + 2);
-  if (tpl.extras?.length) dimRect(ctx, x - 40, y + tpl.h + face, tpl.w + 80, 140 - face);
+  if (tpl.extras?.length) dimRect(ctx, x - FORECOURT.side, y + tpl.h + face, tpl.w + FORECOURT.side * 2, FORECOURT.depth - face);
   drawBackWallLight(ctx, { x: fx, y: fy, w: fw }, look.light);
   // interior lighting pool
   ctx.save();

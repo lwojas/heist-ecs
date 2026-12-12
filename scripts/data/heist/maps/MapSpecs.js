@@ -38,9 +38,9 @@ const designedDowntown = {
     { axis: "v", at: 6.5, kind: "arterial", name: "4TH ST" },
     { axis: "v", at: 12, kind: "arterial", name: "DUNMORE ST" },
     { axis: "v", at: 17, kind: "arterial", name: "KESTREL RD", to: "@SOUTH AVE" },
-    { axis: "h", at: 4, kind: "arterial", name: "NORTH AVE", to: "@KESTREL RD" },
+    { axis: "h", at: 3.8, kind: "arterial", name: "NORTH AVE", to: "@KESTREL RD" },
     { axis: "h", at: 9, kind: "arterial", name: "MERCER AVE" },
-    { axis: "h", at: 14, kind: "arterial", name: "SOUTH AVE", from: "@4TH ST" },
+    { axis: "h", at: 14.2, kind: "arterial", name: "SOUTH AVE", from: "@4TH ST" },
     // residential streets
     { axis: "v", at: 3.4, kind: "street", name: "OAK ST", to: "@MERCER AVE" },
     { axis: "v", at: 4.1, kind: "street", name: "LINDEN ST", from: "@MERCER AVE" },
@@ -51,7 +51,7 @@ const designedDowntown = {
     { axis: "v", at: 21, kind: "street", name: "LOADING COURT", from: "@MERCER AVE", to: 12.2, deadEnd: "hi" },
   ],
   districts: [
-    { id: "downtown", kind: "downtown", rect: [6.5, 4, 17, 14] },
+    { id: "downtown", kind: "downtown", rect: [6.5, 3.8, 17, 14.2] },
     { id: "industrial", kind: "industrial", rect: [17, 0, 24, 18] },
     { id: "mixed", kind: "mixed", rect: [4.4, 0, 17, 18] },
     { id: "residential", kind: "residential" },

@@ -1,5 +1,5 @@
 import { buildRoads, blocksOf, validateRoads, UNIT } from "./RoadKit.js";
-import { snap, seeded } from "./MapUtil.js";
+import { snap, seeded, KERB_OFFSET, sidewalkSpot, southOf, sideOf } from "./MapUtil.js";
 import { buildDesignedMap } from "./DesignedMap.js";
 import { establishmentTemplates } from "../Establishments.js";
 
@@ -20,7 +20,7 @@ import { establishmentTemplates } from "../Establishments.js";
 //   police      { baseline, stationCars }   per-map overrides of Police.js
 const SIDEWALK = UNIT * 2;
 const LEAF = { maxW: 720, maxH: 460, minW: 260, minH: 220 };
-const MARGIN = { l: UNIT, r: UNIT, t: UNIT, b: UNIT * 3 }; // the south margin leaves room for a shop front and its pavement
+const MARGIN = { l: UNIT, r: UNIT, t: UNIT, b: UNIT * 4 }; // the south margin keeps the drawn shop front off the 2-unit sidewalk
 const PRECINCT = { w: 520, h: 320 };
 
 export // Splits a rect into lots, always on the unit grid
@@ -44,9 +44,12 @@ function subdivide(rect, rnd, out = []) {
 
 // What a lot can hold once its margins are taken off
 const innerOf = (lot) => ({ x: lot.x + MARGIN.l, y: lot.y + MARGIN.t, w: lot.w - MARGIN.l - MARGIN.r, h: lot.h - MARGIN.t - MARGIN.b });
+// A lot's south margin already covers a shop's drawn wall; a forecourt needs more, which is taken from its depth
+// (a lot's bottom is the block edge, with the 2-unit sidewalk inside it)
+const extraSouth = (tpl) => Math.max(0, southOf(tpl) + UNIT * 2 - MARGIN.b);
 const fits = (lot, tpl) => {
   const i = innerOf(lot);
-  return tpl.w <= i.w && tpl.h <= i.h;
+  return tpl.w + sideOf(tpl) * 2 <= i.w && tpl.h + extraSouth(tpl) <= i.h;
 };
 
 function weightedPick(list, rnd) {
@@ -123,7 +126,7 @@ export function buildMap(spec) {
   const place = (id, template, lot, extra = {}) => {
     const tpl = establishmentTemplates[template];
     const i = innerOf(lot);
-    layout.establishments.push({ id, template, x: snap(i.x + (i.w - tpl.w) / 2), y: i.y + i.h - tpl.h, ...extra });
+    layout.establishments.push({ id, template, x: snap(i.x + (i.w - tpl.w) / 2), y: i.y + i.h - extraSouth(tpl) - tpl.h, ...extra });
   };
   const budget = Math.max(spec.required?.length ?? 0, Math.round(((width * height) / 1e6) * (spec.density?.establishmentsPerMpx ?? 1.3)));
   const counts = {};
@@ -181,8 +184,8 @@ export function buildMap(spec) {
     for (let t = lampSpacing / 2; t < length - 100; t += lampSpacing) {
       const at = snap(t);
       if (nearJunction(r, at)) continue;
-      const near = r.axis === "h" ? { x: at, y: r.y - UNIT } : { x: r.x - UNIT, y: at };
-      const far = r.axis === "h" ? { x: at, y: r.y + r.h + UNIT } : { x: r.x + r.w + UNIT, y: at };
+      const near = r.axis === "h" ? { x: at, y: r.y - KERB_OFFSET } : { x: r.x - KERB_OFFSET, y: at };
+      const far = r.axis === "h" ? { x: at, y: r.y + r.h + KERB_OFFSET } : { x: r.x + r.w + KERB_OFFSET, y: at };
       const spot = side++ % 2 ? far : near;
       if (inside(spot.x, spot.y)) layout.lamps.push(spot);
     }
@@ -222,9 +225,9 @@ export function buildMap(spec) {
   const centre = { x: mainV.x + mainV.w / 2, y: mainH.y + mainH.h / 2 };
   layout.playerStart = { ...centre };
   for (const v of streets.filter((r) => r.axis === "v").slice(0, 2)) {
-    layout.deposits.push({ name: "STASH LOCKER", x: v.x - UNIT * 2, y: mainH.y - UNIT * 2 });
+    layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, v.x - 220, -1, layout.lamps) });
   }
-  if (layout.deposits.length < 2) layout.deposits.push({ name: "STASH LOCKER", x: mainV.x + mainV.w + UNIT * 2, y: mainH.y - UNIT * 2 });
+  if (layout.deposits.length < 2) layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, mainV.x + mainV.w + 220, -1, layout.lamps) });
 
   const walkers = Math.round(((width * height) / 1e6) * (spec.density?.pedestriansPerMpx ?? 0.7));
   for (let i = 0; i < walkers; i++) {

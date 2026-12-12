@@ -6,7 +6,8 @@
 //   rowDepth      building depth range along a street frontage
 //   lane          chance a block's rear lane is a vehicle service road (else a 40px pedestrian alley)
 //   laneWidth     width of that service road
-//   gap           side gaps between buildings: { chance, width }; 0 chance = party walls
+//   gap           the alley between neighbouring buildings is always at least 2 grid units (MIN_GAP);
+//                 `chance` is how often it is the wider `width` instead
 //   south, north  what can front a street on that side: { template: weight }
 //   solid         plain buildings: widths, materials, roof signs, how often they are set back
 //   est           chance a spot is an enterable building
@@ -17,10 +18,10 @@
 export const districtKinds = {
   downtown: {
     name: "DOWNTOWN",
-    rowDepth: [260, 320],
+    rowDepth: [260, 360],
     lane: 0.7,
     laneWidth: 80,
-    gap: { chance: 0.25, width: 40 },
+    gap: { chance: 0.25, width: 60 },
     south: { convenience_store: 3, liquor_store: 1.5, pharmacy: 2, diner: 2.5, clothing_shop: 2 },
     north: { jewellery_store: 1, electronics: 2.5, bank: 1.3 },
     solid: { width: [200, 480], materials: ["brick", "slate", "concrete"], signs: ["OFFICES", "APARTMENTS", "CITY HALL ANNEX"], setback: 0.1, minWidth: 200 },
@@ -36,7 +37,7 @@ export const districtKinds = {
     rowDepth: [240, 300],
     lane: 0.5,
     laneWidth: 80,
-    gap: { chance: 0.5, width: 40 },
+    gap: { chance: 0.5, width: 60 },
     south: { convenience_store: 1.5, liquor_store: 1, pharmacy: 1, diner: 1, clothing_shop: 0.6, petrol_station: 1, workshop: 1.2, terrace: 2, townhouse: 1.5 },
     north: { electronics: 1, jewellery_store: 0.5 },
     solid: { width: [200, 440], materials: ["brick", "concrete", "dark"], signs: ["APARTMENTS", "STUDIOS"], setback: 0.2, minWidth: 200 },

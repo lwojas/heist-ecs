@@ -1,5 +1,5 @@
 import { buildRoads, blocksOf, validateNetwork, meets, kindOf, roadKinds, crossingRoads, UNIT, RING_INSET } from "./RoadKit.js";
-import { snap, seeded } from "./MapUtil.js";
+import { snap, seeded, MIN_GAP, SOUTH_SOLID, KERB_OFFSET, sidewalkSpot, southOf, sideOf } from "./MapUtil.js";
 import { districtKinds } from "./Districts.js";
 import { brands } from "./Brands.js";
 import { establishmentTemplates as T } from "../Establishments.js";
@@ -22,8 +22,8 @@ import { establishmentTemplates as T } from "../Establishments.js";
 // and both put their back door on the lane between the rows. The lane is a vehicle service road
 // (80+px, open at both ends) or a 40px pedestrian-only alley.
 const SIDEWALK = UNIT * 2;
-const FACE = UNIT * 2; // nav blocks this much south of a solid building (its drawn south face)
-const EST_FACE = UNIT; // ...and this much for an enterable building
+// A building's footprint stops short of the road so its drawn south wall ends at the sidewalk edge (see MapUtil)
+const FACE = SOUTH_SOLID;
 const PRECINCT = { w: 520, h: 320 };
 const MIN_ROOM = 200;
 
@@ -154,12 +154,12 @@ export function buildDesignedMap(spec) {
     const tpl = T_(m.template);
     const wantRow = tpl.front === "s" ? "s" : "n";
     const pool = layout.solids
-      .filter((s) => s.row === wantRow && s.w >= tpl.w && s.h >= tpl.h)
+      .filter((s) => s.row === wantRow && s.w >= tpl.w + sideOf(tpl) * 2 && s.h + (wantRow === "s" ? FACE - southOf(tpl) : 0) >= tpl.h)
       .sort((a, b) => (districtAt(b.x, b.y).id === m.district) - (districtAt(a.x, a.y).id === m.district) || b.w * b.h - a.w * a.h);
     const s = pool[0];
     if (!s) throw new Error(`map "${spec.id}": nowhere to put required ${m.template}`);
     layout.solids.splice(layout.solids.indexOf(s), 1);
-    const y = wantRow === "s" ? s.y + s.h + FACE - EST_FACE - tpl.h : s.y;
+    const y = wantRow === "s" ? s.y + s.h + FACE - southOf(tpl) - tpl.h : s.y;
     addEstablishment(m.template, snap(s.x + (s.w - tpl.w) / 2), y, m.id);
     m.placed = true;
   }
@@ -179,7 +179,7 @@ export function buildDesignedMap(spec) {
       const side = Object.keys(dk.north).length && rnd() < 0.4 ? "n" : "s";
       // a block only a little deeper than a row is used whole, so there is no dead strip behind the buildings
       const depth = snap(F.h <= dmax + 200 ? F.h : dmax);
-      const row = side === "s" ? { side, top: F.y + F.h - depth, bottom: F.y + F.h } : { side, top: F.y, bottom: F.y + depth };
+      const row = side === "s" ? { side, top: F.y + F.h - depth, bottom: F.y + F.h, street: true } : { side, top: F.y, bottom: F.y + depth, street: depth >= F.h };
       packRow(F.x, F.x + F.w, row, dk, district);
       return;
     }
@@ -203,7 +203,7 @@ export function buildDesignedMap(spec) {
     layout.alleys.push({ ...lane, vehicle: isVehicle, h: isVehicle ? laneW : UNIT * 2 });
     const laneBottom = laneY + (isVehicle ? laneW : UNIT * 2);
     packRow(F.x, F.x + F.w, { side: "n", top: F.y, bottom: F.y + depth }, dk, district);
-    packRow(F.x, F.x + F.w, { side: "s", top: Math.max(laneBottom, F.y + F.h - depth), bottom: F.y + F.h }, dk, district);
+    packRow(F.x, F.x + F.w, { side: "s", top: Math.max(laneBottom, F.y + F.h - depth), bottom: F.y + F.h, street: true }, dk, district);
   }
 
   // Leftover space: parking, a yard, or just nothing
@@ -223,14 +223,19 @@ export function buildDesignedMap(spec) {
   function packRow(x0, x1, row, dk, district) {
     const depth = row.bottom - row.top;
     const front = row.side;
-    const pool = Object.entries(front === "s" ? dk.south : dk.north);
     let cursor = x0;
     while (x1 - cursor >= MIN_ROOM) {
+      // a block can straddle a district border, so what goes here is decided where the building stands
+      district = districtAt(cursor + 120, (row.top + row.bottom) / 2);
+      dk = districtKinds[district.kind];
+      const pool = Object.entries(front === "s" ? dk.south : dk.north);
       const room = x1 - cursor;
-      const roomDepth = front === "s" ? depth - EST_FACE : depth;
+      // the drawn south wall must end at the sidewalk edge wherever the row's south side meets a street
+      const roomDepth = (tpl) => (row.street ? depth - southOf(tpl) : depth);
+      const fitsHere = (name) => T_(name).w + sideOf(T_(name)) * 2 <= room && T_(name).h <= roomDepth(T_(name));
       let template = null;
       let id;
-      const must = ctx.must.find((m) => !m.placed && m.district === district.id && T_(m.template).front === front && T_(m.template).w <= room && T_(m.template).h <= roomDepth && rnd() < 0.85);
+      const must = ctx.must.find((m) => !m.placed && m.district === district.id && T_(m.template).front === front && fitsHere(m.template));
       if (must) {
         template = must.template;
         id = must.id;
@@ -242,7 +247,7 @@ export function buildDesignedMap(spec) {
         cursor += w;
         continue;
       } else if (pool.length && rnd() < dk.est) {
-        const fits = pool.filter(([name]) => T_(name).w <= room && T_(name).h <= roomDepth);
+        const fits = pool.filter(([name]) => fitsHere(name));
         if (fits.length) {
           const total = fits.reduce((n, [, w]) => n + w, 0);
           let roll = rnd() * total;
@@ -252,15 +257,16 @@ export function buildDesignedMap(spec) {
       let w;
       if (template) {
         const tpl = T_(template);
-        w = tpl.w;
-        const y = front === "s" ? row.bottom - EST_FACE - tpl.h : row.top;
-        addEstablishment(template, cursor, y, id);
+        // the forecourt (if it has one) reaches out to each side and south, so the building sits inside it
+        w = tpl.w + sideOf(tpl) * 2;
+        const y = front === "s" ? row.bottom - southOf(tpl) - tpl.h : row.top;
+        addEstablishment(template, cursor + sideOf(tpl), y, id);
       } else {
         const [wmin, wmax] = dk.solid.width;
         w = snap(Math.min(room, wmin + rnd() * (wmax - wmin)));
         if (room - w < dk.solid.minWidth) w = room;
         const back = rnd() < dk.solid.setback ? snap(40 + rnd() * 60) : 0;
-        const height = depth - (front === "s" ? FACE : 0) - back;
+        const height = depth - (row.street ? FACE : 0) - back;
         const top = front === "s" ? row.top : row.top + back;
         const solid = { x: cursor, y: top, w, h: Math.max(UNIT * 6, height), kind: "building", row: front, material: dk.solid.materials[Math.floor(rnd() * dk.solid.materials.length)] };
         if (dk.solid.signs.length && rnd() < 0.4) {
@@ -270,11 +276,11 @@ export function buildDesignedMap(spec) {
         layout.solids.push(solid);
       }
       cursor += w;
-      // party walls, or a gap you can slip through
-      if (rnd() < dk.gap.chance && x1 - cursor > dk.gap.width + MIN_ROOM) {
-        layout.alleys.push({ x: cursor, y: row.top, w: dk.gap.width, h: depth, vehicle: false });
-        cursor += dk.gap.width;
-      }
+      // Buildings never touch: there is always at least MIN_GAP of alley between them, sometimes wider
+      const gap = rnd() < dk.gap.chance ? Math.max(MIN_GAP, dk.gap.width) : MIN_GAP;
+      // (a gap after the last building of a row is just the sidewalk's edge, not an alley)
+      if (cursor + gap + MIN_ROOM <= x1) layout.alleys.push({ x: cursor, y: row.top, w: gap, h: depth, vehicle: false });
+      cursor += gap;
     }
   }
 
@@ -294,8 +300,8 @@ export function buildDesignedMap(spec) {
       const p = along(r, t);
       const dk = kindAt(p.x, p.y);
       if (!nearJunction(r, t)) {
-        const near = r.axis === "h" ? { x: snap(t), y: r.y - UNIT } : { x: r.x - UNIT, y: snap(t) };
-        const far = r.axis === "h" ? { x: snap(t), y: r.y + r.h + UNIT } : { x: r.x + r.w + UNIT, y: snap(t) };
+        const near = r.axis === "h" ? { x: snap(t), y: r.y - KERB_OFFSET } : { x: r.x - KERB_OFFSET, y: snap(t) };
+        const far = r.axis === "h" ? { x: snap(t), y: r.y + r.h + KERB_OFFSET } : { x: r.x + r.w + KERB_OFFSET, y: snap(t) };
         const spot = side++ % 2 ? far : near;
         if (inside(spot.x, spot.y)) layout.lamps.push(spot);
       }
@@ -379,9 +385,10 @@ export function buildDesignedMap(spec) {
   const mainH = nearestRoad("h");
   const mainV = nearestRoad("v");
   layout.playerStart = { x: mainV.x + mainV.w / 2, y: mainH.y + mainH.h / 2 };
-  layout.deposits.push({ name: "STASH LOCKER", x: mainV.x - UNIT * 2 + UNIT, y: mainH.y - UNIT });
+  // Lockers stand mid-sidewalk, well clear of the crosswalks and the lamps
+  layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, mainV.x - 220, -1, layout.lamps) });
   const other = streets.filter((r) => r.axis === "v" && r !== mainV && meets(r, mainH)).sort((a, b) => Math.abs(a.x - mainV.x) - Math.abs(b.x - mainV.x))[0] ?? mainV;
-  layout.deposits.push({ name: "STASH LOCKER", x: other.x + other.w + UNIT, y: mainH.y + mainH.h + UNIT });
+  layout.deposits.push({ name: "STASH LOCKER", ...sidewalkSpot(mainH, other.x + other.w + 220, 1, layout.lamps) });
 
   return layout;
 }

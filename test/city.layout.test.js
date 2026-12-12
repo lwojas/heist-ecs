@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const { createHeistWorld } = await import("../scripts/heist-world.js");
 const { validateNetwork, meets, kindOf } = await import("../scripts/data/heist/maps/RoadKit.js");
 const { roadGraph, roadRoute } = await import("../scripts/system/utils/heist/roadGraph.js");
-const { establishmentTemplates: T } = await import("../scripts/data/heist/Establishments.js");
+const { establishmentTemplates: T, apronOf } = await import("../scripts/data/heist/Establishments.js");
 const { spawnPoliceCar } = await import("../scripts/system/utils/heist/fleet.js");
 const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
 const { openReports } = await import("../scripts/system/utils/heist/reports.js");
@@ -174,7 +174,8 @@ test("districts differ: downtown is the densest and the busiest, industrial the 
   assert.ok(estDensity("downtown") > estDensity("industrial"), "more businesses downtown");
   assert.ok(ests("downtown").some((e) => ["jewellery_store", "bank", "electronics"].includes(e.template)), "high-value businesses downtown");
   assert.ok(ests("industrial").every((e) => ["warehouse", "workshop"].includes(e.template)), "industrial is warehouses and workshops only");
-  assert.ok(!layout.establishments.some((e) => ["warehouse"].includes(e.template) && !inRect(byId.industrial, e)), "no warehouses outside industrial");
+  const centre = (e) => ({ x: e.x + T[e.template].w / 2, y: e.y + T[e.template].h / 2 });
+  assert.ok(!layout.establishments.some((e) => e.template === "warehouse" && !inRect(byId.industrial, centre(e))), "no warehouses outside industrial");
   // police: the beats favour downtown
   const beatsIn = (id) => layout.beats.filter((b) => b.district === id).length;
   assert.ok(beatsIn("downtown") > beatsIn("industrial"));
@@ -240,15 +241,20 @@ const civiliansNear = (world, p, r) =>
   world.entityManager.world.filter((e) => e.getComponent("ActorComponent")?.faction === "civilian" && Math.hypot(e.getComponent("Position").x - p.x, e.getComponent("Position").y - p.y) < r).length;
 
 test("a downtown robbery is seen by more people than one in the quiet district, and the police still come", () => {
-  // (one world at a time: the services belong to whichever was created last)
-  const crowd = (pick) => {
-    const w = createHeistWorld({ headless: true, seed: 6 });
-    const e = pick(w.layout);
-    return civiliansNear(w, { x: e.x + 200, y: e.y + 150 }, 700);
+  // average crowd around the businesses of each district, measured in one world
+  const probe = createHeistWorld({ headless: true, seed: 6 });
+  const inDistrict = (id, e) => {
+    const d = probe.layout.districts.find((x) => x.id === id);
+    const c = { x: e.x + T[e.template].w / 2, y: e.y + T[e.template].h / 2 };
+    return c.x >= d.rect.x && c.x < d.rect.x + d.rect.w && c.y >= d.rect.y && c.y < d.rect.y + d.rect.h;
   };
-  const downtownCrowd = crowd((l) => l.establishments.find((e) => e.id === "corner_store"));
-  const industrialCrowd = crowd((l) => l.establishments.find((e) => ["warehouse", "workshop"].includes(e.template)));
-  assert.ok(downtownCrowd > industrialCrowd, `crowd downtown ${downtownCrowd} vs industrial ${industrialCrowd}`);
+  const crowd = (id) => {
+    const list = probe.layout.establishments.filter((e) => inDistrict(id, e));
+    return list.reduce((n, e) => n + civiliansNear(probe, { x: e.x + T[e.template].w / 2, y: e.y + T[e.template].h / 2 }, 600), 0) / list.length;
+  };
+  const downtownCrowd = crowd("downtown");
+  const industrialCrowd = crowd("industrial");
+  assert.ok(downtownCrowd > industrialCrowd, `average crowd downtown ${downtownCrowd.toFixed(1)} vs industrial ${industrialCrowd.toFixed(1)}`);
 
   const downtown = createHeistWorld({ headless: true, seed: 6 });
   robShop(downtown, "corner_store", "clerk");
@@ -311,4 +317,121 @@ test("a vehicle chase on the real roads: cars follow the suspect's heading along
   assert.ok(towards, "a car was aimed along the avenue ahead of the suspect");
   const wedged = cars.map((c) => c.getComponent("VehicleComponent").recoveries ?? 0).reduce((a, b) => a + b, 0);
   assert.ok(wedged <= 20, `cars did not wedge repeatedly (${wedged} recoveries)`);
+});
+
+// ---- The sidewalk rule --------------------------------------------------------------------------
+// A sidewalk is always 2 grid units of free ground. A building's drawn south wall (32px for an
+// enterable building, 44px for a plain one) may hang over the ground south of its footprint, but
+// never over a sidewalk.
+
+const { resolveMap, mapNames } = await import("../scripts/data/heist/maps/index.js");
+const generated = mapNames.filter((n) => n !== "prototype");
+const SIDEWALK = 40;
+
+function sidewalks(map) {
+  const out = [];
+  for (const r of map.roads.filter((x) => kindOf(x).sidewalk)) {
+    if (r.axis === "h") out.push({ x: r.x, y: r.y - SIDEWALK, w: r.w, h: SIDEWALK }, { x: r.x, y: r.y + r.h, w: r.w, h: SIDEWALK });
+    else out.push({ x: r.x - SIDEWALK, y: r.y, w: SIDEWALK, h: r.h }, { x: r.x + r.w, y: r.y, w: SIDEWALK, h: r.h });
+  }
+  return out;
+}
+const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// a building with its drawn south wall
+const withWall = (map) => [
+  ...map.solids.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h + (s.kind === "precinct" ? 44 : 44), what: `solid at ${s.x},${s.y}` })),
+  // an enterable building, with its drawn wall or forecourt (petrol stations pave 40px out to each side)
+  ...map.establishments.map((e) => {
+    const apron = apronOf(T[e.template]);
+    return { x: e.x - apron.side, y: e.y, w: T[e.template].w + apron.side * 2, h: T[e.template].h + apron.south, what: e.id };
+  }),
+];
+
+test("no building, with its drawn south wall, reaches a sidewalk", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    const strips = sidewalks(map);
+    const bad = [];
+    for (const b of withWall(map)) for (const s of strips) if (hit(b, s)) bad.push(b.what);
+    assert.deepEqual([...new Set(bad)], [], `${name}: buildings over a sidewalk`);
+  }
+});
+
+test("street lamps stand on the sidewalk, close to the kerb and clear of buildings", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    const strips = sidewalks(map);
+    const buildings = withWall(map);
+    for (const l of map.lamps) {
+      assert.ok(strips.some((s) => l.x >= s.x && l.x <= s.x + s.w && l.y >= s.y && l.y <= s.y + s.h), `${name}: lamp at ${l.x},${l.y} is on a sidewalk`);
+      for (const b of buildings) {
+        const dx = Math.max(b.x - l.x, 0, l.x - (b.x + b.w));
+        const dy = Math.max(b.y - l.y, 0, l.y - (b.y + b.h));
+        assert.ok(Math.hypot(dx, dy) >= 20, `${name}: lamp at ${l.x},${l.y} is ${Math.round(Math.hypot(dx, dy))}px from ${b.what}`);
+      }
+    }
+  }
+});
+
+test("stash lockers stand mid-sidewalk, not on a road, a crosswalk or beside a lamp", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    const strips = sidewalks(map);
+    assert.ok(map.deposits.length >= 2);
+    for (const d of map.deposits) {
+      assert.ok(!map.roads.some((r) => d.x > r.x - 12 && d.x < r.x + r.w + 12 && d.y > r.y - 12 && d.y < r.y + r.h + 12), `${name}: locker at ${d.x},${d.y} is on a road`);
+      assert.ok(strips.some((s) => d.x >= s.x && d.x <= s.x + s.w && d.y >= s.y && d.y <= s.y + s.h), `${name}: locker at ${d.x},${d.y} is on a sidewalk`);
+      for (const a of map.roads) for (const b of map.roads) {
+        if (a.axis === b.axis || !kindOf(a).crosswalk || !kindOf(b).crosswalk) continue;
+        const junction = { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), w: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) };
+        if (junction.w <= 0 || junction.h <= 0) continue;
+        assert.ok(!hit({ x: d.x - 20, y: d.y - 20, w: 40, h: 40 }, { x: junction.x - 120, y: junction.y - 120, w: junction.w + 240, h: junction.h + 240 }), `${name}: locker at ${d.x},${d.y} is by a crossing`);
+      }
+      for (const l of map.lamps) assert.ok(Math.hypot(l.x - d.x, l.y - d.y) >= 60, `${name}: locker beside a lamp`);
+    }
+  }
+});
+
+test("buildings and ground stay on the 20px grid after the sidewalk rule shrank them", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    for (const s of map.solids) for (const k of ["x", "y", "w", "h"]) assert.equal(s[k] % 20, 0, `${name}: solid ${k}=${s[k]}`);
+    for (const e of map.establishments) assert.ok(e.x % 20 === 0 && e.y % 20 === 0, `${name}: ${e.id} on the grid`);
+    for (const r of map.roads) for (const k of ["x", "y", "w", "h"]) assert.equal(r[k] % 20, 0);
+  }
+});
+
+// ---- Buildings are never shoulder to shoulder ----------------------------------------------------
+
+test("every pair of buildings is at least 2 grid units apart, so there is always an alley between them", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    const feet = [
+      ...map.solids.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, what: `solid ${s.x},${s.y}` })),
+      ...map.establishments.map((e) => ({ x: e.x, y: e.y, w: T[e.template].w, h: T[e.template].h, what: e.id })),
+    ];
+    const tooClose = [];
+    for (let i = 0; i < feet.length; i++) {
+      for (let j = i + 1; j < feet.length; j++) {
+        const a = feet[i];
+        const b = feet[j];
+        const gx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w));
+        const gy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+        if (Math.max(gx, gy) < 40) tooClose.push(`${a.what} / ${b.what} (${Math.max(gx, gy)}px)`);
+      }
+    }
+    assert.deepEqual(tooClose, [], `${name}: buildings closer than 2 grid units`);
+  }
+});
+
+test("a petrol station's forecourt does not run into its neighbours", () => {
+  for (const name of generated) {
+    const map = resolveMap(name);
+    for (const e of map.establishments.filter((x) => T[x.template].extras?.length)) {
+      const apron = apronOf(T[e.template]);
+      const paved = { x: e.x - apron.side, y: e.y + T[e.template].h, w: T[e.template].w + apron.side * 2, h: apron.south - 0 };
+      for (const s of map.solids) assert.ok(!hit(paved, s), `${name}: ${e.id} forecourt overlaps a building`);
+      for (const o of map.establishments.filter((x) => x !== e)) assert.ok(!hit(paved, { x: o.x, y: o.y, w: T[o.template].w, h: T[o.template].h }), `${name}: ${e.id} forecourt overlaps ${o.id}`);
+    }
+  }
 });
