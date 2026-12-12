@@ -39,7 +39,8 @@ export class OffenceSystem extends System {
 
   update(dt) {
     const t = now();
-    const wanted = new Set(openReports().map((e) => e.getComponent("CrimeReportComponent").suspectId).filter((id) => id !== null));
+    const reports = openReports().map((e) => e.getComponent("CrimeReportComponent"));
+    const wanted = new Set(reports.map((r) => r.suspectId).filter((id) => id !== null));
     for (const e of this.entities) {
       const off = e.getComponent("OffenderComponent");
       // Fades while police have not seen them and they have not offended: unless police are still after them
@@ -48,18 +49,24 @@ export class OffenceSystem extends System {
         off.heat = Math.max(floor, off.heat - wantedConfig.heatDecayPerSecond * dt);
       }
       const view = e.getComponent("WantedComponent");
-      if (view) this.project(e, off, view, wanted, t);
+      if (view) this.project(e, off, view, reports, t);
     }
   }
 
   // The HUD's view of the offender record belonging to whoever the player is controlling
-  project(e, off, view, wanted, t) {
-    const level = levelForHeat(off.heat);
+  // `standing` follows the team posture of the incidents they are the suspect of, not heat: police can be
+  // hunting someone whose heat is low, and the player must be able to tell when they are really clear
+  project(e, off, view, reports, t) {
+    const mine = reports.filter((r) => r.suspectId === e.id);
+    const postures = mine.map((r) => r.posture);
+    const standing = postures.includes("pursue") ? "pursued" : postures.includes("hunt") ? "hunted" : mine.length ? "identified" : off.heat > 0 ? "searched" : "clear";
+    const level = Math.max(levelForHeat(off.heat), mine.length ? 1 : 0);
     if (level > view.level) log(`WANTED LEVEL ${level}`, "alert");
     if (view.level > 0 && level === 0) log("You lost them. Wanted level cleared.", "good");
     view.heat = off.heat;
     view.level = level;
-    view.identified = wanted.has(e.id);
+    view.identified = mine.length > 0;
+    view.standing = standing;
     view.lastSeenAt = off.lastSeenByPoliceAt;
     view.unseenFor = Math.max(0, t - off.lastSeenByPoliceAt);
   }

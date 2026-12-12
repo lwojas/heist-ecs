@@ -17,6 +17,14 @@ const COLORS = {
   witness: "#f2a33a",
   combat: "#ffb27a",
 };
+// What the police are doing about the player (WantedComponent.standing); "clear" is the only safe one
+const STANDING = {
+  clear: { text: "UNNOTICED", color: "#9aa5b1" },
+  searched: { text: "UNIDENTIFIED", color: "#f2a33a" },
+  identified: { text: "IDENTIFIED", color: "#ff6b6b" },
+  hunted: { text: "HUNTED", color: "#ff6b6b" },
+  pursued: { text: "PURSUED", color: "#ff3b3b" },
+};
 const W = 1280;
 const H = 720;
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -113,12 +121,10 @@ export class HudSystem extends System {
     // Cash + wanted status (bottom-right)
     this.cash.setText(money(wallet.cash));
     const level = wanted.level;
-    this.status.setText(
-      level === 0
-        ? "UNNOTICED"
-        : `${wanted.identified ? "IDENTIFIED" : "UNIDENTIFIED"}  ·  ${"■".repeat(level)}${"□".repeat(4 - level)}`,
-    );
-    this.status.addColor(wanted.identified ? "#ff6b6b" : level ? "#f2a33a" : "#9aa5b1", 0);
+    const stars = `${"■".repeat(level)}${"□".repeat(4 - level)}`;
+    const standing = STANDING[wanted.standing] ?? STANDING.clear;
+    this.status.setText(wanted.standing === "clear" ? standing.text : `${standing.text}  ·  ${stars}`);
+    this.status.addColor(standing.color, 0);
     if (wanted.arrestMeter > 0) {
       g.beginFill(0x4aa3ff, 0.9);
       g.drawRect(W - 32 - 160, 640 - 8, 160 * Math.min(1, wanted.arrestMeter), 3);

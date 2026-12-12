@@ -6,7 +6,7 @@ import { now, isAlive, nav, log, despawn, entityManager, svc, trace } from "../u
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
 import { levelForHeat, allReports, addLead, pressurePoint } from "../utils/heist/reports.js";
-import { predictPosition } from "../utils/heist/incidents.js";
+import { predictPosition, forgetSuspect } from "../utils/heist/incidents.js";
 import { standDownCar } from "../utils/heist/fleet.js";
 import { dist, angleTo, rectContains } from "../utils/heist/geometry.js";
 import { random, randRange } from "../utils/heist/rng.js";
@@ -111,7 +111,7 @@ export class PoliceSystem extends System {
       case "hunt":
         if (knownSuspect) this.setPosture(report, "pursue", t);
         else if (t - Math.max(report.postureSince, report.hostileAt, report.lastContactAt) > this.huntSeconds(report)) {
-          report.suspectId = null;
+          forgetSuspect(report);
           this.setPosture(report, "scene", t);
         } else if (officers.length) this.assignRoles(report, officers, t);
         break;

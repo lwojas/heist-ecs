@@ -310,3 +310,42 @@ test("shooting at a patrolling car makes its crew pursue the shooter", () => {
   assert.equal(v.reportId, r.id, "the car left its patrol for the incident");
   assert.equal(world.player.getComponent("WantedComponent").identified, true);
 });
+
+test("the HUD standing follows what police are doing, not just heat", () => {
+  const world = boot();
+  const view = world.player.getComponent("WantedComponent");
+  run(world, 0.5);
+  assert.equal(view.standing, "clear");
+  const car = cars(world).find((c) => c.getComponent("VehicleComponent").patrol);
+  const cp = car.getComponent("Position");
+  at(world.player, cp.x + 100, cp.y);
+  world.step(DT);
+  emit(HeistEvents.HIT, { targetId: car.id, shooterId: world.player.id, region: "vehicle", damage: 10 });
+  run(world, 1);
+  assert.equal(world.player.getComponent("OffenderComponent").heat, 0, "no crime was recorded, so no heat");
+  assert.notEqual(view.standing, "clear", "police are on them, so they are not unnoticed");
+  assert.ok(view.level >= 1);
+  const r = openReports().map(comp).find((x) => x.suspectId === world.player.id);
+  r.posture = "pursue";
+  world.step(DT);
+  assert.equal(view.standing, "pursued");
+});
+
+test("once police give up on someone, returning to the search does not get them hunted again", () => {
+  const world = boot();
+  const view = world.player.getComponent("WantedComponent");
+  spree(world, { vehicle: false });
+  run(world, 2);
+  assert.equal(view.standing, "pursued");
+  at(world.player, 2300, 1500);
+  run(world, 90);
+  const r = openReports().map(comp)[0];
+  assert.ok(r, "the scene is still open");
+  assert.equal(view.standing, "clear");
+  assert.equal(r.suspectTags.length, 0, "the old description is forgotten");
+  assert.equal(r.track, null);
+  const spot = r.lastKnown ?? r.location;
+  at(world.player, spot.x + 150, spot.y);
+  run(world, 15);
+  assert.equal(view.standing, "clear", "walking back in unarmed is not a reason");
+});

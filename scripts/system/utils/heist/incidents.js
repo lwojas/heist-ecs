@@ -90,6 +90,16 @@ export function recognitionRate(reports, actor, t) {
   return best;
 }
 
+// The manhunt is over: police give up on the person, and with them everything that pointed at them
+// (description, vehicle, track). The scene stays open; without this the next person to match the old
+// description, or to drive the old car, is recognised and hunted for no reason.
+export function forgetSuspect(report) {
+  report.suspectId = null;
+  report.suspectTags = [];
+  report.vehicleId = null;
+  report.track = null;
+}
+
 // The freshest moment police learned anything about this incident
 export function lastLeadAt(report) {
   let last = Math.max(report.createdAt, report.updatedAt, report.hostileAt, report.lastKnown?.t ?? 0);
