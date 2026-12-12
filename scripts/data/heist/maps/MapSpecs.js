@@ -42,8 +42,7 @@ const designedDowntown = {
     { axis: "h", at: 9, kind: "arterial", name: "MERCER AVE" },
     { axis: "h", at: 14.4, kind: "arterial", name: "SOUTH AVE", from: "@4TH ST" },
     // residential streets
-    { axis: "v", at: 3.4, kind: "street", name: "OAK ST", to: "@MERCER AVE" },
-    { axis: "v", at: 4.1, kind: "street", name: "LINDEN ST", from: "@MERCER AVE" },
+    { axis: "v", at: 3.4, kind: "street", name: "OAK ST" }, // straight through the avenue: no stagger
     { axis: "h", at: 11.7, kind: "street", name: "ELM ST", to: "@4TH ST" },
     { axis: "h", at: 15.3, kind: "street", name: "BIRCH ST", to: "@4TH ST" },
     // industrial streets, one ending in a loading court on purpose
