@@ -137,6 +137,8 @@ HEIST is a top-down systemic crime game built on this engine. You must raise a t
 | Q | Slow-motion precision mode: hover a target and a body region (or press 1 head, 2 torso, 3 hands, 4 legs), click to shoot it |
 | F2 | Debug overlay |
 
+Full controls, every interactable and the map's elements: see [CONTROLS.md](CONTROLS.md).
+
 ### Typical robbery
 
 Enter a shop, hold right click on the clerk until "HANDS UP" appears, hold E at the till, leave before witnesses call the police, and deposit cash at a stash locker to secure it. Undeposited cash is lost on death or arrest.
