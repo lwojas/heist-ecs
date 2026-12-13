@@ -39,6 +39,16 @@ For a gunshot, `InformationSystem.onNoise` records on each listener's `Knowledge
 | `byPolice` | Source was an officer |
 | `factId` | The "heard gunshot" fact this created |
 
+### Melee
+
+Fists and the knife are `melee: true` entries in `Weapons.js`, swung by `MeleeSystem` for anyone who sets `AimComponent.wantsMelee` (bare hands swing `fists`). Fists do 10 damage. The knife does 40, or 20 against police, in a two-swing combo (a thrust, then a slash), so a civilian dies on the first swing and an officer on the second. How that reaches everyone else:
+
+- **Nothing is heard.** Melee emits no `NOISE`, so there is no `lastHeardShot`, no gunshot lead for police, no investigating NPCs and no gunshot panic. It only emits `HeistEvents.AUDIO` cues for the audio layer, which the simulation never reads.
+- **Only sight carries it.** Harm goes through `applyDamage`, so it is a `violence` or `murder` crime like any other, delivered to whoever can see it. A stabbing in an empty alley starts nothing until someone finds the body.
+- **A raised knife is an armed weapon, fists are not.** "Armed" everywhere is `holder.raised && holder.weaponId`: a swing raises the knife, so witnesses record an `armed_person`, police recognise the wielder at the armed rate, and officers are allowed to shoot them. Fists have no `weaponId`, so a punch alone never makes anyone armed.
+- **A knife only threatens at arm's length.** Being aimed at needs the wielder within the weapon's `range` (36px for the knife), so civilians are not scared by a blade across the street.
+- **Only the controlled actor swings.** Nothing in the AI sets `wantsMelee` yet, so civilians and police never attack in melee.
+
 ### Facts
 
 NPCs store what they perceived as facts (`addFact` in `perception.js`): `type`, `how` (`saw` or `heard`), position, time, `severity`, description tags. Similar facts merge. Severity decides whether the NPC phones it in (`callThreshold(civic)`).
