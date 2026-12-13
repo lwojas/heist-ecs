@@ -111,7 +111,8 @@ export class InformationSystem extends System {
       const isVictim = observer.id === ev.victimId;
       const sees = isVictim || canSeePoint(observer, ev.x, ev.y);
       if (!sees) continue;
-      const perpVisible = perp && (isVictim || canSeePoint(observer, perp.getComponent("Position").x, perp.getComponent("Position").y));
+      // A victim knows who hit them, unless it was a blast: that does not say who set it off
+      const perpVisible = !ev.blast && perp && (isVictim || canSeePoint(observer, perp.getComponent("Position").x, perp.getComponent("Position").y));
       const holder = perp?.getComponent("WeaponHolderComponent");
       addFact(observer.getComponent("KnowledgeComponent"), {
         type: ev.type,
@@ -120,7 +121,8 @@ export class InformationSystem extends System {
         y: ev.y,
         t,
         perpId: perpVisible ? ev.perpetratorId : null,
-        tags: perpVisible ? describeAppearance(perp, dist(op.x, op.y, ev.x, ev.y)) : [],
+        // how much they can make out depends on how far they are from the person, not from the event
+        tags: perpVisible ? describeAppearance(perp, dist(op.x, op.y, perp.getComponent("Position").x, perp.getComponent("Position").y)) : [],
         weaponId: perpVisible && holder?.raised ? holder.weaponId : null,
         vehicleId: ev.vehicleId ?? (perpVisible ? perp.getComponent("AppearanceComponent")?.vehicleId : null),
         establishmentId: ev.establishmentId ?? null,

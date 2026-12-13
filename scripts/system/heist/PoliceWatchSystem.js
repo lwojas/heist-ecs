@@ -147,7 +147,7 @@ export class PoliceWatchSystem extends System {
     const t = now();
     const at = perp.getComponent("Position");
     const appearance = perp.getComponent("AppearanceComponent");
-    const sawPerp = witnesses.find((w) => w.noticed(at.x, at.y));
+    const sawPerp = ev.blast ? null : witnesses.find((w) => w.noticed(at.x, at.y));
     const deadly = ev.type === "murder" || ev.type === "violence" || ev.type === "shooting";
     const filed = fileReport({
       source: "radio",

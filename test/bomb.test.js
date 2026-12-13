@@ -7,7 +7,7 @@ const { createHeistWorld } = await import("../scripts/heist-world.js");
 const { blast } = await import("../scripts/data/heist/Blast.js");
 const { blastDamage, detonate } = await import("../scripts/system/utils/heist/blast.js");
 const { grantWeapon, selectSlot, slotViews } = await import("../scripts/system/utils/heist/loadout.js");
-const { plantedBombs, inTriggerMode, REMOTE_BOMB } = await import("../scripts/system/utils/heist/bombs.js");
+const { plantedBombs, inTriggerMode, plantBomb, triggerBombs, REMOTE_BOMB } = await import("../scripts/system/utils/heist/bombs.js");
 const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
 const { applyDamage } = await import("../scripts/system/utils/heist/combat.js");
 const { distanceToRect } = await import("../scripts/system/utils/heist/buildings.js");
@@ -318,6 +318,73 @@ test("police do not try to search a building closed off by damage, and give up o
     world.systems.pathFollow.update();
   }
   assert.equal(task.target.stuck, true, "it gave up on the unreachable point instead of asking forever");
+});
+
+// ---- who learns who did it ----
+// Setup shared by the witness tests: everyone is moved far away, then some civilians are put where we want
+function stage({ player, bomb, civilians }) {
+  const world = boot(11);
+  const civs = world.entityManager.world.filter((e) => e.getComponent("ActorComponent")?.faction === "civilian" && e.getComponent("MindComponent"));
+  civs.forEach((c, i) => {
+    c.getComponent("Position").x = 3000 + i * 30;
+    c.getComponent("Position").y = 2300;
+  });
+  const P = world.player.getComponent("Position");
+  Object.assign(P, world.nav.nearestFree(player.x, player.y));
+  const placed = civilians.map((spot, i) => {
+    const c = civs[i];
+    Object.assign(c.getComponent("Position"), world.nav.nearestFree(spot.x, spot.y));
+    const cp = c.getComponent("Position");
+    c.getComponent("MoveComponent").facing = Math.atan2((bomb.y + P.y) / 2 - cp.y, (bomb.x + P.x) / 2 - cp.x);
+    return c;
+  });
+  return { world, placed };
+}
+const explosionFacts = (world) =>
+  world.entityManager.world.flatMap((e) => (e.getComponent("KnowledgeComponent")?.facts ?? []).filter((f) => f.type === "explosion"));
+
+test("planting is not a crime: nobody learns anything until it goes off", () => {
+  const { world } = stage({ player: { x: 520, y: 900 }, bomb: { x: 380, y: 880 }, civilians: [{ x: 450, y: 900 }, { x: 560, y: 900 }] });
+  grantWeapon(world.player, REMOTE_BOMB, 3);
+  plantBomb(world.player);
+  run(world, 3);
+  const known = world.entityManager.world.reduce((n, e) => n + (e.getComponent("KnowledgeComponent")?.facts.length ?? 0), 0);
+  assert.equal(known, 0);
+  assert.equal(world.player.getComponent("OffenderComponent").offences.length, 0);
+});
+
+test("a witness who can see the blast and the player describes them, and police can then identify them", () => {
+  // to the side of the line between bomb and player, so both are in view; a weak blast so they live to phone it in
+  const { world } = stage({ player: { x: 640, y: 880 }, bomb: { x: 380, y: 880 }, civilians: [{ x: 510, y: 800 }, { x: 480, y: 805 }, { x: 540, y: 805 }] });
+  detonate(380, 880, { damage: 20, byId: "player" });
+  const named = explosionFacts(world).filter((f) => f.perpId === "player");
+  assert.ok(named.length > 0, "somebody saw who did it");
+  assert.ok(Math.max(...named.map((f) => f.tags.length)) >= 2, "close up, they can describe the person");
+  run(world, 60);
+  const report = world.entityManager.world.map((e) => e.getComponent("CrimeReportComponent")).find((r) => r?.crimeType === "explosion");
+  assert.ok(report.suspectTags.length >= 2, "the description reached the police");
+});
+
+test("people who see the blast but not who set it off, and people it hurts, cannot name the player", () => {
+  // the player is behind the shop; the crowd stands around the bomb far enough out to live
+  const ring = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 380 + Math.cos(i) * 340, y: 880 + Math.sin(i) * 120 }));
+  const { world } = stage({ player: { x: 380, y: 400 }, bomb: { x: 380, y: 880 }, civilians: ring });
+  grantWeapon(world.player, REMOTE_BOMB, 3);
+  const bomb = plantBomb(world.player);
+  Object.assign(bomb.getComponent("Position"), { x: 380, y: 880 });
+  triggerBombs(world.player);
+  assert.ok(explosionFacts(world).length > 0, "they did see the blast");
+  assert.equal(explosionFacts(world).filter((f) => f.perpId).length, 0, "but nobody saw the player");
+  const hurt = world.entityManager.world.filter((e) => e.getComponent("BodyComponent")?.lastDamagedAt > -999 && e.getComponent("ActorComponent")?.faction === "civilian");
+  assert.ok(hurt.length > 0, "the blast injured some of them");
+  run(world, 120);
+  const reports = world.entityManager.world.map((e) => e.getComponent("CrimeReportComponent")).filter(Boolean);
+  assert.ok(reports.length > 0);
+  for (const r of reports) {
+    assert.equal(r.suspectId, null, "police have no suspect");
+    assert.equal(r.suspectTags.length, 0, "and no description, even from the people it hurt");
+  }
+  assert.equal(world.player.getComponent("WantedComponent").standing === "pursued", false);
 });
 
 void applyDamage;

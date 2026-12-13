@@ -82,6 +82,8 @@ export function applyDamage(target, shooter, region, rawDamage, from = null) {
       victimId: target.id,
       establishmentId: null,
       severity: health.health <= 0 ? 1 : 0.85,
+      // Hurt by a blast: it is still the shooter's offence, but nobody can tell from the harm who did it
+      blast: !!from,
     });
   }
   if (health.health <= 0) kill(target, shooter, from);
