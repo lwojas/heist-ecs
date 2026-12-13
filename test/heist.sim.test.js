@@ -889,3 +889,47 @@ test("seeing a body draws NPCs to hover around it at a distance instead of panic
   assert.equal(mind.state === "gawk", false, "eventually goes back to their routine");
   assert.ok(mind.gawked.has("f_body"), "does not return to the same body");
 });
+
+test("a shot is stopped by a wall: nobody behind it is hit, even hugging the other side", () => {
+  const { world } = boot(5);
+  const nav = ServiceLocator.resolve("game", "NavGrid");
+  const shooter = roleIn(world, "clerk", "corner_store");
+  const target = world.player;
+  const hits = [];
+  ServiceLocator.resolve("game", "EventSystem").on(HeistEvents.HIT, (e) => e.targetId === target.id && hits.push(e));
+  const def = { range: 600, damage: 10, pellets: 1, spread: 0, cooldown: 0, noise: 0 };
+  const holder = { mag: 1e9, reserve: 0 };
+  const aim = { angle: 0, spreadMult: 1 };
+  const est = world.entityManager.world.map((e) => e.getComponent("EstablishmentComponent")).find((c) => c?.id === "corner_store");
+  const b = est.bounds;
+  let tried = 0;
+  let first;
+  for (let iy = b.y + 22; iy < b.y + b.h - 22; iy += 3) {
+    for (let ix = b.x + 22; ix < b.x + b.w - 22; ix += 3) {
+      for (let a = 0; a < 6.283; a += 0.35) {
+        const ox = ix + Math.cos(a) * 45;
+        const oy = iy + Math.sin(a) * 45;
+        const outside = ox < b.x || ox > b.x + b.w || oy < b.y || oy > b.y + b.h;
+        if (!outside || nav.isBlockedAt(ox, oy) || nav.isBlockedAt(ix, iy)) continue;
+        // the line must pass through real wall (12px or more), not graze a corner or a door frame
+        const len = Math.hypot(ix - ox, iy - oy);
+        let inWall = 0;
+        for (let d = 0; d < len; d++) if (nav.isBlockedAt(ox + ((ix - ox) * d) / len, oy + ((iy - oy) * d) / len)) inWall++;
+        if (inWall < 12) continue;
+        const tp = target.getComponent("Position");
+        const sp = shooter.getComponent("Position");
+        tp.x = ix;
+        tp.y = iy;
+        sp.x = ox;
+        sp.y = oy;
+        aim.angle = Math.atan2(iy - oy, ix - ox);
+        const before = hits.length;
+        world.systems.firearm.fire(shooter, holder, aim, def, 0);
+        if (hits.length > before) first ??= { ox: Math.round(ox), oy: Math.round(oy), ix, iy };
+        tried++;
+      }
+    }
+  }
+  assert.ok(tried > 100, `tried ${tried} shots through walls`);
+  assert.equal(hits.length, 0, JSON.stringify({ tried, first: hits.slice(0, 2), at: first }));
+});

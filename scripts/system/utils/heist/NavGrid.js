@@ -134,15 +134,45 @@ export class NavGrid {
     return { x: nx, y: ny, hitX, hitY };
   }
 
-  // True when nothing solid sits between the two points
+  // How far a ray (unit direction dx, dy) travels from (x, y) before it enters a wall cell, up to `max`.
+  // Walks the grid cell by cell, so no wall can be stepped over, however thin the corner it clips.
+  // `skipCx, skipCy` is a cell that does not count (the cell a sight line ends in).
+  rayHit(x, y, dx, dy, max, skipCx = -1, skipCy = -1) {
+    if (!Number.isFinite(x + y + dx + dy)) return max;
+    let cx = this.cellOf(x);
+    let cy = this.cellOf(y);
+    if ((cx !== skipCx || cy !== skipCy) && this.isBlockedAt(x, y)) return 0;
+    const c = this.cell;
+    const stepX = dx > 0 ? 1 : -1;
+    const stepY = dy > 0 ? 1 : -1;
+    const deltaX = dx !== 0 ? Math.abs(c / dx) : Infinity;
+    const deltaY = dy !== 0 ? Math.abs(c / dy) : Infinity;
+    let nextX = dx !== 0 ? ((dx > 0 ? (cx + 1) * c - x : x - cx * c) / Math.abs(dx)) : Infinity;
+    let nextY = dy !== 0 ? ((dy > 0 ? (cy + 1) * c - y : y - cy * c) / Math.abs(dy)) : Infinity;
+    // a ray crosses at most one cell edge per `c` of its length in each axis
+    for (let guard = Math.ceil((max / c) * 2) + 4; guard > 0; guard--) {
+      let t;
+      if (nextX < nextY) {
+        t = nextX;
+        nextX += deltaX;
+        cx += stepX;
+      } else {
+        t = nextY;
+        nextY += deltaY;
+        cy += stepY;
+      }
+      if (t >= max) return max;
+      if (cx === skipCx && cy === skipCy) continue;
+      if (this.isBlockedAt(cx * c + c / 2, cy * c + c / 2)) return t;
+    }
+    return max;
+  }
+
+  // True when no wall sits between the two points (the cell the line ends in is not counted)
   lineClear(x0, y0, x1, y1) {
     const d = dist(x0, y0, x1, y1);
-    const steps = Math.ceil(d / (this.cell / 2));
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      if (this.isBlockedAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
-    }
-    return true;
+    if (d === 0) return true;
+    return this.rayHit(x0, y0, (x1 - x0) / d, (y1 - y0) / d, d, this.cellOf(x1), this.cellOf(y1)) >= d;
   }
 
   // Number of separate wall crossings on the line (used to muffle sound)

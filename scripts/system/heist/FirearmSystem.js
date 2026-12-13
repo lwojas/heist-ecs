@@ -71,8 +71,12 @@ export class FirearmSystem extends System {
     if (body) body.lastCombatAt = t;
 
     const precision = aim.forcedTargetId ? 0.25 : 1;
-    const muzzleX = pos.x + Math.cos(aim.angle) * 14;
-    const muzzleY = pos.y + Math.sin(aim.angle) * 14;
+    // The muzzle is ahead of the shooter, but never on the far side of a wall they are standing against
+    const reachX = pos.x + Math.cos(aim.angle) * 14;
+    const reachY = pos.y + Math.sin(aim.angle) * 14;
+    const muzzleClear = nav().lineClear(pos.x, pos.y, reachX, reachY);
+    const muzzleX = muzzleClear ? reachX : pos.x;
+    const muzzleY = muzzleClear ? reachY : pos.y;
     for (let i = 0; i < def.pellets; i++) {
       const angle = aim.angle + (random() - 0.5) * 2 * def.spread * aim.spreadMult * precision;
       this.trace(shooter, muzzleX, muzzleY, angle, def, aim);
@@ -89,14 +93,16 @@ export class FirearmSystem extends System {
     const dy = Math.sin(angle);
     let endX = x + dx * def.range;
     let endY = y + dy * def.range;
-    const step = 8;
-    for (let d = 0; d < def.range; d += step) {
-      if (nav().isBlockedAt(x + dx * d, y + dy * d)) {
-        endX = x + dx * d;
-        endY = y + dy * d;
-        break;
-      }
+    // The ray ends where it enters a wall, so a body is hit only if it is near the open part of the ray.
+    // A muzzle already inside a wall (shooter against it) fires from the shooter's own position.
+    if (nav().isBlockedAt(x, y)) {
+      const at = shooter.getComponent("Position");
+      x = at.x;
+      y = at.y;
     }
+    const reach = nav().rayHit(x, y, dx, dy, def.range);
+    endX = x + dx * reach;
+    endY = y + dy * reach;
     const shooterIsPolice = shooter.getComponent("ActorComponent")?.faction === "police";
     let best = null;
     let bestT = Infinity;
