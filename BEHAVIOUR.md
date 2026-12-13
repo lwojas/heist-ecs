@@ -49,6 +49,19 @@ Fists and the knife are `melee: true` entries in `Weapons.js`, swung by `MeleeSy
 - **A knife only threatens at arm's length.** Being aimed at needs the wielder within the weapon's `range` (36px for the knife), so civilians are not scared by a blade across the street.
 - **Only the controlled actor swings.** Nothing in the AI sets `wantsMelee` yet, so civilians and police never attack in melee.
 
+### Bombs
+
+The remote bomb (`remote_bomb`, run by `BombSystem`, see [CONTROLS.md](CONTROLS.md#remote-bomb)) is the clearest case of "an event at a place, and a separate question of who did it". Who finds out what:
+
+- **Planting is not a crime.** It emits no `CRIME` and no `NOISE`, only `BOMB_PLANTED` for the visuals, and a bomb in hand is never `raised`. Nobody can witness it, and a witness to a planting learns nothing. The perpetrator is only ever recorded when it goes off.
+- **The bang is heard by everyone nearby.** Detonation emits a loud `NOISE` (`explosion`, 1400px, muffled by walls) and an `explosion` `CRIME`. Emergency services also hear it across the district and file an anonymous report for the *place*: with no suspect and no description. That alone sends police to the scene and nothing more.
+- **Seeing the blast is not seeing who set it off.** `InformationSystem.onCrime` gives a witness a *place* if they can see the blast, and names the perpetrator (with a description) only if they can also see the player at that moment (range, field of view, walls). A crowd that watched the explosion from the far side of a building has nothing to say about who did it.
+- **How good the description is** depends on how far the witness is from *the person*, not from the explosion (`describeAppearance`). A bystander next to you gives several details; one watching the blast from 350px gives one, which is not enough for police to recognise anybody (two are needed).
+- **Harm from the blast carries no identity.** Everyone it hurts or kills is still the bomber's offence (`OffenceSystem` records `violence` and `murder`, so heat and kill counts follow), but those crimes are flagged `blast`: a victim does *not* automatically know who hit them, and police who see the injured do not learn the bomber from it. Without this, anyone injured, however far and behind whatever, would have named the player.
+- **Witnesses must live to phone it in.** The crime is delivered before damage is applied, so a witness who dies in the blast still holds the fact, but a dead civilian places no call. Anyone in the lethal core (about 280px) is unlikely to be one.
+- **So the outcome is emergent, not scripted.** In an empty alley nobody can name anyone: the report stays anonymous and the player stays unnoticed. In a busy street, bystanders who saw both the blast and the player (at 2 to 3 details) phone it in, the police join the description to the report, and recognising the player by that description makes them the suspect and starts the manhunt. Out of sight, the same crowd gives the police nothing.
+- **Closed buildings.** Police never plan interior search points for a building closed by blast damage, and an officer whose search target cannot be reached gives up on it (`target.stuck`) instead of retrying the same path.
+
 ### Facts
 
 NPCs store what they perceived as facts (`addFact` in `perception.js`): `type`, `how` (`saw` or `heard`), position, time, `severity`, description tags. Similar facts merge. Severity decides whether the NPC phones it in (`callThreshold(civic)`).
@@ -252,7 +265,7 @@ An officer who is out of sight still uses the track, not the player's real posit
 
 **Vehicle pursuit.** The manhunt takes every car, so a suspect last seen driving is chased by all of them. Cars en route are re-aimed every 1.2s at the predicted position (the second car aims further ahead) and do not unload at the end of the path while the suspect is still driving (`keepChasing`). Their crews can see through the windscreen, update the track, and recognise the suspect like an officer would. When the suspect stops or goes on foot, cars unload and officers take over. The hunt lasts 25s longer for a suspect last seen in a vehicle.
 
-**Anonymous incidents** (`incidentTypes` in Police.js, currently `explosion`) do not heat up the player. Seeing an armed player still identifies them.
+**Anonymous incidents** (`incidentTypes` in Police.js, currently `explosion`) are about the event, not the player: an explosion with no author does not heat anyone up. A bomb the player sets off is recorded on them as an offence like any other (`byId` on `detonate`), but police still need a witness description, or to see them do it, before the player is a suspect (see [Bombs](#bombs)). Seeing an armed player still identifies them.
 
 **Cars.** A car that makes no progress for 2.5s reverses and retries up to twice, then the officers get out and walk the rest. A car pointing the wrong way at low speed reverses round (up to twice per route). Patrol cars never give up: they reverse and pick another street. Patrols brake for sharp corners and look further ahead for parked cars, and a badly damaged patrol car returns to the station and is replaced.
 
