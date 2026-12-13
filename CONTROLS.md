@@ -15,7 +15,7 @@ Keyboard and mouse, twin-stick style (`HeistInputSystem`).
 | W A S D / arrow keys | Move |
 | Shift (hold) | Run |
 | Mouse | Aim. The character always faces the cursor |
-| Left click (hold) | Shoot, or swing if you hold a melee weapon or nothing. Automatic weapons keep firing while held |
+| Left click (hold) | Shoot, or swing if you hold a melee weapon or nothing. Automatic weapons keep firing while held. With the remote bomb: plant it, then set it off (see [Remote bomb](#remote-bomb)) |
 | Right click (hold) | Raise your weapon without firing. Raised weapons intimidate people (see [Intimidation](#intimidation)) |
 | Tab (hold) | Weapon wheel: move the mouse to a slice and release to switch |
 | Mouse wheel | Step through your weapons |
@@ -62,6 +62,21 @@ With the fists or a knife equipped, **left click** swings. The hit is a small bo
 
 A silencer makes your shots much quieter (noise ×0.25). Loud shots carry further than quiet ones, and walls muffle them.
 
+### Remote bomb
+
+Carried in the weapon wheel like any weapon (three per crate). **Left click** plants it where you stand (a little in front, if there is room). With one planted, the bomb in your hand is the **trigger**: click again to detonate it from anywhere. Each needs a fresh click, so planting never sets it off. You can put it away and carry something else; select the bomb again to get the trigger back. One bomb is planted at a time, and detonating uses none of the ones you carry.
+
+Trigger mode is shown quietly: the planted bomb's light blinks faster while you hold the trigger, the weapon line reads `● TRIGGER`, and so does the bomb's slice on the wheel. A bomb in hand never counts as a drawn weapon.
+
+| Effect | Detail |
+|---|---|
+| Blast radius | 504px (70% of the 720px screen height), fixed, tuned in `data/heist/Blast.js` |
+| Damage | 120 in the core, falling smoothly to 0 at the edge. Walls shield people and cars; survivors are knocked back. The player takes the usual halved, capped damage |
+| Buildings | Every building in the radius is damaged (worse the nearer) and closed: its doors fill with rubble. Anyone already inside can still walk out; nobody can get in. A damaged police station sends out no cars |
+| Clean-up | After 90 s buildings reopen and the dead within the blast radius are removed. A second blast pushes the timer back |
+| Fire | Pockets of fire burn for a while around the blast and in the holes a bad hit leaves in roofs. They are scenery and hurt nobody |
+| Crime | An explosion is a crime of whoever set it off, and what it kills is charged to them. Police only learn who from witnesses |
+
 ### Precision mode
 
 Press **Q** to slow time to 20%. Every visible target within 560px and in line of sight gets a faint outline, and hovering one shows four hotspots on its body. Pick a region by hovering its hotspot or pressing 1 to 4, then click to shoot it.
@@ -87,7 +102,7 @@ Walk up to something and hold **E**. The closest enabled interactable in range i
 | Searchable | 44 | 1.2 s | Rolls its loot table once, then is empty |
 | Stash locker | 54 | 0.9 s | Banks all the cash you carry |
 | Dropped weapon | 38 | none | Picks up the weapon and its ammo |
-| Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun) |
+| Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun, remote bomb) |
 
 ### Vehicles
 
@@ -124,7 +139,7 @@ Hold E to bank everything you are carrying. Depositing is the only way to make c
 
 ### Weapon crates
 
-For testing, three crates sit just below the first stash locker, holding a knife, an SMG and a shotgun. They are set out in `data/heist/WeaponCrates.js`. A new weapon goes straight into your hand and joins the wheel.
+For testing, four crates sit just below the first stash locker, holding a knife, an SMG, a shotgun and three remote bombs. They are set out in `data/heist/WeaponCrates.js`. A new weapon goes straight into your hand and joins the wheel.
 
 ### Dropped weapons
 
@@ -175,7 +190,7 @@ Hold **right click** to raise your weapon in front of someone who can see you. E
 | Top centre | Collar timer, and `SECURED $x / TARGET $y` |
 | Top left | Message log (recent events, about 14 seconds) |
 | Top right | Open police reports, as far as police know them |
-| Bottom left | Location readout, weapon, magazine and reserve ammo (melee shows just its name); red bar is health, blue is armour |
+| Bottom left | Location readout (a damaged building shows `DAMAGED · CLOSED · REOPENS IN`), weapon, magazine and reserve ammo (melee shows just its name); red bar is health, blue is armour |
 | Bottom centre | The interaction prompt, or the reason it is blocked |
 | Bottom right | Cash carried, and the police status line |
 
