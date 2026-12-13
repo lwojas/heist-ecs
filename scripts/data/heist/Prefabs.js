@@ -77,6 +77,24 @@ export const heistDefaults = {
   establishment: {
     Position: { x: 0, y: 0 },
     EstablishmentComponent: {},
+    BuildingDamageComponent: {},
+  },
+
+  // A building with no interior (a solid block, the precinct): it can still be damaged
+  building: {
+    Position: { x: 0, y: 0 },
+    BuildingDamageComponent: {},
+  },
+
+  bomb: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "bomb", layer: "fg1" },
+    BombComponent: {},
+  },
+
+  aftermath: {
+    Position: { x: 0, y: 0 },
+    AftermathComponent: {},
   },
 
   roof: {

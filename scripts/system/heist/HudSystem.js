@@ -7,6 +7,7 @@ import { spriteLayers } from "../utils/spriteLayers.js";
 import { getPlayer, getControlled, entityManager, now, isAlive } from "../utils/heist/world.js";
 import { openReports } from "../utils/heist/reports.js";
 import { slotViews } from "../utils/heist/loadout.js";
+import { plantedBombs } from "../utils/heist/bombs.js";
 import { rectContains } from "../utils/heist/geometry.js";
 
 const FONT = "Menlo, 'IBM Plex Mono', 'SF Mono', Consolas, monospace";
@@ -97,10 +98,18 @@ export class HudSystem extends System {
 
     // Weapon + bars (bottom-left)
     const def = weapons[holder.weaponId];
-    const ready = def && !def.melee;
-    this.weapon.setText(
-      ready ? `${def.name}${holder.silenced ? " (SUPPRESSED)" : ""}  ${holder.reload > 0 ? "RELOADING" : holder.mag} / ${holder.reserve}` : def?.name ?? "FISTS",
-    );
+    const ready = def && !def.melee && !def.placed;
+    // A planted bomb makes the bomb in hand the trigger: said quietly, with a dot that blinks like the bomb's light
+    const trigger = def?.placed && plantedBombs(hero.id).length > 0;
+    const head = ready
+      ? `${def.name}${holder.silenced ? " (SUPPRESSED)" : ""}  ${holder.reload > 0 ? "RELOADING" : holder.mag} / ${holder.reserve}`
+      : def?.placed
+        ? `${def.name}  ${holder.mag + holder.reserve}`
+        : def?.name ?? "FISTS";
+    this.weapon.setText(trigger ? `${head}   ● TRIGGER` : head);
+    this.weapon.clearColors();
+    this.weapon.addColor("#cfd6dd", 0);
+    if (trigger) this.weapon.addColor(Math.floor(t * 2) % 2 ? "#ff6b6b" : "#8a3b3b", head.length + 3);
     const barW = 124;
     g.beginFill(0x2b323b, 0.8);
     g.drawRect(32, 688, barW, 3);
@@ -224,8 +233,12 @@ export class HudSystem extends System {
       const label = this.wheelText(i);
       const mr = (inner + outer) / 2;
       label.cameraOffset.setTo(cx + Math.cos(mid) * mr, cy + Math.sin(mid) * mr);
-      label.setText(slot.melee ? slot.name : `${slot.name}\n${slot.mag} / ${slot.reserve}`);
+      const armed = slot.placed && plantedBombs(entity.id).length > 0;
+      const detail = slot.melee ? "" : slot.placed ? `\n${slot.mag + slot.reserve}` : `\n${slot.mag} / ${slot.reserve}`;
+      label.setText(`${slot.name}${detail}${armed ? "\n● TRIGGER" : ""}`);
+      label.clearColors();
       label.addColor(hover ? "#ffffff" : slot.active ? "#f2a33a" : "#9aa5b1", 0);
+      if (armed) label.addColor("#ff6b6b", label.text.indexOf("●"));
       label.visible = true;
     });
   }
@@ -253,6 +266,8 @@ export class HudSystem extends System {
       const alarms = est.alarmIds.length;
       const cams = est.cctvIds.filter((id) => !entityManager().getEntityById(id)?.getComponent("CCTVComponent").destroyed).length;
       const exits = est.exits.map((x) => x.label).join(" / ");
+      const damage = e.getComponent("BuildingDamageComponent");
+      if (damage?.damaged) return `${est.name}\nDAMAGED · CLOSED · REOPENS IN ${mmss(damage.recoverAt - now())}`;
       return `${est.name}\n${est.exits.length} EXITS (${exits}) · ${staff} STAFF · ${alarms ? "SILENT ALARM" : "NO ALARM"} · ${cams ? cams + " CCTV" : "NO CCTV"}`;
     }
     return "";

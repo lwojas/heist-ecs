@@ -11,5 +11,10 @@ export const HeistEvents = {
   REPORT_CREATED: "G_REPORT_CREATED",
   REPORT_UPDATED: "G_REPORT_UPDATED",
   LOG: "G_LOG", // { text, kind }
+  EXPLOSION: "G_EXPLOSION", // { x, y, radius, byId, bombId }: a blast went off (the visuals read this)
+  BOMB_PLANTED: "G_BOMB_PLANTED", // { bombId, ownerId, x, y }
+  BUILDING_DAMAGED: "G_BUILDING_DAMAGED", // { id, severity, x, y, first }: x, y is the blast it came from
+  BUILDING_RECOVERED: "G_BUILDING_RECOVERED", // { id }
+  AFTERMATH_CLEARED: "G_AFTERMATH_CLEARED", // { x, y, radius }: the clean-up crews finished (bodies gone)
   GAME_OVER: "G_GAME_OVER", // { reason }
 };

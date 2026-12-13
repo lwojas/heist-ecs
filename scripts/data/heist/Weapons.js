@@ -38,6 +38,18 @@ export const weapons = {
     reload: 1.5,
   },
 
+  // Planted, not fired: a click sets it down, and with it in hand (and one planted) a click sets it off.
+  // BombSystem runs it; the blast itself is data/heist/Blast.js.
+  remote_bomb: {
+    name: "REMOTE BOMB",
+    placed: true,
+    magSize: 3, // carried at once
+    cooldown: 0.5,
+    range: 0,
+    noise: 0,
+    reload: 0,
+  },
+
   fists: {
     name: "FISTS",
     melee: true,

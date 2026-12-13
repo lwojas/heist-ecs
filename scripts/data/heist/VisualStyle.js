@@ -95,4 +95,30 @@ export const bloodFx = {
   maxStains: 90, // oldest are forgotten beyond this
 };
 
+// Explosions, fire and the damage a blast leaves. Fireball and flame frames are painted procedurally
+// (blastArt.js): outlined lobes in three or four tones, lit from the top-left like everything else.
+// Damage on buildings is painted by damageArt.js from the same palette.
+export const blastFx = {
+  frames: 9, // fireball animation
+  frameSize: 320,
+  fps: 13,
+  fire: { rim: "#a82d18", base: "#e8742a", hot: "#ffc247", core: "#fff1b8" },
+  smoke: { lit: "#575c66", base: "#3b3f47", shade: "#22252b" },
+  flame: { frames: 4, fps: 9, outer: "#c2381c", mid: "#f08a2a", inner: "#ffd25a" },
+  flash: { color: 0xffe9b8, seconds: 0.4 }, // white-out when it goes off
+  glow: { seconds: 1.6 }, // the warm light left behind
+  ring: { color: 0xffe2b0, seconds: 0.5, alpha: 0.55, width: 4 }, // the shockwave, out to the blast radius
+  shake: { intensity: 0.013, ms: 450, reach: 1.7 }, // camera shake; reach is in blast radii
+  debris: { count: 28, speed: [180, 560], life: [520, 1150], drag: 260 },
+  embers: { count: 22, speed: [60, 300], life: [600, 1500] },
+  scorch: { radius: 62, alpha: 0.5, rays: 13, grow: 0.35 }, // the mark on the ground
+  // Pockets of fire left on the ground: how many, how far from the centre (fraction of the radius),
+  // how long each burns, and how far apart they are
+  fires: { count: [8, 12], reach: [0.14, 0.72], seconds: [14, 26], spacing: 46, max: 40 },
+  roofFires: { minSeverity: 0.55, seconds: [18, 34] }, // flames in the holes a bad hit leaves in a roof
+  smoke_puff: { every: 0.5, rise: 34, seconds: 1.5, max: 36 },
+  recoverFade: 0.9, // damage fades out over this long when a building reopens
+  bomb: { led: "#ff3b30", pulse: 1.5, pulseTrigger: 0.55 }, // the planted bomb's light; faster in trigger mode
+};
+
 export const carColors = ["#59626f", "#7a2c2c", "#2c4c7c", "#355a40"];

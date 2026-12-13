@@ -54,6 +54,12 @@ export class FxSystem extends System {
     });
     events.on(HeistEvents.HIT, (ev) => this.onHit(ev));
     events.on(HeistEvents.KILLED, (ev) => this.onKilled(ev));
+    // The clean-up crews wash the area down along with taking the bodies away
+    events.on(HeistEvents.AFTERMATH_CLEARED, ({ x, y, radius }) => {
+      this.stains = this.stains.filter((s) => Math.hypot(s.x - x, s.y - y) > radius);
+      this.stainGfx.clear();
+      this.stainsDirty = true;
+    });
   }
 
   update(dt) {
@@ -89,6 +95,7 @@ export class FxSystem extends System {
 
   // Where a shot came from, if the shooter still exists: the spray leaves the far side
   originOf(ev) {
+    if (ev.from) return ev.from;
     const shooter = ev.shooterId ? entityManager().getEntityById(ev.shooterId) : null;
     return shooter?.getComponent("Position") ?? null;
   }

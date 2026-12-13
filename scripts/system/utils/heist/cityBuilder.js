@@ -463,11 +463,22 @@ export function spawnEstablishment(inst, tpl, city) {
   const { id, x, y } = inst;
   const doors = doorRects(inst, tpl);
   const bounds = { x, y, w: tpl.w, h: tpl.h };
+  const roofKey = `roof_${id}`;
+  // a pitched roof's ridge stands above its eaves, so its sprite reaches north of the footprint
+  const pitched = tpl.roof === "pitched";
+  const roof = { key: roofKey, pitched, x, y: pitched ? y - PITCH_RISE : y, w: tpl.w, h: pitched ? tpl.h + PITCH_RISE : tpl.h };
   const est = spawn(
     "establishment",
     {
       Position: { x, y },
       EstablishmentComponent: { id, template: inst.template, kind: tpl.kind, name: tpl.name, bounds, exits: doors.map((d) => d.exit) },
+      BuildingDamageComponent: {
+        kind: "establishment",
+        bounds,
+        faceHeight: style.facade.height,
+        roof,
+        doors: doors.map(({ rect, exit }) => ({ rect, nx: exit.nx, ny: exit.ny, side: exit.side })),
+      },
     },
     id,
   );
@@ -502,14 +513,12 @@ export function spawnEstablishment(inst, tpl, city) {
     });
   }
   // The roof sits above everything inside and fades when you step in
-  const roofKey = `roof_${id}`;
   if (typeof game !== "undefined" && game.cache?.addImage) {
     const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y, tpl.roof);
     if (facadeOf(inst, tpl)?.sign) drawRoofSign(roofTexture.getContext("2d"), { x: 0, y: 0, w: tpl.w, h: tpl.h }, facadeOf(inst, tpl));
     game.cache.addImage(roofKey, "", roofTexture);
   }
-  // a pitched roof's ridge stands above its eaves, so its sprite reaches north of the footprint
-  spawn("roof", { Position: { x, y: tpl.roof === "pitched" ? y - PITCH_RISE : y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });
+  spawn("roof", { Position: { x, y: roof.y }, SpriteComponent: { spriteKey: roofKey, layer: "fg5" }, RoofComponent: { establishmentId: id } });
 
   for (const n of tpl.npcs ?? []) {
     const route = (n.route ?? []).map((p) => ({ x: x + p.x, y: y + p.y }));
@@ -535,6 +544,22 @@ export function spawnCity(layout, templates) {
   const city = svc("City");
   city.alarmIds = {};
   for (const inst of layout.establishments) spawnEstablishment(inst, templates[inst.template], city);
+  layout.solids.forEach((s, i) => {
+    const precinct = s.kind === "precinct";
+    spawn(
+      "building",
+      {
+        Position: { x: s.x, y: s.y },
+        BuildingDamageComponent: {
+          kind: precinct ? "precinct" : "block",
+          bounds: { x: s.x, y: s.y, w: s.w, h: s.h },
+          faceHeight: style.facade.tall.height,
+          houses: precinct ? "police_station" : null,
+        },
+      },
+      `block_${i}`,
+    );
+  });
   for (const p of layout.pedestrians) {
     spawnNpc("pedestrian", p.route[0].x, p.route[0].y, { route: p.route.map((r) => ({ ...r })) });
   }

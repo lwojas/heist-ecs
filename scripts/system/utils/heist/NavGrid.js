@@ -11,6 +11,10 @@ export class NavGrid {
     this.rows = Math.ceil(height / cell);
     this.blocked = new Uint8Array(this.cols * this.rows);
     this.road = new Uint8Array(this.cols * this.rows);
+    // Rubble in a doorway (see addRubble): solid like furniture, but only to anyone coming in
+    this.rubble = new Uint8Array(this.cols * this.rows);
+    this.inwardX = new Int8Array(this.cols * this.rows);
+    this.inwardY = new Int8Array(this.cols * this.rows);
   }
 
   inBounds(cx, cy) {
@@ -47,6 +51,32 @@ export class NavGrid {
   clearRect(x, y, w, h) {
     this.fillRect(this.blocked, x, y, w, h, 0);
   }
+  // Fills a doorway with rubble. (nx, ny) is the way in: a step against it (out of the building) goes
+  // through, so nobody caught inside is walled in, but nothing can enter. Furniture and walls stay as
+  // they are.
+  addRubble(x, y, w, h, nx, ny) {
+    this.eachCell(x, y, w, h, (i) => {
+      if (this.blocked[i]) return;
+      this.blocked[i] = 2;
+      this.rubble[i] = 1;
+      this.inwardX[i] = nx;
+      this.inwardY[i] = ny;
+    });
+  }
+  clearRubble(x, y, w, h) {
+    this.eachCell(x, y, w, h, (i) => {
+      if (!this.rubble[i]) return;
+      this.rubble[i] = 0;
+      this.blocked[i] = 0;
+    });
+  }
+  eachCell(x, y, w, h, fn) {
+    const x0 = Math.max(0, this.cellOf(x));
+    const y0 = Math.max(0, this.cellOf(y));
+    const x1 = Math.min(this.cols - 1, this.cellOf(x + w - 0.001));
+    const y1 = Math.min(this.rows - 1, this.cellOf(y + h - 0.001));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) fn(this.idx(cx, cy));
+  }
   markRoad(x, y, w, h) {
     this.fillRect(this.road, x, y, w, h, 1);
   }
@@ -63,15 +93,20 @@ export class NavGrid {
     return !this.inBounds(cx, cy) || this.blocked[this.idx(cx, cy)] === 1;
   }
 
-  // Circle versus blocked cells
-  circleBlocked(x, y, r) {
+  // Circle versus blocked cells. (dx, dy) is the step being tried: rubble lets it through when it
+  // leads out of the building.
+  circleBlocked(x, y, r, dx = 0, dy = 0) {
     const x0 = this.cellOf(x - r);
     const x1 = this.cellOf(x + r);
     const y0 = this.cellOf(y - r);
     const y1 = this.cellOf(y + r);
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
-        if (this.inBounds(cx, cy) && !this.blocked[this.idx(cx, cy)]) continue;
+        if (this.inBounds(cx, cy)) {
+          const i = this.idx(cx, cy);
+          if (!this.blocked[i]) continue;
+          if (this.rubble[i] && dx * this.inwardX[i] + dy * this.inwardY[i] < 0) continue;
+        }
         const rx = cx * this.cell;
         const ry = cy * this.cell;
         const nx = Math.max(rx, Math.min(x, rx + this.cell));
@@ -87,12 +122,12 @@ export class NavGrid {
     let nx = x + dx;
     let hitX = false;
     let hitY = false;
-    if (this.circleBlocked(nx, y, r)) {
+    if (this.circleBlocked(nx, y, r, dx, 0)) {
       nx = x;
       hitX = true;
     }
     let ny = y + dy;
-    if (this.circleBlocked(nx, ny, r)) {
+    if (this.circleBlocked(nx, ny, r, 0, dy)) {
       ny = y;
       hitY = true;
     }

@@ -22,6 +22,8 @@ import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
 import { MeleeSystem } from "./system/heist/MeleeSystem.js";
+import { BombSystem } from "./system/heist/BombSystem.js";
+import { AftermathSystem } from "./system/heist/AftermathSystem.js";
 import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
 import { VehicleSystem } from "./system/heist/VehicleSystem.js";
@@ -33,6 +35,7 @@ import { HeistInputSystem } from "./system/heist/HeistInputSystem.js";
 import { PrecisionSystem } from "./system/heist/PrecisionSystem.js";
 import { LabelSystem } from "./system/heist/LabelSystem.js";
 import { FxSystem } from "./system/heist/FxSystem.js";
+import { BlastFxSystem } from "./system/heist/BlastFxSystem.js";
 import { CollarLightSystem } from "./system/heist/CollarLightSystem.js";
 import { HudSystem } from "./system/heist/HudSystem.js";
 import { HeistDebugSystem } from "./system/heist/HeistDebugSystem.js";
@@ -77,11 +80,13 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     pathFollow: new PathFollowSystem(),
     loadout: new LoadoutSystem(),
     melee: new MeleeSystem(),
+    bomb: new BombSystem(),
     firearm: new FirearmSystem(),
     movement: new MovementSystem(),
     vehicle: new VehicleSystem(),
     interaction: new InteractionSystem(),
     roof: new RoofSystem(),
+    aftermath: new AftermathSystem(),
     run: new RunSystem(),
     actorSprite: new ActorSpriteSystem(),
   };
@@ -93,6 +98,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.precision = new PrecisionSystem();
     systems.label = new LabelSystem();
     systems.fx = new FxSystem();
+    systems.blastFx = new BlastFxSystem();
     systems.collar = new CollarLightSystem();
     systems.hud = new HudSystem();
     systems.debug = new HeistDebugSystem();
@@ -125,16 +131,19 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.director.update(dt);
       s.pathFollow.update();
       s.melee.update(dt);
+      s.bomb.update();
       s.firearm.update(dt);
       s.movement.update(dt);
       s.vehicle.update(dt);
       s.interaction.update(dt);
       s.roof.update(realDt);
+      s.aftermath.update();
       s.run.update(dt, realDt);
     }
     s.actorSprite.update();
     s.label?.update();
     s.fx?.update(dt);
+    s.blastFx?.update(dt);
     s.collar?.update(realDt);
     s.hud?.update();
     s.debug?.update();

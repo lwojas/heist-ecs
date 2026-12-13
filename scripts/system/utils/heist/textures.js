@@ -4,6 +4,7 @@
 import { canvas, register, registerLight } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
+import { registerBlastArt } from "./blastArt.js";
 import { drawLocker, drawWeaponCrate, drawPickup } from "./propArt.js";
 import { paintRoof, paintPitchedRoof, PITCH_RISE } from "./roofArt.js";
 
@@ -43,6 +44,7 @@ export function drawRoofTexture(w, h, seed = 1, kind = "flat") {
 export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   registerCharacters();
   registerVehicles();
+  registerBlastArt();
   registerLight("glow_red", glow(255, 50, 60));
   registerLight("glow_blue", glow(60, 110, 255));
   registerLight("glow_white", glow(255, 235, 190));

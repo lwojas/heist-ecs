@@ -108,7 +108,7 @@ export function slotViews(entity) {
   if (!loadout) return [];
   return loadout.slots.map((s, i) => {
     const def = weapons[s.weaponId];
-    return { index: i, weaponId: s.weaponId, name: def?.name ?? "FISTS", melee: !def || !!def.melee, mag: s.mag, reserve: s.reserve, active: i === loadout.active };
+    return { index: i, weaponId: s.weaponId, name: def?.name ?? "FISTS", melee: !def || !!def.melee, placed: !!def?.placed, mag: s.mag, reserve: s.reserve, active: i === loadout.active };
   });
 }
 

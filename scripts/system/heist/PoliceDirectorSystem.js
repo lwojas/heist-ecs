@@ -272,7 +272,7 @@ export class PoliceDirectorSystem extends System {
     const target = Math.min(d.maxCars, policeSettings().patrolCars + command.extraCars);
     command.targetCars = target;
     const out = ctx.cars.filter((c) => !c.entity.getComponent("VehicleComponent").leaving).length;
-    if (out >= target || station.cars <= 0 || t < station.nextDispatchAt) return;
+    if (out >= target || station.offline || station.cars <= 0 || t < station.nextDispatchAt) return;
     // equipment follows the worst suspect's record: whoever that is
     const heat = Math.max(0, ...open.map((r) => (r.suspectId ? entityManager().getEntityById(r.suspectId)?.getComponent("OffenderComponent")?.heat ?? 0 : 0)));
     const level = wantedLevels[Math.min(Math.max(1, levelForHeat(heat)), wantedLevels.length - 1)];

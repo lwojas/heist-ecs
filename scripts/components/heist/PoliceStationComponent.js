@@ -5,6 +5,7 @@ export class PoliceStationComponent {
     this.name = data.name ?? "PRECINCT";
     this.capacity = data.capacity ?? 4;
     this.cars = data.cars ?? this.capacity; // cars available to dispatch
+    this.offline = false; // the building is damaged: nothing leaves until it reopens
     this.nextRestockAt = 0;
     this.nextDispatchAt = 0;
     this.nextRecallAt = 0;

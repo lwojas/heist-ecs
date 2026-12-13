@@ -8,6 +8,7 @@ import { heldDef, reconcile, slotAtOffset } from "../utils/heist/loadout.js";
 //   WASD move · Shift run · mouse aim · LMB shoot · RMB raise weapon
 //   E interact/enter/exit (hold) · R reload · Q precision mode · F2 debug
 //   Tab (hold) weapon wheel, aim at a slice and release · mouse wheel cycles weapons
+//   Remote bomb: LMB plants it; with one planted, LMB on the bomb in hand detonates it
 export class HeistInputSystem extends System {
   constructor() {
     super();
@@ -128,10 +129,11 @@ export class HeistInputSystem extends System {
       const lmb = pointer.leftButton.isDown;
       const wheel = this.wheel(e, pointer);
       const melee = !!heldDef(holder)?.melee;
-      holder.raised = !!holder.weaponId && (rmb || lmb || t < holder.raisedUntil || precision.active);
+      // a bomb is carried, not pointed at anyone: it never reads as a drawn weapon
+      holder.raised = !!holder.weaponId && !heldDef(holder)?.placed && (rmb || lmb || t < holder.raisedUntil || precision.active);
       aim.wantsFire = lmb && !!holder.weaponId && !melee && !wheel;
       aim.wantsMelee = lmb && melee && !wheel; // bare hands count: nothing held is fists
-      if (lmb && holder.weaponId && !wheel) holder.raisedUntil = t + 1.2;
+      if (lmb && holder.weaponId && !heldDef(holder)?.placed && !wheel) holder.raisedUntil = t + 1.2;
 
       if (this.reloadPressed && weapons[holder.weaponId]) svc("FirearmSystem").startReload(holder);
       if (!k.interact.isDown) this.waitForRelease = false;

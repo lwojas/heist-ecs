@@ -32,8 +32,9 @@ export function dropWeapon(entity) {
 }
 
 // Applies one hit to a body region. Everything that can be shot (player, NPCs,
-// police, and the CCTV/vehicle shells) goes through here.
-export function applyDamage(target, shooter, region, rawDamage) {
+// police, and the CCTV/vehicle shells) goes through here. `from` is where the harm came from when that
+// is not the shooter (a bomb), so blood flies away from it.
+export function applyDamage(target, shooter, region, rawDamage, from = null) {
   const body = target.getComponent("BodyComponent");
   const health = target.getComponent("HealthComponent");
   if (!health || (body && body.dead)) return;
@@ -68,7 +69,7 @@ export function applyDamage(target, shooter, region, rawDamage) {
     amount = Math.min(amount * runConfig.playerDamageScale, health.maxHealth * runConfig.playerMaxHitFraction);
   }
   health.health -= amount;
-  emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter?.id ?? null, region, damage: amount });
+  emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter?.id ?? null, region, damage: amount, from });
 
   // Any actor's unlawful harm is a crime, whoever they are (see law.js)
   if (shooter && actor && shooter !== target && !isLawfulHarm(shooter, target)) {
@@ -83,10 +84,10 @@ export function applyDamage(target, shooter, region, rawDamage) {
       severity: health.health <= 0 ? 1 : 0.85,
     });
   }
-  if (health.health <= 0) kill(target, shooter);
+  if (health.health <= 0) kill(target, shooter, from);
 }
 
-export function kill(target, shooter) {
+export function kill(target, shooter, from = null) {
   const body = target.getComponent("BodyComponent");
   const actor = target.getComponent("ActorComponent");
   if (body) body.dead = true;
@@ -105,7 +106,7 @@ export function kill(target, shooter) {
   const task = target.getComponent("PoliceTaskComponent");
   if (task) task.mode = "dead";
   dropWeapon(target);
-  emit(HeistEvents.KILLED, { targetId: target.id, shooterId: shooter?.id ?? null });
+  emit(HeistEvents.KILLED, { targetId: target.id, shooterId: shooter?.id ?? null, from });
 
   if (target.hasComponent("PlayerComponent")) {
     endRun("dead", "SHOT DEAD");
