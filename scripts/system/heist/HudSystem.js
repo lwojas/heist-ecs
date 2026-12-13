@@ -44,6 +44,7 @@ export class HudSystem extends System {
     this.gfx.fixedToCamera = true;
     spriteLayers.debug.add(this.gfx);
 
+    this.pinned = []; // fixed HUD texts, snapped to whole pixels each frame
     this.missionTitle = this.text(W / 2, 16, "", 11, "#9aa5b1", 0.5, 0);
     this.objectiveText = this.text(W / 2, 32, "", 20, "#e8edf2", 0.5, 0);
     this.progressText = this.text(W / 2, 58, "", 12, "#cfd6dd", 0.5, 0);
@@ -64,6 +65,8 @@ export class HudSystem extends System {
     this.overBody = this.text(W / 2, H / 2 + 10, "", 15, "#cfd6dd", 0.5, 0);
     this.overBody.lineSpacing = 8;
 
+    this.fixedTexts = this.pinned;
+    this.pinned = null; // later texts (markers, wheel) are positioned by their own code
     const events = ServiceLocator.resolve("game", "EventSystem");
     events.on(HeistEvents.LOG, ({ text, kind }) => this.log.push({ text, kind, t: now() }));
   }
@@ -74,10 +77,21 @@ export class HudSystem extends System {
     t.cameraOffset.setTo(x, y);
     t.anchor.setTo(ax, ay);
     spriteLayers.debug.add(t);
+    if (this.pinned) this.pinned.push({ t, x, y, ax, ay });
     return t;
   }
 
+  // Centred and right-aligned text lands on half pixels (anchor * width), which the canvas then blurs.
+  // Anchor top-left and place it on whole pixels instead.
+  snapText() {
+    for (const p of this.fixedTexts) {
+      p.t.anchor.setTo(0, 0);
+      p.t.cameraOffset.setTo(Math.round(p.x - p.t.width * p.ax), Math.round(p.y - p.t.height * p.ay));
+    }
+  }
+
   update() {
+    this.snapText();
     const player = getPlayer();
     const run = entityManager().getEntityById("run")?.getComponent("RunStateComponent");
     if (!player || !run) return;
