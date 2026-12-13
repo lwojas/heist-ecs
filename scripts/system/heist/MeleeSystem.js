@@ -7,7 +7,7 @@ import { heldDef } from "../utils/heist/loadout.js";
 // Close combat for everyone: whoever sets AimComponent.wantsMelee swings what they hold (bare hands when
 // they hold nothing). A swing hits whoever is in a small box in front of the attacker at the moment the
 // blade or fist lands. Melee makes no NOISE, so nothing hears it; it only emits AUDIO cues (for the
-// audio layer) and MELEE (for the swing animation). Harm done is a crime like any other (applyDamage).
+// audio layer); the swing is drawn as character frames (meleePose.js). Harm done is a crime like any other (applyDamage).
 export class MeleeSystem extends System {
   constructor() {
     super();
@@ -49,7 +49,6 @@ export class MeleeSystem extends System {
     const swing = Math.min(def.swings - 1, Math.floor(state.t / def.swingTime));
     if (swing > state.swing) {
       state.swing = swing;
-      emit(HeistEvents.MELEE, { attackerId: attacker.id, weaponId: state.weaponId, x: pos.x, y: pos.y, angle: aim.angle, swing, swings: def.swings, duration: def.swingTime });
       emit(HeistEvents.AUDIO, { sound: def.sounds?.swing, x: pos.x, y: pos.y, sourceId: attacker.id });
     }
     const landed = (state.t - swing * def.swingTime) / def.swingTime >= def.hitAt;

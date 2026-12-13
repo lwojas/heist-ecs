@@ -2,6 +2,7 @@ import { System } from "../System.js";
 import { isAlive, clock } from "../utils/heist/world.js";
 import { pawnKey } from "../utils/heist/characterArt.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { meleePose } from "../utils/heist/meleePose.js";
 import { walk } from "../../data/heist/VisualStyle.js";
 
 // Copies ECS state onto Phaser sprites: position, rotation and the pose
@@ -48,9 +49,13 @@ export class ActorSpriteSystem extends System {
         if (entity.hasComponent("BodyComponent")) sprite.parent?.sendToBack?.(sprite);
         continue;
       }
+      const melee = holder && !mind?.handsUp ? meleePose(holder) : null;
       if (mind?.handsUp) pose = "up";
-      else if (holder?.raised && holder.weaponId && !weapons[holder.weaponId]?.melee) pose = "gun"; // a raised blade is drawn by the swing effect, not a pistol pose
-      this.setTexture(sprite, pawnKey(comp.spriteKey, pose, this.stepFor(sprite, move, dt)));
+      else if (melee) pose = melee;
+      else if (holder?.raised && holder.weaponId && !weapons[holder.weaponId]?.melee) pose = "gun";
+      // a swing is a held stance: it has no walking frames
+      const step = holder?.melee ? 0 : this.stepFor(sprite, move, dt);
+      this.setTexture(sprite, pawnKey(comp.spriteKey, pose, step));
     }
   }
 

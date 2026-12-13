@@ -45,11 +45,12 @@ export const weapons = {
     reach: 30,
     halfWidth: 13,
     swings: 1,
-    swingTime: 0.24,
+    swingTime: 0.18,
     hitAt: 0.45,
     cooldown: 0.2,
     range: 30,
     noise: 0,
+    poses: [["jabwind", "jab"]],
     sounds: { swing: "punch_swing", hit: "punch_hit" },
   },
   knife: {
@@ -60,11 +61,13 @@ export const weapons = {
     reach: 36,
     halfWidth: 15,
     swings: 2,
-    swingTime: 0.2,
+    swingTime: 0.15,
     hitAt: 0.5,
     cooldown: 0.35,
     range: 36,
     noise: 0,
+    poses: [["stabwind", "stab"], ["slashwind", "slash"]], // a thrust, then a backhand slash
+    heldPose: "knifeready",
     sounds: { swing: "knife_swing", hit: "knife_hit" },
   },
 };

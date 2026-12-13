@@ -15,6 +15,7 @@ const { interactionActions, interactionGuards } = await import("../scripts/syste
 const { grantWeapon, selectSlot, cycleSlot, slotViews, slotAtOffset, addAmmo } = await import("../scripts/system/utils/heist/loadout.js");
 const { applyDamage } = await import("../scripts/system/utils/heist/combat.js");
 const { weapons } = await import("../scripts/data/heist/Weapons.js");
+const { meleePose } = await import("../scripts/system/utils/heist/meleePose.js");
 const { weaponCrates } = await import("../scripts/data/heist/WeaponCrates.js");
 
 const DT = 1 / 30;
@@ -126,19 +127,38 @@ test("an officer takes 20 a swing: two swings kill, and the attack is two swings
   assert.equal(cop.getComponent("BodyComponent").dead, true, "second swing finishes them");
 });
 
-test("a knife attack plays two swings, and fists play one", () => {
+// The character frames shown, in order, while a click plays out
+function poses(world, seconds = 1.2) {
+  const holder = world.player.getComponent("WeaponHolderComponent");
+  const aim = world.player.getComponent("AimComponent");
+  const seen = [];
+  aim.wantsMelee = true;
+  for (let i = 0; i < seconds / DT; i++) {
+    world.step(DT);
+    if (i === Math.round(0.3 / DT)) aim.wantsMelee = false;
+    const pose = meleePose(holder);
+    if (pose && seen.at(-1) !== pose) seen.push(pose);
+  }
+  return seen;
+}
+
+test("a knife attack is a thrust then a slash, each wound up then struck; fists are a guard then a jab", () => {
   const world = boot();
-  const swings = [];
-  bus().on(HeistEvents.MELEE, (ev) => swings.push(ev));
   grantWeapon(world.player, "knife");
+  const holder = world.player.getComponent("WeaponHolderComponent");
+  assert.equal(meleePose(holder), "knifeready", "the knife is visible in hand while carried");
   duel(world, civilian(world), 200);
-  click(world);
-  assert.deepEqual(swings.map((s) => [s.weaponId, s.swing, s.swings]), [["knife", 0, 2], ["knife", 1, 2]]);
-  swings.length = 0;
+  assert.deepEqual(poses(world), ["knifeready", "stabwind", "stab", "slashwind", "slash", "knifeready"]);
   selectSlot(world.player, 0);
   run(world, 1);
-  click(world);
-  assert.deepEqual(swings.map((s) => [s.weaponId, s.swings]), [["fists", 1]]);
+  assert.equal(meleePose(holder), null, "bare hands show the normal stance at rest");
+  assert.deepEqual(poses(world), ["jabwind", "jab"]);
+});
+
+test("every character has a frame for each melee pose and for the ready knife", async () => {
+  const { MELEE_POSES } = await import("../scripts/system/utils/heist/characterArt.js");
+  const named = Object.values(weapons).flatMap((w) => [...(w.poses?.flat() ?? []), w.heldPose].filter(Boolean));
+  for (const pose of named) assert.ok([...MELEE_POSES, "knifeready"].includes(pose), `art exists for ${pose}`);
 });
 
 test("melee makes no noise for anyone to hear, only audio cues", () => {

@@ -3,14 +3,19 @@ import { canvas, register, ellipse, inkedEllipse, inked, limb, volume, shade, al
 
 // People, painted top-down facing +x on a 40x40 canvas (centre 20,20):
 // ground shadow, legs, shoulders, arms, head, then cap and weapon. Frames:
-//   pose  base | gun (pistol levelled, both hands) | up (hands raised)
+//   pose  base | gun (pistol levelled, both hands) | up (hands raised) | knifeready (the normal walk with a blade in the right hand)
+//         and the melee frames, each a stage of a swing (see MELEE_POSES, picked by meleePose.js):
+//         jabwind / jab (guard, then the lead fist out), stabwind / stab (knife hand drawn back, then
+//         thrust), slashwind / slash (blade out wide, then swept across the front)
 //   step  0 feet together | 1 left foot forward | 2 right foot forward
-// Walking cycles the steps (see walk in VisualStyle.js and ActorSpriteSystem).
+// Walking cycles the steps (see walk in VisualStyle.js and ActorSpriteSystem). Melee frames are
+// a held stance, so they only exist at step 0.
 
 const SIZE = 40;
 const C = SIZE / 2;
 const STRIDE = 5;
 const SWING = 2.6;
+export const MELEE_POSES = ["jabwind", "jab", "stabwind", "stab", "slashwind", "slash"];
 
 export function pawnKey(spriteKey, pose = "base", step = 0) {
   return `${spriteKey}${pose === "base" ? "" : "_" + pose}${step ? "_" + (step === 1 ? "a" : "b") : ""}`;
@@ -72,7 +77,80 @@ function drawHead(ctx, role, col) {
   }
 }
 
+// A knife with its grip at (x, y), pointing along `angle`: ink outline, steel blade, dark grip
+function knife(ctx, x, y, angle, len = 8) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#050607";
+  ctx.beginPath();
+  ctx.moveTo(1.2, -1.9);
+  ctx.lineTo(len + 2.2, 0);
+  ctx.lineTo(1.2, 1.9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#e2e8ee";
+  ctx.beginPath();
+  ctx.moveTo(1.9, -1);
+  ctx.lineTo(len + 0.8, 0);
+  ctx.lineTo(1.9, 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#2a2118"; // grip
+  ctx.fillRect(-2, -1.5, 3.4, 3);
+  ctx.restore();
+}
+
+// Melee stances. The left (lead) arm is the -y side facing +x; the knife is in the right hand.
+function drawMeleeArms(ctx, col, pose) {
+  const hand = (x, y, r = 2.2) => inkedEllipse(ctx, x, y, r, r, col.skin);
+  const guard = () => {
+    limb(ctx, 18, 11.4, 24.4, 15.4, 3.9, col.body);
+    hand(26, 16, 2.3);
+  };
+  switch (pose) {
+    case "jabwind": // both fists up
+      guard();
+      limb(ctx, 18, 28.6, 23.4, 24.6, 3.9, col.body);
+      hand(25, 24.2, 2.3);
+      break;
+    case "jab": // lead fist straight out, rear fist at the chin
+      limb(ctx, 18, 11.4, 31.6, 17.2, 3.9, col.body);
+      hand(34, 17.6, 2.8);
+      limb(ctx, 18, 28.6, 23, 25, 3.9, col.body);
+      hand(24.4, 24.6, 2.3);
+      break;
+    case "stabwind": // knife hand drawn back to the hip, point forward
+      guard();
+      limb(ctx, 18, 28.6, 21.6, 26.8, 3.9, col.body);
+      knife(ctx, 23, 26.4, -0.1, 7);
+      hand(22.4, 26.8, 2.1);
+      break;
+    case "stab": // thrust: arm fully out, blade past the hand
+      limb(ctx, 18, 11.4, 23.6, 15.6, 3.9, col.body);
+      hand(25, 16, 2.1);
+      limb(ctx, 18, 28.6, 30, 22.4, 3.9, col.body);
+      knife(ctx, 31.4, 21.8, -0.05, 6.4);
+      hand(30.8, 22.4, 2.1);
+      break;
+    case "slashwind": // blade drawn out wide on the right
+      guard();
+      limb(ctx, 18, 28.6, 24.6, 33.6, 3.9, col.body);
+      knife(ctx, 26, 34.2, -0.7, 7.4);
+      hand(25.4, 33.8, 2.1);
+      break;
+    case "slash": // swept across the front to the left
+      limb(ctx, 18, 11.4, 23.4, 14.4, 3.9, col.body);
+      hand(24.6, 14.8, 2.1);
+      limb(ctx, 18, 28.6, 28.6, 17.4, 3.9, col.body);
+      knife(ctx, 29.8, 15.6, -0.95, 7.4);
+      hand(29.2, 16.4, 2.1);
+      break;
+  }
+}
+
 function drawArms(ctx, col, pose, step) {
+  if (MELEE_POSES.includes(pose)) return drawMeleeArms(ctx, col, pose);
   const swing = step === 1 ? -SWING : step === 2 ? SWING : 0;
   const hand = (x, y, r = 2.2) => inkedEllipse(ctx, x, y, r, r, col.skin);
   if (pose === "up") {
@@ -96,6 +174,7 @@ function drawArms(ctx, col, pose, step) {
     limb(ctx, 17, 10.6, 20.6 + swing, 11.4, 3.9, col.body);
     limb(ctx, 17, 29.4, 20.6 - swing, 28.6, 3.9, col.body);
     hand(22 + swing, 11.6);
+    if (pose === "knifeready") knife(ctx, 23.4 - swing, 28.4, 0.1, 7); // the normal walk, blade in the right hand
     hand(22 - swing, 28.4);
   }
 }
@@ -156,9 +235,10 @@ export function drawDead(role) {
 
 export function registerCharacters() {
   for (const role of Object.keys(roleColors)) {
-    for (const pose of ["base", "gun", "up"]) {
+    for (const pose of ["base", "gun", "up", "knifeready"]) {
       for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
     }
+    for (const pose of MELEE_POSES) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
     register(`pawn_${role}_dead`, drawDead(role));
   }
 }

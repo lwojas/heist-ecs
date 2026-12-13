@@ -50,7 +50,7 @@ With the fists or a knife equipped, **left click** swings. The hit is a small bo
 | Weapon | Damage | Notes |
 |---|---|---|
 | Fists | 10 | One punch per click |
-| Knife | 40 (20 against police) | A click is a two-swing combo. A civilian dies on the first swing; an officer needs both |
+| Knife | 40 (20 against police) | A click is a two-swing combo: a thrust, then a slash. A civilian dies on the first swing; an officer needs both |
 
 ### Weapons
 
