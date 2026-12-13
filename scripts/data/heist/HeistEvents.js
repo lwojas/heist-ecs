@@ -16,5 +16,19 @@ export const HeistEvents = {
   BUILDING_DAMAGED: "G_BUILDING_DAMAGED", // { id, severity, x, y, first }: x, y is the blast it came from
   BUILDING_RECOVERED: "G_BUILDING_RECOVERED", // { id }
   AFTERMATH_CLEARED: "G_AFTERMATH_CLEARED", // { x, y, radius }: the clean-up crews finished (bodies gone)
+  // Facts the economy reports; the mission system decides what they mean
+  MONEY_STOLEN: "G_MONEY_STOLEN", // { actorId, amount, source }: cash came into an actor's hands from loot
+  // Mission lifecycle (emitted by the mission manager, observed by HUD / progression)
+  MISSION_STARTED: "G_MISSION_STARTED", // { id, category, giver }
+  OBJECTIVE_STARTED: "G_OBJECTIVE_STARTED", // { missionId, objectiveId }
+  OBJECTIVE_PROGRESS: "G_OBJECTIVE_PROGRESS", // { missionId, objectiveId, current, target }
+  OBJECTIVE_COMPLETED: "G_OBJECTIVE_COMPLETED", // { missionId, objectiveId }
+  MISSION_COMPLETED: "G_MISSION_COMPLETED", // { id, category, giver }
+  MISSION_FAILED: "G_MISSION_FAILED", // { id, category, giver }
+  MISSION_CANCELLED: "G_MISSION_CANCELLED", // { id, category, giver }
+  // Narrative presentation: requests in, dismissals out. Presentation never touches mission state.
+  NARRATIVE_MESSAGE: "G_NARRATIVE_MESSAGE_REQUESTED", // { id, speaker, text, icon, duration, dismiss, queue }
+  NARRATIVE_CARD: "G_NARRATIVE_CARD_REQUESTED", // { id, image, title, text, speaker, dismiss, duration }
+  NARRATIVE_DISMISSED: "G_NARRATIVE_DISMISSED", // { id, kind: "message" | "card", reason }
   GAME_OVER: "G_GAME_OVER", // { reason }
 };

@@ -217,7 +217,7 @@ test("the same robbery logic works on a second establishment", () => {
   assert.ok(world.player.getComponent("WalletComponent").cash >= 400);
 });
 
-test("deposit secures cash and the target wins the run; death loses unsecured cash", () => {
+test("deposit secures cash without ending the run; the collar has no timer", () => {
   const { world } = boot();
   const wallet = world.player.getComponent("WalletComponent");
   const locker = world.entityManager.world.find((e) => e.getComponent("InteractableComponent")?.action === "deposit");
@@ -225,14 +225,9 @@ test("deposit secures cash and the target wins the run; death loses unsecured ca
   interactionActions.deposit(world.player, locker);
   assert.equal(wallet.banked, 2600);
   assert.equal(wallet.cash, 0);
-  assert.equal(world.run().status, "won");
-});
-
-test("collar detonation ends the run", () => {
-  const { world } = boot();
-  world.player.getComponent("BombCollarComponent").timeLeft = 1;
-  run(world, 2);
-  assert.equal(world.run().status, "exploded");
+  run(world, 30);
+  assert.equal(world.run().status, "playing");
+  assert.equal("timeLeft" in world.player.getComponent("BombCollarComponent"), false);
 });
 
 test("civilians who find a dead body call the police, and a wiped-out squad is replaced", () => {

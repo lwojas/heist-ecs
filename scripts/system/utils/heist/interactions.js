@@ -4,7 +4,6 @@ import { weapons } from "../../../data/heist/Weapons.js";
 import { now, emit, log, svc, isAlive, entityManager } from "./world.js";
 import { pickWeighted } from "./rng.js";
 import { canSeePoint } from "./perception.js";
-import { endRun } from "./combat.js";
 import { grantWeapon, addAmmo } from "./loadout.js";
 
 // Interaction handlers, keyed by InteractableComponent.action. A new kind of
@@ -61,8 +60,7 @@ function takeLoot(actor, target) {
   if (loot.taken) return;
   loot.taken = true;
   inter.enabled = false;
-  const wallet = actor.getComponent("WalletComponent");
-  if (wallet) wallet.cash += loot.amount;
+  gainCash(actor, loot.amount, "loot");
   const tp = target.getComponent("Position");
   log(`Took $${loot.amount.toLocaleString("en-US")} from ${loot.name}`, "good");
   if (loot.noise) emit(HeistEvents.NOISE, { x: tp.x, y: tp.y, loudness: loot.noise, kind: "glass", sourceId: actor.id });
@@ -81,14 +79,19 @@ function takeLoot(actor, target) {
   if (sprite) sprite.visible = false;
 }
 
+// Cash into an actor's hands. A fact for the mission system, which decides what it counts towards.
+function gainCash(actor, amount, source) {
+  const wallet = actor.getComponent("WalletComponent");
+  if (wallet) wallet.cash += amount;
+  emit(HeistEvents.MONEY_STOLEN, { actorId: actor.id, amount, source });
+}
+
 function deposit(player, target) {
   const wallet = player.getComponent("WalletComponent");
   if (wallet.cash <= 0) return;
   wallet.banked += wallet.cash;
   log(`Deposited $${wallet.cash.toLocaleString("en-US")}. Secured: $${wallet.banked.toLocaleString("en-US")}`, "good");
   wallet.cash = 0;
-  const run = entityManager().getEntityById("run")?.getComponent("RunStateComponent");
-  if (run && wallet.banked >= run.targetCash) endRun("won", "TARGET REACHED");
 }
 
 function search(player, target) {
@@ -126,7 +129,6 @@ export function applyItem(player, item) {
   const holder = player.getComponent("WeaponHolderComponent");
   const body = player.getComponent("BodyComponent");
   const health = player.getComponent("HealthComponent");
-  const wallet = player.getComponent("WalletComponent");
   switch (item.kind) {
     case "ammo":
       addAmmo(player, item.weaponId, item.amount);
@@ -145,7 +147,7 @@ export function applyItem(player, item) {
       log("Fitted a silencer: shots are much quieter", "good");
       break;
     case "cash":
-      wallet.cash += item.amount;
+      gainCash(player, item.amount, "found");
       log(`Found $${item.amount}`, "good");
       break;
     case "weapon": {

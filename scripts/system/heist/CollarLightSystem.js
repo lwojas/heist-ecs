@@ -9,10 +9,8 @@ const PEAK = 0.9;
 const HALO_PEAK = 0.45;
 const HALO_SCALE = 0.1;
 
-// A status light on the player's collar. It flashes every few seconds and
-// flashes more often as the timer runs down, so the bomb is felt on the
-// character, not only read from the HUD. Presentation only: it reads the
-// collar's timer and never changes it.
+// A status light on the player's collar. It flashes every few seconds so the bomb is felt on the
+// character. Presentation only: it reads the collar and never changes it.
 export class CollarLightSystem extends System {
   constructor() {
     super();
@@ -28,13 +26,6 @@ export class CollarLightSystem extends System {
     spriteLayers.lighting.add(this.halo);
   }
 
-  // Seconds between flashes: slow at the start of the run, quick at the end
-  interval(timeLeft) {
-    const { slowest, fastest, curve } = runConfig.collarBlink;
-    const left = Math.max(0, Math.min(1, timeLeft / runConfig.bombSeconds));
-    return fastest + (slowest - fastest) * left ** curve;
-  }
-
   update(realDt) {
     const player = getPlayer();
     const collar = player?.getComponent("BombCollarComponent");
@@ -47,7 +38,7 @@ export class CollarLightSystem extends System {
       return;
     }
     this.since += realDt;
-    const interval = this.interval(collar.timeLeft);
+    const { interval } = runConfig.collarBlink;
     if (this.since >= interval) this.since = 0;
     // sharp on, then a quick fade back to the ember
     const { flash } = runConfig.collarBlink;

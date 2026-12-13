@@ -4,6 +4,8 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { crimeLabels } from "../../data/heist/Crimes.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
+import { getMissions } from "../utils/heist/missions.js";
+import { markerPosition } from "./MissionSystem.js";
 import { getPlayer, getControlled, entityManager, now, isAlive } from "../utils/heist/world.js";
 import { openReports } from "../utils/heist/reports.js";
 import { slotViews } from "../utils/heist/loadout.js";
@@ -33,7 +35,7 @@ const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 const mmss = (s) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, "0")}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
 
 // Camera-fixed HUD in the style of the concept art: sparse monospace readouts,
-// weapon and ammo bottom-left, cash bottom-right, collar timer at the top.
+// weapon and ammo bottom-left, cash bottom-right, the main objective at the top.
 export class HudSystem extends System {
   constructor() {
     super();
@@ -42,8 +44,11 @@ export class HudSystem extends System {
     this.gfx.fixedToCamera = true;
     spriteLayers.debug.add(this.gfx);
 
-    this.timer = this.text(W / 2, 18, "", 22, "#ff5a5a", 0.5, 0);
-    this.target = this.text(W / 2, 46, "", 11, "#9aa5b1", 0.5, 0);
+    this.missionTitle = this.text(W / 2, 16, "", 11, "#9aa5b1", 0.5, 0);
+    this.objectiveText = this.text(W / 2, 32, "", 20, "#e8edf2", 0.5, 0);
+    this.progressText = this.text(W / 2, 58, "", 12, "#cfd6dd", 0.5, 0);
+    this.sideText = this.text(W - 32, 96, "", 10, "#f2a33a", 1, 0);
+    this.markerTexts = [];
     this.logText = this.text(24, 20, "", 11, "#9aa5b1", 0, 0);
     this.logText.lineSpacing = 4;
     this.weapon = this.text(32, 664, "", 13, "#cfd6dd", 0, 0);
@@ -54,7 +59,7 @@ export class HudSystem extends System {
     this.wheelHint = this.text(32, 648, "", 10, "#56606c", 0, 0);
     this.prompt = this.text(W / 2, 600, "", 13, "#e8edf2", 0.5, 0);
     this.reportText = this.text(W - 32, 20, "", 10, "#7fb2ff", 1, 0);
-    this.precisionText = this.text(W / 2, 74, "", 11, "#8fd3ff", 0.5, 0);
+    this.precisionText = this.text(W / 2, 96, "", 11, "#8fd3ff", 0.5, 0);
     this.overTitle = this.text(W / 2, H / 2 - 60, "", 54, "#e8edf2", 0.5, 0.5);
     this.overBody = this.text(W / 2, H / 2 + 10, "", 15, "#cfd6dd", 0.5, 0);
     this.overBody.lineSpacing = 8;
@@ -81,7 +86,6 @@ export class HudSystem extends System {
     const t = now();
 
     const wallet = player.getComponent("WalletComponent");
-    const collar = player.getComponent("BombCollarComponent");
     const hero = getControlled(); // what is carried is the controlled actor's, whoever that is
     const holder = hero.getComponent("WeaponHolderComponent");
     const health = hero.getComponent("HealthComponent");
@@ -90,11 +94,7 @@ export class HudSystem extends System {
     const prec = player.getComponent("PrecisionComponent");
     const interactor = player.getComponent("InteractorComponent");
 
-    // Collar
-    const low = collar.timeLeft < 60;
-    this.timer.setText(`COLLAR  ${mmss(collar.timeLeft)}`);
-    this.timer.addColor(low && Math.floor(t * 2) % 2 ? "#ffffff" : "#ff5a5a", 0);
-    this.target.setText(`SECURED ${money(wallet.banked)}  /  TARGET ${money(run.targetCash)}`);
+    this.drawMissions(g, player, t);
 
     // Weapon + bars (bottom-left)
     const def = weapons[holder.weaponId];
@@ -184,7 +184,7 @@ export class HudSystem extends System {
     if (prec.active) {
       this.precisionText.setText("PRECISION  ·  HOVER A BODY REGION  ·  CLICK TO SHOOT  ·  [Q] EXIT");
       g.beginFill(0x8fd3ff, 0.8);
-      g.drawRect(W / 2 - 80, 92, 160 * prec.energy, 2);
+      g.drawRect(W / 2 - 80, 114, 160 * prec.energy, 2);
       g.endFill();
     } else {
       this.precisionText.setText(prec.energy < 1 ? "" : "");
@@ -192,6 +192,65 @@ export class HudSystem extends System {
 
     this.drawWheel(g, hero);
     this.gameOver(run, wallet, g);
+  }
+
+  // The main mission is the prominent block; side missions are a quiet list that never displaces it.
+  // Everything shown comes from the mission manager's view; nothing is worked out here.
+  drawMissions(g, player, t) {
+    const { main, sides } = getMissions().view();
+    const objective = main?.objectives.find((o) => o.status === "active") ?? main?.objectives[main.objectives.length - 1];
+    if (!main) {
+      this.missionTitle.setText("");
+      this.objectiveText.setText("");
+      this.progressText.setText("");
+    } else {
+      const done = main.status === "completed";
+      this.missionTitle.setText(main.title.toUpperCase());
+      this.objectiveText.setText(done ? "OBJECTIVE COMPLETE" : (objective?.text ?? ""));
+      this.objectiveText.addColor(done ? "#7ed99a" : "#e8edf2", 0);
+      this.progressText.setText(objective?.target != null ? `${objective.currentText} / ${objective.targetText}` : "");
+      if (objective?.target != null) {
+        g.beginFill(0x2b323b, 0.8);
+        g.drawRect(W / 2 - 110, 78, 220, 3);
+        g.endFill();
+        g.beginFill(done ? 0x7ed99a : 0xf2a33a, 0.95);
+        g.drawRect(W / 2 - 110, 78, 220 * objective.progress, 3);
+        g.endFill();
+      }
+    }
+    this.sideText.setText(
+      sides.map((m) => `SIDE · ${m.title.toUpperCase()}\n${m.objectives.filter((o) => o.status === "active").map((o) => `${o.text}${o.target != null ? `  ${o.currentText} / ${o.targetText}` : ""}`).join("\n")}`).join("\n"),
+    );
+    const marked = [main, ...sides].flatMap((m) => (m?.status === "active" ? m.objectives : [])).filter((o) => o.status === "active" && o.marker);
+    this.markerTexts.forEach((m) => (m.visible = false));
+    const pp = player.getComponent("Position");
+    marked.forEach((o, i) => {
+      const at = markerPosition(o.marker);
+      if (at) this.drawMarker(g, at, pp, i, t);
+    });
+  }
+
+  // A marker over its target when it is on screen, otherwise an arrow at the screen edge pointing to it
+  drawMarker(g, at, pp, i, t) {
+    const sx = at.x - game.camera.x;
+    const sy = at.y - game.camera.y;
+    const pad = 40;
+    const on = sx > pad && sx < W - pad && sy > pad && sy < H - pad;
+    const cx = W / 2;
+    const cy = H / 2;
+    const ang = Math.atan2(sy - cy, sx - cx);
+    const k = Math.min((W / 2 - pad) / Math.abs(Math.cos(ang) || 1e-6), (H / 2 - pad) / Math.abs(Math.sin(ang) || 1e-6));
+    const x = on ? sx : cx + Math.cos(ang) * k;
+    const y = on ? sy - 36 + Math.sin(t * 4) * 3 : cy + Math.sin(ang) * k;
+    g.beginFill(0xf2a33a, 0.95);
+    const a = on ? Math.PI / 2 : ang;
+    g.drawPolygon([x + Math.cos(a) * 9, y + Math.sin(a) * 9, x + Math.cos(a + 2.5) * 9, y + Math.sin(a + 2.5) * 9, x + Math.cos(a - 2.5) * 9, y + Math.sin(a - 2.5) * 9]);
+    g.endFill();
+    while (this.markerTexts.length <= i) this.markerTexts.push(this.text(0, 0, "", 10, "#f2a33a", 0.5, 0));
+    const label = this.markerTexts[i];
+    label.setText(`${Math.round(Math.hypot(at.x - pp.x, at.y - pp.y) / 10)} m`);
+    label.cameraOffset.setTo(x, y + (on ? -22 : 12));
+    label.visible = true;
   }
 
   // The weapon wheel, drawn for whoever is controlled while their LoadoutComponent says it is open
@@ -282,14 +341,14 @@ export class HudSystem extends System {
     g.beginFill(0x05070a, 0.72);
     g.drawRect(0, 0, W, H);
     g.endFill();
-    const titles = { won: "NIGHT COMPLETE", dead: "YOU DIED", arrested: "BUSTED", exploded: "DETONATED" };
+    const titles = { won: "NIGHT COMPLETE", dead: "YOU DIED", arrested: "BUSTED", exploded: "DETONATED" }; // won / exploded come from scripted progression
     this.overTitle.setText(titles[run.status] ?? "GAME OVER");
     this.overTitle.addColor(run.status === "won" ? "#7ed99a" : "#ff5a5a", 0);
     const lost = wallet.cash;
     this.overBody.setText(
       run.status === "won"
-        ? `COLLAR DISARMED\nSECURED ${money(wallet.banked)}\n\nPRESS R TO PLAY AGAIN`
-        : `${run.reason}\nSECURED ${money(wallet.banked)} / TARGET ${money(run.targetCash)}\nUNSECURED ${money(lost)} LOST\n\nPRESS R TO RESTART`,
+        ? `${run.reason}\nSECURED ${money(wallet.banked)}\n\nPRESS R TO PLAY AGAIN`
+        : `${run.reason}\nSECURED ${money(wallet.banked)}\nUNSECURED ${money(lost)} LOST\n\nPRESS R TO RESTART`,
     );
   }
 }

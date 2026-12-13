@@ -1,10 +1,10 @@
 import { System } from "../System.js";
 import { runConfig } from "../../data/heist/RunConfig.js";
-import { now, getPlayer, isAlive, entityManager, log, clock } from "../utils/heist/world.js";
+import { now, getPlayer, isAlive, entityManager } from "../utils/heist/world.js";
 import { endRun } from "../utils/heist/combat.js";
 import { dist } from "../utils/heist/geometry.js";
 
-// Owns the night: collar countdown, win/lose, health regeneration and arrest.
+// Owns the night: health regeneration and arrest. (There is no collar countdown: progression belongs to missions.)
 export class RunSystem extends System {
   constructor() {
     super();
@@ -12,7 +12,6 @@ export class RunSystem extends System {
     // Second, passive list: every officer, kept fresh by the EntityManager
     this.policeList = {};
     this.policeList.entities = this.entityManager.registerSystem(this.policeList, ["PoliceTaskComponent"]);
-    this.warned = new Set();
   }
 
   update(dt, realDt) {
@@ -21,20 +20,6 @@ export class RunSystem extends System {
     if (!run || !player || run.status !== "playing") return;
     run.clock += realDt;
     const t = now();
-
-    const collar = player.getComponent("BombCollarComponent");
-    collar.timeLeft -= realDt;
-    for (const mark of [300, 120, 60, 30, 10]) {
-      if (collar.timeLeft <= mark && !this.warned.has(mark)) {
-        this.warned.add(mark);
-        log(`COLLAR: ${mark >= 60 ? mark / 60 + " MIN" : mark + " SEC"} REMAINING`, "alert");
-      }
-    }
-    if (collar.timeLeft <= 0) {
-      collar.detonated = true;
-      endRun("exploded", "THE COLLAR DETONATED");
-      return;
-    }
 
     // Health regenerates once you've been out of combat for a while
     const body = player.getComponent("BodyComponent");
@@ -63,6 +48,5 @@ export class RunSystem extends System {
     if (close && !escaping) wanted.arrestMeter += dt * 0.5 * Math.min(close, 3);
     else wanted.arrestMeter = Math.max(0, wanted.arrestMeter - dt * 0.6);
     if (wanted.arrestMeter >= 1) endRun("arrested", "ARRESTED");
-    void clock;
   }
 }

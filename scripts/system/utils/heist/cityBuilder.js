@@ -2,7 +2,6 @@ import { NavGrid } from "./NavGrid.js";
 import { WALL, FORECOURT, yardOf } from "../../../data/heist/Establishments.js";
 import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
-import { runConfig } from "../../../data/heist/RunConfig.js";
 import { weaponCrates } from "../../../data/heist/WeaponCrates.js";
 import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
@@ -581,12 +580,12 @@ export function spawnCity(layout, templates) {
     spawn("deposit", { Position: { x: d.x, y: d.y }, InteractableComponent: { action: "deposit", prompt: `DEPOSIT CASH · ${d.name}`, range: 54, holdTime: 0.9 } });
   }
   spawnWeaponCrates(layout.deposits[0]);
-  spawn("run_state", { RunStateComponent: { targetCash: runConfig.targetCash } }, "run");
+  spawn("run_state", { RunStateComponent: {} }, "run");
   return spawn(
     "player",
     {
       Position: { ...layout.playerStart },
-      BombCollarComponent: { timeLeft: runConfig.bombSeconds },
+      BombCollarComponent: {},
     },
     "player",
   );

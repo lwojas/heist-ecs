@@ -37,6 +37,11 @@ import { LabelSystem } from "./system/heist/LabelSystem.js";
 import { FxSystem } from "./system/heist/FxSystem.js";
 import { BlastFxSystem } from "./system/heist/BlastFxSystem.js";
 import { CollarLightSystem } from "./system/heist/CollarLightSystem.js";
+import { MissionSystem } from "./system/heist/MissionSystem.js";
+import { NarrativeSystem } from "./system/heist/NarrativeSystem.js";
+import { NarrativeView } from "./system/heist/NarrativeView.js";
+import { MissionManager } from "./system/utils/heist/missions.js";
+import { missionDefs } from "./data/heist/Missions.js";
 import { HudSystem } from "./system/heist/HudSystem.js";
 import { HeistDebugSystem } from "./system/heist/HeistDebugSystem.js";
 
@@ -55,6 +60,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
   reg("City", { layout: cityLayout, police: cityLayout.police, alarmIds: {} });
   reg("Roofs", { covers: [] });
   reg("Debug", { enabled: false });
+  const missions = new MissionManager(missionDefs);
+  reg("Missions", missions);
   reg("NavGrid", buildNav(cityLayout, establishmentTemplates));
   reg("Prefabs", new PrefabFactory(entityManager, headless ? stripSprites(heistDefaults) : heistDefaults, { entities: [] }));
 
@@ -89,6 +96,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     aftermath: new AftermathSystem(),
     run: new RunSystem(),
     actorSprite: new ActorSpriteSystem(),
+    mission: new MissionSystem(missions),
+    narrative: new NarrativeSystem(),
   };
   reg("FirearmSystem", systems.firearm);
   reg("VehicleSystem", systems.vehicle);
@@ -101,6 +110,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.blastFx = new BlastFxSystem();
     systems.collar = new CollarLightSystem();
     systems.hud = new HudSystem();
+    systems.narrativeView = new NarrativeView(systems.narrative);
     systems.debug = new HeistDebugSystem();
 
     const vignette = game.add.sprite(0, 0, "vignette");
@@ -108,16 +118,26 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     spriteLayers.lighting.add(vignette);
   }
 
+  // The opening scenario: the tormentor's main mission is active from the first frame
+  systems.mission.begin("tormentor_intro");
+
   const run = () => entityManager.getEntityById("run").getComponent("RunStateComponent");
 
   // One simulation tick. System order is execution order (see README).
   function step(realDt) {
     clock.realDt = realDt;
-    clock.dt = realDt * clock.scale;
+    // A deliberate progression pause (a card, a completed objective's script) stops the simulation clock
+    const paused = missions.paused;
+    clock.dt = paused ? 0 : realDt * clock.scale;
     clock.now += clock.dt;
     const dt = clock.dt;
     const s = systems;
+    if (!headless) game.physics.arcade.isPaused = paused;
     if (run().status === "playing") {
+      s.mission.update(realDt);
+      s.narrative.update(realDt);
+    }
+    if (run().status === "playing" && !paused) {
       s.input?.update();
       s.precision?.update(realDt);
       s.loadout.update();
@@ -146,8 +166,9 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     s.blastFx?.update(dt);
     s.collar?.update(realDt);
     s.hud?.update();
+    s.narrativeView?.update();
     s.debug?.update();
   }
 
-  return { entityManager, systems, clock, player, step, layout: cityLayout, nav: ServiceLocator.resolve("game", "NavGrid"), run };
+  return { entityManager, systems, clock, player, missions, step, layout: cityLayout, nav: ServiceLocator.resolve("game", "NavGrid"), run };
 }
