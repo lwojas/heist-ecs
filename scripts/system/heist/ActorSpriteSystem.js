@@ -1,6 +1,7 @@
 import { System } from "../System.js";
 import { isAlive, clock } from "../utils/heist/world.js";
 import { pawnKey } from "../utils/heist/characterArt.js";
+import { spriteLayers } from "../utils/spriteLayers.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { meleePose } from "../utils/heist/meleePose.js";
 import { walk } from "../../data/heist/VisualStyle.js";
@@ -46,7 +47,8 @@ export class ActorSpriteSystem extends System {
       let pose = "base";
       if (!isAlive(entity)) {
         this.setTexture(sprite, `${comp.spriteKey}_dead`);
-        if (entity.hasComponent("BodyComponent")) sprite.parent?.sendToBack?.(sprite);
+        // a body lies on the ground: below vehicles (fg1) as well as below the living
+        if (entity.hasComponent("BodyComponent") && sprite.parent !== spriteLayers.fg0) spriteLayers.fg0.add(sprite);
         continue;
       }
       const melee = holder && !mind?.handsUp ? meleePose(holder) : null;
