@@ -27,15 +27,21 @@ export function assignOfficer(officer, report) {
 }
 
 export function assignCar(car, report, t) {
+  if (car.getComponent("VehicleComponent").reportId === report.id) return;
+  dispatchCar(car, report, t);
+  report.unitsSent++;
+}
+
+// Send a car (crewed by whoever is aboard) at an incident, from standing or from the road
+export function dispatchCar(car, report, t) {
   const v = car.getComponent("VehicleComponent");
-  if (v.reportId === report.id) return;
   v.reportId = report.id;
   v.patrol = false;
   v.leaving = false;
+  v.arrived = false;
   const at = focusOf(report, t);
   routeCar(car, at.x, at.y);
   v.retargetAt = t + policeConfig.track.retargetSeconds;
-  report.unitsSent++;
 }
 
 export function releaseOfficer(officer) {

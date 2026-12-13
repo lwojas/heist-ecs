@@ -180,6 +180,9 @@ export class PoliceWatchSystem extends System {
     // A car's crew are its cargo, not entities: the car itself is the unit in contact
     const unit = isCar ? car : victim.getComponent("PoliceTaskComponent");
     if (unit) unit.engagedUntil = t + cfg.engage.seconds;
+    // An officer killed: the car they rode in is evidence now if it ends up empty
+    const home = !isCar && kind === "officer_down" && unit?.carId ? entityManager().getEntityById(unit.carId)?.getComponent("VehicleComponent") : null;
+    if (home) home.crewLost = true;
     let report = unit?.reportId ? entityManager().getEntityById(unit.reportId)?.getComponent("CrimeReportComponent") : null;
     if (report?.mergedInto) report = null;
     // A patrol unit shot with no incident yet: the radio call opens one

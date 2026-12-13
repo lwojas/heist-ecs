@@ -5,6 +5,7 @@ import { clamp, dist, angleDiff } from "../utils/heist/geometry.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { integrate, collideCars, collideWalls, circleVsCar, velocityAt } from "../utils/heist/carPhysics.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { policeConfig } from "../../data/heist/Police.js";
 import { patrolLeg, receiveAtStation, policeSettings } from "../utils/heist/fleet.js";
 
 const SUBSTEPS = 3; // physics steps per tick, so fast cars cannot tunnel through walls or each other
@@ -296,7 +297,7 @@ export class VehicleSystem extends System {
           // Deliberately slower than the player (walk 112, run 185) so you can outmanoeuvre them
           MoveComponent: { speed: 66 * (1 + (spec.speed - 1) * 0.4), runMult: 1.45 },
           AimComponent: { spreadMult: 2.1 },
-          PoliceTaskComponent: { reportId: v.reportId, carId: car.id, mode: "investigate", origin: v.origin, spec, home: { x: free.x, y: free.y, radius: 120 } },
+          PoliceTaskComponent: { reportId: v.reportId, carId: car.id, mode: "investigate", origin: v.origin, spec, home: { x: free.x, y: free.y, radius: 120 }, mountLockUntil: now() + policeConfig.mounting.lockSeconds },
         },
       );
     });

@@ -28,5 +28,8 @@ export class PoliceTaskComponent {
     this.witnessOf = null; // the incident this officer saw happen (the director puts them on it)
     this.standSince = null; // when this officer started walking back after being released // chase | intercept | search while the team hunts
     this.patrolWaitUntil = 0;
+    this.boarding = null; // id of the car this officer is walking to
+    this.mountLockUntil = data.mountLockUntil ?? -999; // no mounting before this time (just got out)
+    this.cordon = null; // { spot, base, at }: where they hold while the suspect outpaces them
   }
 }

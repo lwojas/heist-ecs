@@ -2,12 +2,12 @@ import { System } from "../System.js";
 import { wantedLevels, pressureConfig } from "../../data/heist/Wanted.js";
 import { policeConfig } from "../../data/heist/Police.js";
 import { weapons } from "../../data/heist/Weapons.js";
-import { now, isAlive, nav, log, despawn, entityManager, svc, trace } from "../utils/heist/world.js";
+import { now, isAlive, nav, log, entityManager, svc, trace } from "../utils/heist/world.js";
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
 import { levelForHeat, allReports, addLead, pressurePoint } from "../utils/heist/reports.js";
 import { predictPosition, forgetSuspect } from "../utils/heist/incidents.js";
-import { standDownCar } from "../utils/heist/fleet.js";
+import { boardCar, carToReturnTo, isBoardable } from "../utils/heist/fleet.js";
 import { dist, angleTo, rectContains } from "../utils/heist/geometry.js";
 import { random, randRange } from "../utils/heist/rng.js";
 
@@ -212,6 +212,8 @@ export class PoliceSystem extends System {
       task.mode = "stand_down"; // the incident is gone
     }
 
+    // On their way to a car: that comes first, whatever the team is doing
+    if (task.boarding && this.goToCar(o, task, pos, t)) return sees;
     switch (task.mode) {
       case "investigate":
         this.investigate(o, task, report, pos);
@@ -525,6 +527,8 @@ export class PoliceSystem extends System {
     // They shoot when the suspect is dangerous (has killed, shot at police or been seen armed), not because of a heat number
     const shootAllowed = report?.dangerous || raised || recentlyShot;
     const d = dist(pos.x, pos.y, pp.x, pp.y);
+    const outpaced = this.outpaced(report, t);
+    if (!outpaced) task.cordon = null;
     faceToward(o, pp.x, pp.y);
     if (shootAllowed && holder.weaponId) {
       task.label = sees ? "ENGAGING" : "ADVANCING ON LAST KNOWN POSITION";
@@ -534,6 +538,10 @@ export class PoliceSystem extends System {
       const standoff = weapons[holder.weaponId].range * 0.45;
       const burst = (t + task.pursueStart * 7) % 3 < 1.0;
       if (sees && burst && t - task.pursueStart > 1.0 && d < weapons[holder.weaponId].range * 0.9) aim.wantsFire = true;
+      if (outpaced) {
+        this.cordon(o, task, report, pos, t);
+        return;
+      }
       const away = Math.atan2(pos.y - pp.y, pos.x - pp.x);
       const hold = { x: pp.x + Math.cos(away) * standoff, y: pp.y + Math.sin(away) * standoff };
       if (!sees || d > standoff + 50) {
@@ -547,6 +555,8 @@ export class PoliceSystem extends System {
         const spot = nav().nearestFree(hold.x, hold.y);
         if (spot) setGoal(o, spot.x, spot.y);
       } else stopMoving(o);
+    } else if (outpaced) {
+      this.cordon(o, task, report, pos, t);
     } else {
       task.label = d < 70 ? "ARREST" : "PURSUING";
       setGoal(o, pp.x, pp.y, d > 300);
@@ -559,6 +569,11 @@ export class PoliceSystem extends System {
   // that route further ahead, or sweep the surrounding area.
   hunt(o, task, report, pos, holder, dt, t) {
     if (!report) return;
+    if (this.outpaced(report, t)) {
+      this.cordon(o, task, report, pos, t);
+      return;
+    }
+    task.cordon = null;
     const pf = o.getComponent("PathFollowComponent");
     const h = policeConfig.hunt;
     const tracked = report.identified && report.track;
@@ -643,25 +658,23 @@ export class PoliceSystem extends System {
     task.target.asked = true;
   }
 
-  // Released or stood down: back into the car if there is one, else back to the beat
+  // Released or stood down: back into a car if there is one parked nearby (their own first), else back to the beat
   standDown(o, task, pos) {
     task.label = "RETURNING TO VEHICLE";
-    // Nobody is left walking back forever: stuck behind a parked car, they just resume patrol where they stand
     task.standSince ??= now();
-    if (now() - task.standSince > STAND_DOWN_GIVE_UP && !task.carId) {
+    const car = carToReturnTo(task, pos);
+    if (car) {
+      task.boarding = car.id;
+      return;
+    }
+    // Nobody is left walking back forever: stuck behind a parked car, they just resume patrol where they stand
+    if (now() - task.standSince > STAND_DOWN_GIVE_UP) {
       task.standSince = null;
       task.reportId = null;
       task.target = null;
+      task.carId = null;
       task.home = { x: pos.x, y: pos.y, radius: task.home?.radius ?? 120 };
       task.mode = "patrol";
-      return;
-    }
-    const car = task.carId ? entityManager().getEntityById(task.carId) : null;
-    const v = car?.getComponent("VehicleComponent");
-    if (car && v && !v.disabled) {
-      const cp = car.getComponent("Position");
-      setGoal(o, cp.x, cp.y);
-      if (dist(pos.x, pos.y, cp.x, cp.y) < 52) this.board(o, task, car, v);
       return;
     }
     const home = task.home ?? svc("City").police.garage;
@@ -675,13 +688,52 @@ export class PoliceSystem extends System {
     task.mode = "patrol";
   }
 
-  board(o, task, car, v) {
-    if (task.spec) v.cargo.push(task.spec);
-    despawn(o);
-    const crewOut = this.entities.some((e) => e !== o && isAlive(e) && e.getComponent("PoliceTaskComponent").carId === car.id);
-    if (crewOut) return;
-    // Everyone is aboard: back on the road
-    v.arrived = false;
-    standDownCar(car);
+  // Walking to a car to get in (PoliceMountSystem chose it, or they are returning to it). Reaching it puts
+  // them aboard; the car drives off once everyone heading to it has arrived. False when the car is no longer
+  // there to get into.
+  goToCar(o, task, pos, t) {
+    const car = entityManager().getEntityById(task.boarding);
+    if (!isBoardable(car)) {
+      task.boarding = null;
+      return false;
+    }
+    const cp = car.getComponent("Position");
+    task.label = "BOARDING VEHICLE";
+    if (dist(pos.x, pos.y, cp.x, cp.y) < policeConfig.mounting.boardRange) {
+      boardCar(o, car, t);
+      return true;
+    }
+    setGoal(o, cp.x, cp.y, true);
+    return true;
+  }
+
+  // The suspect is driving faster than anyone can run, and there is no car to follow in: chasing on foot only
+  // drags the whole team across the map behind them. Hold a perimeter instead, each officer on their own
+  // spot, and move up only when the suspect comes back within reach.
+  outpaced(report, t) {
+    const tr = report?.track;
+    return !!tr?.inVehicle && t - tr.t < policeConfig.track.vehicleChaseSeconds && tr.speed > policeConfig.cordon.outpacedSpeed;
+  }
+
+  cordon(o, task, report, pos, t) {
+    const c = policeConfig.cordon;
+    const base = this.huntPoint(report, t);
+    const held = task.cordon;
+    const comesBack = held && dist(base.x, base.y, held.spot.x, held.spot.y) < c.reactRadius;
+    if (!held || (comesBack && dist(base.x, base.y, held.base.x, held.base.y) > c.retargetDistance && t - held.at > c.retargetSeconds)) {
+      // far from where they stand: hold here. Within reach: take a spot of their own around it
+      const near = dist(base.x, base.y, pos.x, pos.y) < c.reactRadius;
+      task.slotAngle ??= random() * Math.PI * 2;
+      const r = c.radius[0] + (c.radius[1] - c.radius[0]) * ((task.slotAngle * 7) % 1);
+      const spot = near ? nav().nearestFree(base.x + Math.cos(task.slotAngle) * r, base.y + Math.sin(task.slotAngle) * r) : null;
+      task.cordon = { spot: spot ?? { x: pos.x, y: pos.y }, base: { x: base.x, y: base.y }, at: t };
+    }
+    const spot = task.cordon.spot;
+    task.label = "HOLDING PERIMETER";
+    if (dist(pos.x, pos.y, spot.x, spot.y) > 30) setGoal(o, spot.x, spot.y, dist(pos.x, pos.y, spot.x, spot.y) > 300);
+    else {
+      stopMoving(o);
+      faceToward(o, base.x, base.y);
+    }
   }
 }

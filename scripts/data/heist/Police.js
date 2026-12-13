@@ -98,6 +98,30 @@ export const policeConfig = {
     carFov: 2.8,
     retargetSeconds: 1.2,
   },
+  // How cars choose roads. A moving car may not U-turn on a road narrower than uTurnMinWidth (arterials and
+  // the ring are wider than streets and lanes); on a wider one a U-turn costs uTurnPenalty px of route.
+  routing: { uTurnMinWidth: 110, uTurnPenalty: 500 },
+  // Officers and cars are not tied together: any officer may drive any police car. In a hunt or pursuit an
+  // officer on foot takes a parked, empty car if driving there and on beats running (see PoliceMountSystem).
+  mounting: {
+    capacity: 4, // officers a car will take: more can climb in, so crews form by themselves
+    maxWalk: 180, // a car further than this from the officer is not considered
+    minSuspectDistance: 260, // closer than this the suspect is run down on foot
+    advantage: 0.75, // drive when the trip by car takes at most this share of the trip on foot
+    boardRange: 52,
+    boardWait: 3, // seconds a car loaded for a pursuit waits for the others heading to it before it drives off
+    returnWait: 20, // a crew returning from a scene: how long the car waits for the rest of them
+    lockSeconds: 6, // after getting out an officer does not mount again for this long, so a suspect swapping between car and foot cannot flip them
+    standDownRange: 500, // a car other than their own that an officer returning from a scene will walk to
+  },
+  // A suspect in a vehicle faster than people can run is not chased on foot: officers hold a perimeter
+  cordon: {
+    outpacedSpeed: 105, // px/s: faster than this a driving suspect cannot be caught on foot
+    reactRadius: 500, // they move to a new spot only when the suspect is seen within this of where they hold
+    retargetDistance: 250,
+    retargetSeconds: 5,
+    radius: [70, 180], // each officer's own distance from the point they cover
+  },
   hunt: {
     huntSeconds: 32, // contact lost this long: the team falls back to a scene search
     vehicleBonus: 25, // extra when the suspect was last seen driving away

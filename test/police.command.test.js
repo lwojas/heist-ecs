@@ -347,6 +347,9 @@ test("incident decay: concentration holds, then units are released gradually, th
   assert.ok(released.length >= 2, "released in stages, not all at once");
   assert.equal(r.status, "closed");
   assert.ok(officers(world).every((o) => !o.getComponent("PoliceTaskComponent").reportId || o.getComponent("PoliceTaskComponent").reportId !== r.id || o.getComponent("PoliceTaskComponent").mode === "stand_down"));
+  // Patrol cars wear down over minutes of driving and are swapped for fresh ones near the service
+  // threshold; that swap is not what this checks, so keep the cars out of it
+  for (const c of cars(world)) c.getComponent("VehicleComponent").health = c.getComponent("VehicleComponent").maxHealth;
   run(world, 120);
   assert.ok(officers(world).every((o) => o.getComponent("PoliceTaskComponent").mode === "patrol"), "all back on patrol");
   assert.equal(station(world).cars, policeConfig.station.cars, "pool restocked");

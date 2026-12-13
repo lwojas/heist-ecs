@@ -47,6 +47,9 @@ export class VehicleComponent {
     this.retargetAt = 0;
     this.engagedUntil = -999; // as PoliceTaskComponent
     this.witnessOf = null;
+    this.crewLost = false; // one of the officers who rode in it was killed: parked and empty, it is evidence
+    this.boardedAt = null; // when the first officer got in while parked; it drives off once the others have arrived
+    this.boardReportId = null; // the incident those who got in were hunting, if any
     this.keepChasing = false; // do not unload at the end of the path: the suspect is still driving
   }
 }

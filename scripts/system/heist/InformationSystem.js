@@ -60,7 +60,8 @@ export class InformationSystem extends System {
     }
   }
 
-  // Evidence left lying around: dead bodies and police cars with nobody in them
+  // Evidence left lying around: dead bodies, and police cars with nobody in them whose crew were killed
+  // (an empty car on its own is nothing: its officers may have gone after someone in another)
   crimeScenes() {
     const scenes = [];
     const em = entityManager();
@@ -78,7 +79,7 @@ export class InformationSystem extends System {
         continue;
       }
       const v = e.getComponent("VehicleComponent");
-      if (v?.kind === "police" && v.arrived && !v.leaving && !v.driverId && !manned.has(e.id)) {
+      if (v?.kind === "police" && v.crewLost && v.arrived && !v.leaving && !v.driverId && !manned.has(e.id)) {
         scenes.push({ id: e.id, type: "officer_down", x: pos.x, y: pos.y });
       }
     }

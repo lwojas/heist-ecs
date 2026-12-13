@@ -1,6 +1,6 @@
 import { policeConfig } from "../../../data/heist/Police.js";
 import { weapons } from "../../../data/heist/Weapons.js";
-import { nav, svc, spawn, entityManager } from "./world.js";
+import { nav, svc, spawn, despawn, entityManager } from "./world.js";
 import { dist, angleDiff, angleTo } from "./geometry.js";
 import { random } from "./rng.js";
 import { roadRoute, patrolPoints } from "./roadGraph.js";
@@ -30,7 +30,9 @@ export function routeCar(car, x, y) {
   const roads = svc("City").layout.roads;
   // A moving car carries on the way it is pointing rather than turning round to start
   const heading = Math.abs(v.speed) > 25 ? v.angle : null;
-  let path = roadRoute(roads, pos, { x, y }, { heading });
+  // carry on to the junction it is already driving to rather than reconsider it
+  const commit = heading !== null ? v.path[v.pathIndex] ?? null : null;
+  let path = roadRoute(roads, pos, { x, y }, { heading, commit, ...policeConfig.routing });
   if (!path.length) {
     const road = nav().nearestFree(x, y, true) ?? { x, y };
     path = nav().findPath(pos.x, pos.y, road.x, road.y, { roadOnly: true, radius: 14 });
@@ -57,7 +59,7 @@ export function patrolLeg(car) {
   let path = [];
   for (let tries = 0; tries < 6 && goals.length; tries++) {
     const goal = goals.splice(Math.floor(random() * goals.length), 1)[0];
-    path = roadRoute(roads, pos, goal, { heading: moving ? v.angle : null });
+    path = roadRoute(roads, pos, goal, { heading: moving ? v.angle : null, ...policeConfig.routing });
     if (path.length) break;
   }
   v.path = path;
@@ -133,4 +135,67 @@ export function carCanSee(car, x, y) {
   if (d > w.carSightRange) return false;
   if (d > 120 && Math.abs(angleDiff(v.angle, angleTo(pos.x, pos.y, x, y))) > w.carFov / 2) return false;
   return nav().lineClear(pos.x, pos.y, x, y);
+}
+
+// ---- getting into cars -------------------------------------------------------------
+// Cars carry their officers as cargo and belong to nobody: any officer may take any parked police car.
+
+// A police car an officer could get into: parked and stopped, undamaged, with room
+export function isBoardable(car) {
+  const v = car?.getComponent("VehicleComponent");
+  return !!v && v.kind === "police" && !v.disabled && v.arrived && !v.leaving && !v.driverId && Math.abs(v.speed) < 15 && v.cargo.length < policeConfig.mounting.capacity;
+}
+
+export const boardableCars = () => entityManager().world.filter(isBoardable);
+
+// What an officer is when they ride as cargo, so they step out of the car as themselves
+function specOf(officer) {
+  const task = officer.getComponent("PoliceTaskComponent");
+  if (task.spec) return task.spec;
+  const weaponId = officer.getComponent("WeaponHolderComponent")?.weaponId ?? policeConfig.baseline.weapon;
+  return { weaponId, speed: 1, magSize: weapons[weaponId].magSize };
+}
+
+export function boardCar(officer, car, t) {
+  const v = car.getComponent("VehicleComponent");
+  const task = officer.getComponent("PoliceTaskComponent");
+  v.cargo.push(specOf(officer));
+  v.boardedAt ??= t;
+  if (task.reportId && (task.mode === "hunt" || task.mode === "pursue")) v.boardReportId = task.reportId;
+  despawn(officer);
+}
+
+// Officers who are working a scene (not hunting) and count the car they came in as theirs: it waits for them
+const SCENE_MODES = ["investigate", "search", "question", "stand_down"];
+
+// Cars with such crew: someone else going back to a car must not take these
+export function crewedCarIds() {
+  const ids = new Set();
+  for (const e of entityManager().world) {
+    const task = e.getComponent("PoliceTaskComponent");
+    if (task?.carId && SCENE_MODES.includes(task.mode) && e.getComponent("BodyComponent") && !e.getComponent("BodyComponent").dead) ids.add(task.carId);
+  }
+  return ids;
+}
+
+export const isSceneMode = (mode) => SCENE_MODES.includes(mode);
+
+// Where an officer going back to a car should go: their own if it is still parked, else the nearest parked
+// one that has nobody still working a scene who would expect it
+export function carToReturnTo(task, pos) {
+  const own = task.carId ? entityManager().getEntityById(task.carId) : null;
+  if (isBoardable(own)) return own;
+  let best = null;
+  let bestD = policeConfig.mounting.standDownRange;
+  const crewed = crewedCarIds();
+  for (const car of boardableCars()) {
+    if (crewed.has(car.id)) continue;
+    const p = car.getComponent("Position");
+    const d = dist(pos.x, pos.y, p.x, p.y);
+    if (d < bestD) {
+      best = car;
+      bestD = d;
+    }
+  }
+  return best;
 }
