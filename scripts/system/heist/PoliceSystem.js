@@ -307,10 +307,13 @@ export class PoliceSystem extends System {
     const target = task.target;
     task.label = `${report.urgency >= pressureConfig.urgentSkipQuestioningAt ? "URGENT: " : ""}${target.inside ? "SEARCHING INTERIOR" : "SEARCHING AREA"}`;
     if (dist(pos.x, pos.y, target.x, target.y) > 28 && !target.stuck) {
-      setGoal(o, target.x, target.y);
-      // Arrived (or gave up: unreachable) while still far away
+      // Arrived (or gave up: unreachable, say behind rubble) while still far away. This has to be checked
+      // before asking again, because asking resets `arrived`.
       if (pf.arrived && target.asked) target.stuck = true;
-      target.asked = true;
+      else {
+        setGoal(o, target.x, target.y);
+        target.asked = true;
+      }
     } else {
       stopMoving(o);
       target.wait += dt;
@@ -457,7 +460,8 @@ export class PoliceSystem extends System {
   buildSearchPoints(report) {
     const points = [];
     const est = report.establishmentId ? entityManager().getEntityById(report.establishmentId) : null;
-    if (est && !report.searchedInteriors.includes(est.id)) {
+    // A building closed off by damage cannot be searched: nobody can get in
+    if (est && !report.searchedInteriors.includes(est.id) && !est.getComponent("BuildingDamageComponent")?.damaged) {
       report.searchedInteriors.push(est.id);
       const e = est.getComponent("EstablishmentComponent");
       const b = e.bounds;

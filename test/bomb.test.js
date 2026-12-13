@@ -11,6 +11,7 @@ const { plantedBombs, inTriggerMode, REMOTE_BOMB } = await import("../scripts/sy
 const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
 const { applyDamage } = await import("../scripts/system/utils/heist/combat.js");
 const { distanceToRect } = await import("../scripts/system/utils/heist/buildings.js");
+const { fileReport, openReports } = await import("../scripts/system/utils/heist/reports.js");
 const { weaponCrates } = await import("../scripts/data/heist/WeaponCrates.js");
 
 const DT = 1 / 30;
@@ -286,6 +287,37 @@ test("the player survives a bomb planted at their feet", () => {
   const health = player.getComponent("HealthComponent");
   assert.ok(health.health > 0 && health.health < health.maxHealth, "hurt, not killed");
   assert.equal(world.run().status, "playing");
+});
+
+test("police do not try to search a building closed off by damage, and give up on a point they cannot reach", () => {
+  const world = boot();
+  const shop = building(world, "corner_store");
+  detonate(380, 900, {});
+  assert.equal(shop.damaged, true);
+  const alarm = fileReport({
+    source: "alarm",
+    facts: [{ type: "robbery", how: "heard", x: 380, y: 700, t: 0, perpId: null, tags: [], severity: 1 }],
+    establishmentId: "corner_store",
+    location: { x: 380, y: 700 },
+  });
+  const report = (alarm.getComponent ? alarm : openReports()[0]).getComponent("CrimeReportComponent");
+  report.searchedInteriors = [];
+  world.systems.police.buildSearchPoints(report);
+  assert.equal(report.searchPoints.some((p) => p.inside), false, "no interior points while it is closed");
+
+  // an officer sent to a point inside anyway stops asking for it
+  const officer = world.entityManager.world.find((e) => e.hasComponent("PoliceTaskComponent") && !e.getComponent("BodyComponent").dead);
+  const pos = officer.getComponent("Position");
+  pos.x = 380;
+  pos.y = 960;
+  const task = officer.getComponent("PoliceTaskComponent");
+  task.target = { x: 380, y: 600, inside: true, wait: 0 };
+  report.pointsFor = 1e9;
+  for (let i = 0; i < 6; i++) {
+    world.systems.police.search(officer, task, report, pos, DT, world.clock.now);
+    world.systems.pathFollow.update();
+  }
+  assert.equal(task.target.stuck, true, "it gave up on the unreachable point instead of asking forever");
 });
 
 void applyDamage;
