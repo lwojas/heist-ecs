@@ -61,6 +61,8 @@ export function buildNav(layout, templates) {
     const tpl = templates[inst.template];
     const { x, y } = inst;
     nav.blockRect(x, y, tpl.w, WALL);
+    // The north wall's drawn face leans into the room (see drawBackWall), so one more cell of floor is solid
+    nav.blockRect(x + WALL, y + WALL, tpl.w - WALL * 2, WALL);
     nav.blockRect(x, y + tpl.h - WALL, tpl.w, WALL);
     nav.blockRect(x, y, WALL, tpl.h);
     nav.blockRect(x + tpl.w - WALL, y, WALL, tpl.h);
@@ -68,6 +70,7 @@ export function buildNav(layout, templates) {
     nav.blockRect(x, y + tpl.h, tpl.w, face);
     for (const { rect, exit } of doorRects(inst, tpl)) {
       nav.clearRect(rect.x, rect.y, rect.w, rect.h);
+      if (exit.side === "n") nav.clearRect(rect.x, rect.y + WALL, rect.w, WALL);
       if (exit.side === "s") nav.clearRect(rect.x, y + tpl.h, rect.w, face);
     }
     for (const p of tpl.props ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);

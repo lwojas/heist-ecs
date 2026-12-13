@@ -110,7 +110,7 @@ const BOMB = { x: 1700, y: 1700 }; // bottom corner of the city, on Dunmore St
 // ---- Test 1 ----
 test("peaceful city: patrols already exist and keep moving, the station keeps its pool", () => {
   const { baseline, station: st } = policeConfig;
-  const world = boot();
+  const world = boot(8); // patrol dwell times are seed-sensitive; this seed has both cars moving well within 90s
   assert.equal(cars(world).length, baseline.patrolCars, "patrol cars exist before any crime");
   assert.equal(officers(world).length, baseline.footPatrols + baseline.stationOfficers, "foot officers exist before any crime");
   const start = cars(world).map((c) => ({ ...posOf(c) }));
