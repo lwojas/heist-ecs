@@ -4,6 +4,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { entityManager, now } from "../utils/heist/world.js";
 import { coveredByRoof } from "./RoofSystem.js";
+import { weapons } from "../../data/heist/Weapons.js";
 import { headlights, bloodFx } from "../../data/heist/VisualStyle.js";
 import { sprayFor, killBurst, speedBox, stainBlobs, poolRadius, stainRadius, pick } from "../utils/heist/bloodFx.js";
 import { random } from "../utils/heist/rng.js";
@@ -28,6 +29,7 @@ export class FxSystem extends System {
     this.puffs = [];
     this.flashes = [];
     this.rings = [];
+    this.swings = []; // melee swings being animated
     this.sprays = []; // live blood emitters
     this.flinches = []; // people tinted red for a moment
     this.stains = []; // marks on the floor, oldest first
@@ -52,6 +54,7 @@ export class FxSystem extends System {
     events.on(HeistEvents.NOISE, (ev) => {
       if (ev.kind === "gunshot" && ev.sourceId === "player") this.rings.push({ x: ev.x, y: ev.y, radius: ev.loudness, age: 0 });
     });
+    events.on(HeistEvents.MELEE, (ev) => this.swings.push({ ...ev, age: 0 }));
     events.on(HeistEvents.HIT, (ev) => this.onHit(ev));
     events.on(HeistEvents.KILLED, (ev) => this.onKilled(ev));
   }
@@ -81,8 +84,53 @@ export class FxSystem extends System {
     }
     this.flashes = this.flashes.filter((f) => f.ttl > 0);
     this.drawRings(g, dt);
+    this.drawSwings(g, dt);
     this.policeLights();
     this.headlights();
+  }
+
+  // ---- melee ----------------------------------------------------------------------
+
+  // One swing: a blade sweeping an arc in front of the attacker with a fading trail (successive swings of a
+  // combo go the opposite way round), or a fist thrown forward. It follows the attacker while it plays.
+  drawSwings(g, dt) {
+    const SWEEP = 1.3; // radians either side of the aim line
+    for (const sw of this.swings) {
+      sw.age += dt;
+      const attacker = entityManager().getEntityById(sw.attackerId);
+      const pos = attacker?.getComponent("Position");
+      if (!pos || coveredByRoof(pos.x, pos.y)) continue;
+      const def = weapons[sw.weaponId];
+      const base = attacker.getComponent("AimComponent")?.angle ?? sw.angle;
+      const k = Math.min(1, sw.age / sw.duration);
+      if (sw.weaponId === "fists") {
+        const out = 9 + def.reach * Math.sin(k * Math.PI) * 0.8;
+        g.lineStyle(1.5, 0x15181d, 0.9);
+        g.beginFill(0xe0b894, 0.95);
+        g.drawCircle(pos.x + Math.cos(base) * out, pos.y + Math.sin(base) * out, 9);
+        g.endFill();
+        continue;
+      }
+      const dir = sw.swing % 2 === 0 ? 1 : -1;
+      const at = (u) => base + dir * (-1 + 2 * u) * SWEEP;
+      // trail: the arc the tip has already covered, brightest at the tip
+      const steps = 8;
+      for (let i = 0; i < steps; i++) {
+        const u0 = (k * i) / steps;
+        const u1 = (k * (i + 1)) / steps;
+        g.lineStyle(2.5, 0xdfe6ee, 0.1 + 0.5 * (i / steps) * (1 - k * 0.4));
+        g.moveTo(pos.x + Math.cos(at(u0)) * def.reach, pos.y + Math.sin(at(u0)) * def.reach);
+        g.lineTo(pos.x + Math.cos(at(u1)) * def.reach, pos.y + Math.sin(at(u1)) * def.reach);
+      }
+      const a = at(k);
+      g.lineStyle(3, 0x15181d, 0.9); // handle
+      g.moveTo(pos.x + Math.cos(a) * 6, pos.y + Math.sin(a) * 6);
+      g.lineTo(pos.x + Math.cos(a) * 13, pos.y + Math.sin(a) * 13);
+      g.lineStyle(2.5, 0xf4f8fc, 1); // blade
+      g.moveTo(pos.x + Math.cos(a) * 13, pos.y + Math.sin(a) * 13);
+      g.lineTo(pos.x + Math.cos(a) * (def.reach + 4), pos.y + Math.sin(a) * (def.reach + 4));
+    }
+    this.swings = this.swings.filter((sw) => sw.age < sw.duration);
   }
 
   // ---- blood -----------------------------------------------------------------------

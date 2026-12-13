@@ -73,6 +73,8 @@ import { SightComponent } from "../components/heist/SightComponent.js";
 import { VehicleComponent } from "../components/heist/VehicleComponent.js";
 import { WalletComponent } from "../components/heist/WalletComponent.js";
 import { WantedComponent } from "../components/heist/WantedComponent.js";
+import { LoadoutComponent } from "../components/heist/LoadoutComponent.js";
+import { WeaponCrateComponent } from "../components/heist/WeaponCrateComponent.js";
 import { WeaponHolderComponent } from "../components/heist/WeaponHolderComponent.js";
 
 export const componentClasses = {
@@ -151,5 +153,7 @@ export const componentClasses = {
   VehicleComponent: VehicleComponent,
   WalletComponent: WalletComponent,
   WantedComponent: WantedComponent,
+  LoadoutComponent: LoadoutComponent,
+  WeaponCrateComponent: WeaponCrateComponent,
   WeaponHolderComponent: WeaponHolderComponent,
 };

@@ -15,8 +15,10 @@ Keyboard and mouse, twin-stick style (`HeistInputSystem`).
 | W A S D / arrow keys | Move |
 | Shift (hold) | Run |
 | Mouse | Aim. The character always faces the cursor |
-| Left click (hold) | Shoot. Automatic weapons keep firing while held |
+| Left click (hold) | Shoot, or swing if you hold a melee weapon or nothing. Automatic weapons keep firing while held |
 | Right click (hold) | Raise your weapon without firing. Raised weapons intimidate people (see [Intimidation](#intimidation)) |
+| Tab (hold) | Weapon wheel: move the mouse to a slice and release to switch |
+| Mouse wheel | Step through your weapons |
 | E (hold) | Interact with the nearest highlighted object |
 | R | Reload. Also restarts the run after game over |
 | Q | Toggle precision mode |
@@ -36,6 +38,19 @@ Shooting keeps your weapon raised for about 1.2 seconds afterwards, so police an
 | E | Exit the vehicle |
 
 You cannot shoot or reload from a car, and a driver is shielded from bullets by the car around them. Cars are rigid bodies: heavy models are slower to turn, and the grip limit is easy to overshoot, so brake before corners. Only a car you are driving injures people, including police.
+
+### Weapon wheel
+
+Everyone carries **bare hands** in slot 0 plus any weapons they pick up. Hold **Tab**, point at a slice and release to draw it; the mouse wheel steps through the same list. Each weapon keeps its own magazine and reserve while stowed, switching cancels a reload, and drawing takes a moment. The wheel belongs to whoever is controlled, so a controlled NPC has their own.
+
+### Melee
+
+With the fists or a knife equipped, **left click** swings. The hit is a small box in front of you (about arm's length, a little wider than a person) that lands partway through the swing, and a wall in the way stops it. Melee makes no noise that anyone can hear, though anyone who sees you do it still reacts, and hurting someone is a crime like any other.
+
+| Weapon | Damage | Notes |
+|---|---|---|
+| Fists | 10 | One punch per click |
+| Knife | 40 (20 against police) | A click is a two-swing combo. A civilian dies on the first swing; an officer needs both |
 
 ### Weapons
 
@@ -72,6 +87,7 @@ Walk up to something and hold **E**. The closest enabled interactable in range i
 | Searchable | 44 | 1.2 s | Rolls its loot table once, then is empty |
 | Stash locker | 54 | 0.9 s | Banks all the cash you carry |
 | Dropped weapon | 38 | none | Picks up the weapon and its ammo |
+| Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun) |
 
 ### Vehicles
 
@@ -105,6 +121,10 @@ A weapon you already hold adds ammo instead of replacing it. Armour is capped at
 ### Stash lockers
 
 Hold E to bank everything you are carrying. Depositing is the only way to make cash count toward the target; reaching $2,500 banked wins the run. It is blocked with `NO CASH TO DEPOSIT` when your wallet is empty.
+
+### Weapon crates
+
+For testing, three crates sit just below the first stash locker, holding a knife, an SMG and a shotgun. They are set out in `data/heist/WeaponCrates.js`. A new weapon goes straight into your hand and joins the wheel.
 
 ### Dropped weapons
 
@@ -155,7 +175,7 @@ Hold **right click** to raise your weapon in front of someone who can see you. E
 | Top centre | Collar timer, and `SECURED $x / TARGET $y` |
 | Top left | Message log (recent events, about 14 seconds) |
 | Top right | Open police reports, as far as police know them |
-| Bottom left | Location readout, weapon, magazine and reserve ammo; red bar is health, blue is armour |
+| Bottom left | Location readout, weapon, magazine and reserve ammo (melee shows just its name); red bar is health, blue is armour |
 | Bottom centre | The interaction prompt, or the reason it is blocked |
 | Bottom right | Cash carried, and the police status line |
 

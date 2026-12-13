@@ -8,6 +8,9 @@ export const entityManager = () => svc("EntityManager");
 export const clock = () => svc("Clock");
 export const now = () => clock().now;
 export const getPlayer = () => entityManager().getEntityById("player");
+// Whoever the keyboard and mouse currently drive (tagged InputComponent). Anything about what an actor
+// carries or does with it (weapons, the weapon wheel) reads this, so controlling another actor just works.
+export const getControlled = () => entityManager().world.find((e) => e.hasComponent("InputComponent")) ?? getPlayer();
 
 export function emit(name, payload) {
   const bus = svc("EventSystem");

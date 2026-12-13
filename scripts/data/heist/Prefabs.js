@@ -14,6 +14,7 @@ export const heistDefaults = {
     BodyComponent: {},
     WeaponHolderComponent: { weaponId: "pistol", mag: 7, reserve: 21 },
     AimComponent: {},
+    LoadoutComponent: {},
     AppearanceComponent: { tags: ["dark_jacket", "jeans", "male"] },
     WalletComponent: {},
     WantedComponent: {}, // the HUD view of the player's OffenderComponent
@@ -38,6 +39,7 @@ export const heistDefaults = {
     KnowledgeComponent: {},
     WeaponHolderComponent: { weaponId: null },
     AimComponent: {},
+    LoadoutComponent: {},
     AppearanceComponent: { tags: [] },
     PathFollowComponent: {},
     AlarmAccessComponent: {},
@@ -57,6 +59,7 @@ export const heistDefaults = {
     KnowledgeComponent: {},
     WeaponHolderComponent: { weaponId: "pistol", mag: 7, reserve: 99 },
     AimComponent: {},
+    LoadoutComponent: {},
     AppearanceComponent: { tags: ["uniform"] },
     PathFollowComponent: {},
     PoliceTaskComponent: {},
@@ -98,6 +101,13 @@ export const heistDefaults = {
     Position: { x: 0, y: 0 },
     SpriteComponent: { spriteKey: "locker", layer: "fg1" },
     InteractableComponent: { action: "deposit", prompt: "DEPOSIT CASH", range: 54, holdTime: 0.9 },
+  },
+
+  weapon_crate: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "weapon_crate", layer: "fg1" },
+    WeaponCrateComponent: {},
+    InteractableComponent: { action: "open_crate", prompt: "OPEN CRATE", range: 44, holdTime: 0.6 },
   },
 
   pickup: {

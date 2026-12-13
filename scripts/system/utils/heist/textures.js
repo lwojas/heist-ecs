@@ -4,7 +4,7 @@
 import { canvas, register, registerLight } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
-import { drawLocker, drawPickup } from "./propArt.js";
+import { drawLocker, drawWeaponCrate, drawPickup } from "./propArt.js";
 import { paintRoof, paintPitchedRoof, PITCH_RISE } from "./roofArt.js";
 
 export { paintRoof };
@@ -68,6 +68,7 @@ export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   register("blood_drop", drop);
 
   register("locker", drawLocker());
+  register("weapon_crate", drawWeaponCrate());
 
   let c;
   let ctx;

@@ -5,6 +5,7 @@ import { now, emit, log, svc, isAlive, entityManager } from "./world.js";
 import { pickWeighted } from "./rng.js";
 import { canSeePoint } from "./perception.js";
 import { endRun } from "./combat.js";
+import { grantWeapon, addAmmo } from "./loadout.js";
 
 // Interaction handlers, keyed by InteractableComponent.action. A new kind of
 // interaction is one more entry here plus a prefab that names it.
@@ -13,6 +14,7 @@ export const interactionActions = {
   deposit,
   search,
   pickup,
+  open_crate: openCrate,
   enter_vehicle: (player, target) => svc("VehicleSystem").enter(player, target),
 };
 
@@ -24,6 +26,9 @@ export const interactionGuards = {
     if (loot.guard === "none") return null;
     const watcher = attentiveStaff(player, loot.establishmentId);
     return watcher ? `${watcher.getComponent("ActorComponent").name} IS WATCHING` : null;
+  },
+  open_crate(player, target) {
+    return target.getComponent("WeaponCrateComponent").taken ? "EMPTY" : null;
   },
   deposit(player) {
     return player.getComponent("WalletComponent").cash > 0 ? null : "NO CASH TO DEPOSIT";
@@ -99,6 +104,16 @@ function search(player, target) {
   applyItem(player, roll.item);
 }
 
+function openCrate(player, target) {
+  const crate = target.getComponent("WeaponCrateComponent");
+  if (crate.taken) return;
+  crate.taken = true;
+  target.getComponent("InteractableComponent").enabled = false;
+  applyItem(player, { kind: "weapon", weaponId: crate.weaponId, ammo: crate.ammo });
+  const sprite = target.getComponent("SpriteComponent")?.sprite;
+  if (sprite) sprite.alpha = 0.45;
+}
+
 function pickup(player, target) {
   const item = target.getComponent("PickupItemComponent").item;
   applyItem(player, item);
@@ -114,7 +129,7 @@ export function applyItem(player, item) {
   const wallet = player.getComponent("WalletComponent");
   switch (item.kind) {
     case "ammo":
-      holder.reserve += item.amount;
+      addAmmo(player, item.weaponId, item.amount);
       log(`Found ammo (+${item.amount})`, "good");
       break;
     case "medkit":
@@ -136,15 +151,8 @@ export function applyItem(player, item) {
     case "weapon": {
       const def = weapons[item.weaponId];
       if (!def) break;
-      if (holder.weaponId === item.weaponId) {
-        holder.reserve += item.ammo ?? def.magSize;
-      } else {
-        holder.weaponId = item.weaponId;
-        holder.mag = Math.min(def.magSize, item.ammo ?? def.magSize);
-        holder.reserve = Math.max(0, (item.ammo ?? def.magSize) - holder.mag);
-        holder.reload = 0;
-      }
-      log(`Picked up ${def.name}`, "good");
+      const equipped = grantWeapon(player, item.weaponId, item.ammo);
+      log(equipped ? `Picked up ${def.name}` : def.melee ? `Already carrying a ${def.name.toLowerCase()}` : `Picked up ${def.name} ammo`, "good");
       break;
     }
   }

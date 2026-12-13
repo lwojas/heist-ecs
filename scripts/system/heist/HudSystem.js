@@ -4,8 +4,9 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { crimeLabels } from "../../data/heist/Crimes.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
-import { getPlayer, entityManager, now, isAlive } from "../utils/heist/world.js";
+import { getPlayer, getControlled, entityManager, now, isAlive } from "../utils/heist/world.js";
 import { openReports } from "../utils/heist/reports.js";
+import { slotViews } from "../utils/heist/loadout.js";
 import { rectContains } from "../utils/heist/geometry.js";
 
 const FONT = "Menlo, 'IBM Plex Mono', 'SF Mono', Consolas, monospace";
@@ -49,6 +50,7 @@ export class HudSystem extends System {
     this.location.lineSpacing = 4;
     this.status = this.text(W - 32, 640, "", 11, "#9aa5b1", 1, 0);
     this.cash = this.text(W - 32, 660, "", 24, "#e8edf2", 1, 0);
+    this.wheelHint = this.text(32, 648, "", 10, "#56606c", 0, 0);
     this.prompt = this.text(W / 2, 600, "", 13, "#e8edf2", 0.5, 0);
     this.reportText = this.text(W - 32, 20, "", 10, "#7fb2ff", 1, 0);
     this.precisionText = this.text(W / 2, 74, "", 11, "#8fd3ff", 0.5, 0);
@@ -79,9 +81,10 @@ export class HudSystem extends System {
 
     const wallet = player.getComponent("WalletComponent");
     const collar = player.getComponent("BombCollarComponent");
-    const holder = player.getComponent("WeaponHolderComponent");
-    const health = player.getComponent("HealthComponent");
-    const body = player.getComponent("BodyComponent");
+    const hero = getControlled(); // what is carried is the controlled actor's, whoever that is
+    const holder = hero.getComponent("WeaponHolderComponent");
+    const health = hero.getComponent("HealthComponent");
+    const body = hero.getComponent("BodyComponent");
     const wanted = player.getComponent("WantedComponent");
     const prec = player.getComponent("PrecisionComponent");
     const interactor = player.getComponent("InteractorComponent");
@@ -94,17 +97,16 @@ export class HudSystem extends System {
 
     // Weapon + bars (bottom-left)
     const def = weapons[holder.weaponId];
+    const ready = def && !def.melee;
     this.weapon.setText(
-      def
-        ? `${def.name}${holder.silenced ? " (SUPPRESSED)" : ""}  ${holder.reload > 0 ? "RELOADING" : holder.mag} / ${holder.reserve}`
-        : "UNARMED",
+      ready ? `${def.name}${holder.silenced ? " (SUPPRESSED)" : ""}  ${holder.reload > 0 ? "RELOADING" : holder.mag} / ${holder.reserve}` : def?.name ?? "FISTS",
     );
     const barW = 124;
     g.beginFill(0x2b323b, 0.8);
     g.drawRect(32, 688, barW, 3);
     g.drawRect(32, 696, barW, 3);
     g.endFill();
-    if (def) {
+    if (ready) {
       g.beginFill(0xe8edf2, 0.9);
       g.drawRect(32, 688, barW * (holder.mag / def.magSize), 3);
       g.endFill();
@@ -179,7 +181,62 @@ export class HudSystem extends System {
       this.precisionText.setText(prec.energy < 1 ? "" : "");
     }
 
+    this.drawWheel(g, hero);
     this.gameOver(run, wallet, g);
+  }
+
+  // The weapon wheel, drawn for whoever is controlled while their LoadoutComponent says it is open
+  drawWheel(g, entity) {
+    const loadout = entity.getComponent("LoadoutComponent");
+    const open = !!loadout?.wheelOpen;
+    this.wheelTexts ??= [];
+    this.wheelTexts.forEach((t) => (t.visible = false));
+    this.wheelHint.setText(loadout ? "[TAB] WEAPONS" : "");
+    if (!open) return;
+    const slots = slotViews(entity);
+    const n = slots.length;
+    const cx = W / 2;
+    const cy = H / 2;
+    const inner = 52;
+    const outer = 142;
+    g.beginFill(0x05070a, 0.5);
+    g.drawRect(0, 0, W, H);
+    g.endFill();
+    slots.forEach((slot, i) => {
+      const mid = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const half = Math.PI / n - 0.03;
+      const steps = 10;
+      const pts = [];
+      for (let k = 0; k <= steps; k++) {
+        const a = mid - half + (2 * half * k) / steps;
+        pts.push(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+      }
+      for (let k = steps; k >= 0; k--) {
+        const a = mid - half + (2 * half * k) / steps;
+        pts.push(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      }
+      const hover = loadout.wheelHover === i;
+      g.lineStyle(slot.active ? 2 : 1, slot.active ? 0xf2a33a : 0x56606c, 0.95);
+      g.beginFill(hover ? 0x3a4a5c : 0x151a21, hover ? 0.95 : 0.8);
+      g.drawPolygon(pts);
+      g.endFill();
+      g.lineStyle(0);
+      const label = this.wheelText(i);
+      const mr = (inner + outer) / 2;
+      label.cameraOffset.setTo(cx + Math.cos(mid) * mr, cy + Math.sin(mid) * mr);
+      label.setText(slot.melee ? slot.name : `${slot.name}\n${slot.mag} / ${slot.reserve}`);
+      label.addColor(hover ? "#ffffff" : slot.active ? "#f2a33a" : "#9aa5b1", 0);
+      label.visible = true;
+    });
+  }
+
+  wheelText(i) {
+    while (this.wheelTexts.length <= i) {
+      const t = this.text(0, 0, "", 11, "#9aa5b1", 0.5, 0.5);
+      t.align = "center";
+      this.wheelTexts.push(t);
+    }
+    return this.wheelTexts[i];
   }
 
   locationInfo(player) {

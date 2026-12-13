@@ -130,9 +130,10 @@ HEIST is a top-down systemic crime game built on this engine. You must raise a t
 | WASD / arrows | Move; drive and steer in a vehicle |
 | Shift | Run |
 | Mouse | Aim |
-| Left click | Shoot |
+| Left click | Shoot, or swing fists or a knife |
 | Right click (hold) | Raise weapon (this is what intimidates) |
 | E (hold) | Interact: take cash, search, deposit, enter or break into a vehicle; exits a vehicle |
+| Tab (hold) / mouse wheel | Weapon wheel: pick a weapon, or fists |
 | R | Reload; restart after game over |
 | Q | Slow-motion precision mode: hover a target and a body region (or press 1 head, 2 torso, 3 hands, 4 legs), click to shoot it |
 | F2 | Debug overlay |

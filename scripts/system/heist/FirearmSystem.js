@@ -34,7 +34,7 @@ export class FirearmSystem extends System {
       const isPlayer = shooter.hasComponent("PlayerComponent");
       const wants = aim.wantsFire && (def?.auto || !isPlayer || !aim.fireHeld);
       aim.fireHeld = aim.wantsFire;
-      if (!def || !wants || !isAlive(shooter)) continue;
+      if (!def || def.melee || !wants || !isAlive(shooter)) continue;
       if (shooter.getComponent("BodyComponent")?.handsDisabled) continue;
       if (holder.reload > 0 || holder.cooldown > 0) continue;
       if (holder.mag <= 0) {
@@ -47,7 +47,7 @@ export class FirearmSystem extends System {
 
   startReload(holder) {
     const def = weapons[holder.weaponId];
-    if (!def || holder.reload > 0 || holder.reserve <= 0 || holder.mag >= def.magSize) return;
+    if (!def || def.melee || holder.reload > 0 || holder.reserve <= 0 || holder.mag >= def.magSize) return;
     holder.reload = def.reload;
   }
 

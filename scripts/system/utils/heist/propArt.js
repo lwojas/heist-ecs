@@ -9,7 +9,7 @@ import { canvas, litBox, perspectiveFace, shade } from "./paint.js";
 const GOODS = ["#c94a3a", "#d9b24a", "#4a8cc9", "#58a868", "#a8a8b0"];
 
 // How tall each kind stands, i.e. how much south face to show
-const DEPTH = { pickup: 7, counter: 10, shelf: 14, fridge: 12, case: 8, sofa: 7, table: 9, pump: 12, dumpster: 13, crate: 11, locker: 24 };
+const DEPTH = { pickup: 7, counter: 10, shelf: 14, fridge: 12, case: 8, sofa: 7, table: 9, pump: 12, dumpster: 13, crate: 11, weapon_crate: 12, locker: 24 };
 
 function base(f, w, d, fill) {
   const g = f.createLinearGradient(0, 0, 0, d);
@@ -97,6 +97,15 @@ const faces = {
     f.fillStyle = "rgba(0,0,0,0.4)";
     for (let y = 4; y < d; y += 4) f.fillRect(0, y, w, 1);
     f.fillRect(w / 2, 0, 1, d);
+  },
+  weapon_crate(f, w, d) {
+    base(f, w, d, "#3f4a3a");
+    f.fillStyle = "rgba(0,0,0,0.4)";
+    for (let y = 4; y < d; y += 4) f.fillRect(0, y, w, 1);
+    f.fillStyle = "#f2a33a"; // stencilled band
+    f.fillRect(0, 4, w, 3);
+    f.fillStyle = palette.ink;
+    f.fillRect(w / 2 - 4, 8, 8, 1);
   },
   pickup(f, w, d) {
     base(f, w, d, "#e8edf2");
@@ -245,6 +254,22 @@ export function drawLocker() {
   ctx.fillStyle = "rgba(255,255,255,0.2)";
   ctx.fillRect(x + 8, y + 5, 8, 1);
   face(ctx, "locker", x, y + 16, w, Infinity);
+  return c;
+}
+
+// A weapon crate: a military-green box with an amber band, lid seen from above
+export function drawWeaponCrate() {
+  const c = canvas(36, 56);
+  const ctx = c.getContext("2d");
+  const x = 4;
+  const y = 20;
+  const w = 28;
+  litBox(ctx, x, y, w, 18, "#3f4a3a");
+  ctx.fillStyle = "#f2a33a";
+  ctx.fillRect(x + 2, y + 7, w - 4, 3);
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(x + w / 2 - 5, y + 3, 10, 2);
+  face(ctx, "weapon_crate", x, y + 18, w, Infinity);
   return c;
 }
 

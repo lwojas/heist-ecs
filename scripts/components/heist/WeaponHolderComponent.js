@@ -8,6 +8,7 @@ export class WeaponHolderComponent {
     this.reload = 0;
     this.raised = false; // weapon pointed at something: this is what intimidates
     this.raisedUntil = 0;
+    this.melee = null; // the swing in progress: { weaponId, t, hit: [bool per swing] }
     this.silenced = data.silenced ?? false;
   }
 }

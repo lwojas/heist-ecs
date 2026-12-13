@@ -20,6 +20,8 @@ import { PoliceWatchSystem } from "./system/heist/PoliceWatchSystem.js";
 import { PoliceSystem } from "./system/heist/PoliceSystem.js";
 import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
+import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
+import { MeleeSystem } from "./system/heist/MeleeSystem.js";
 import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
 import { VehicleSystem } from "./system/heist/VehicleSystem.js";
@@ -73,6 +75,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     police: new PoliceSystem(),
     director: new PoliceDirectorSystem(),
     pathFollow: new PathFollowSystem(),
+    loadout: new LoadoutSystem(),
+    melee: new MeleeSystem(),
     firearm: new FirearmSystem(),
     movement: new MovementSystem(),
     vehicle: new VehicleSystem(),
@@ -110,6 +114,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     if (run().status === "playing") {
       s.input?.update();
       s.precision?.update(realDt);
+      s.loadout.update();
       s.information.update(dt);
       s.cctv.update(dt);
       s.reaction.update();
@@ -119,6 +124,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.police.update(dt);
       s.director.update(dt);
       s.pathFollow.update();
+      s.melee.update(dt);
       s.firearm.update(dt);
       s.movement.update(dt);
       s.vehicle.update(dt);

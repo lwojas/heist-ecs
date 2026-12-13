@@ -2,10 +2,12 @@ import { System } from "../System.js";
 import { now, svc, isAlive, nav } from "../utils/heist/world.js";
 import { angleTo } from "../utils/heist/geometry.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { heldDef, reconcile, slotAtOffset } from "../utils/heist/loadout.js";
 
 // Keyboard + mouse twin-stick style control for the entity tagged InputComponent.
 //   WASD move · Shift run · mouse aim · LMB shoot · RMB raise weapon
 //   E interact/enter/exit (hold) · R reload · Q precision mode · F2 debug
+//   Tab (hold) weapon wheel, aim at a slice and release · mouse wheel cycles weapons
 export class HeistInputSystem extends System {
   constructor() {
     super();
@@ -33,12 +35,19 @@ export class HeistInputSystem extends System {
       reload: K.R,
       precision: K.Q,
       debug: K.F2,
+      wheel: K.TAB,
       region1: K.ONE,
       region2: K.TWO,
       region3: K.THREE,
       region4: K.FOUR,
     });
+    game.input.keyboard.addKeyCapture([K.TAB]); // the browser would move focus off the canvas
     game.input.mouse.capture = true;
+    // Overwritten, not stacked, so a level restart leaves no stale handler
+    game.input.mouse.mouseWheelCallback = (event) => {
+      this.scroll += Math.sign(event.deltaY || -game.input.mouse.wheelDelta || 0);
+    };
+    this.scroll = 0;
     game.canvas.oncontextmenu = (e) => e.preventDefault();
     this.prev = {};
     this.precisionPressed = false;
@@ -81,6 +90,8 @@ export class HeistInputSystem extends System {
       if (!alive) {
         move.intentX = move.intentY = 0;
         aim.wantsFire = false;
+        aim.wantsMelee = false;
+        this.closeWheel(e);
         holder.raised = false;
         continue;
       }
@@ -92,6 +103,8 @@ export class HeistInputSystem extends System {
         v.steer = (right ? 1 : 0) - (left ? 1 : 0);
         v.handbrake = k.handbrake.isDown;
         aim.wantsFire = false;
+        aim.wantsMelee = false;
+        this.closeWheel(e);
         if (this.interactPressed) {
           svc("VehicleSystem").exit(e, car);
           this.waitForRelease = true; // don't let the same keypress re-enter the car
@@ -113,9 +126,12 @@ export class HeistInputSystem extends System {
 
       const rmb = pointer.rightButton.isDown;
       const lmb = pointer.leftButton.isDown;
+      const wheel = this.wheel(e, pointer);
+      const melee = !!heldDef(holder)?.melee;
       holder.raised = !!holder.weaponId && (rmb || lmb || t < holder.raisedUntil || precision.active);
-      aim.wantsFire = lmb && !!holder.weaponId;
-      if (lmb && holder.weaponId) holder.raisedUntil = t + 1.2;
+      aim.wantsFire = lmb && !!holder.weaponId && !melee && !wheel;
+      aim.wantsMelee = lmb && melee && !wheel; // bare hands count: nothing held is fists
+      if (lmb && holder.weaponId && !wheel) holder.raisedUntil = t + 1.2;
 
       if (this.reloadPressed && weapons[holder.weaponId]) svc("FirearmSystem").startReload(holder);
       if (!k.interact.isDown) this.waitForRelease = false;
@@ -129,5 +145,32 @@ export class HeistInputSystem extends System {
       this.interactPressed = false;
       void nav;
     }
+  }
+
+  // Weapon wheel: hold Tab, point at a slice and release to switch. The mouse wheel steps through the
+  // slots. This only writes LoadoutComponent (wantsSlot and the wheel state the HUD draws).
+  wheel(e, pointer) {
+    const loadout = reconcile(e);
+    if (!loadout) return false;
+    const open = this.keys.wheel.isDown;
+    const n = loadout.slots.length;
+    if (open) {
+      loadout.wheelHover = slotAtOffset(n, pointer.x - game.width / 2, pointer.y - game.height / 2) ?? loadout.active;
+    } else if (loadout.wheelOpen && loadout.wheelHover !== null) {
+      loadout.wantsSlot = loadout.wheelHover;
+    }
+    if (!open && this.scroll) loadout.wantsSlot = (loadout.active + Math.sign(this.scroll) + n) % n;
+    this.scroll = 0;
+    loadout.wheelOpen = open;
+    if (!open) loadout.wheelHover = null;
+    return open;
+  }
+
+  closeWheel(e) {
+    const loadout = e.getComponent("LoadoutComponent");
+    if (!loadout) return;
+    loadout.wheelOpen = false;
+    loadout.wheelHover = null;
+    this.scroll = 0;
   }
 }

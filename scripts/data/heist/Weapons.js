@@ -37,6 +37,36 @@ export const weapons = {
     noise: 480,
     reload: 1.5,
   },
+
+  fists: {
+    name: "FISTS",
+    melee: true,
+    damage: 10,
+    reach: 30,
+    halfWidth: 13,
+    swings: 1,
+    swingTime: 0.24,
+    hitAt: 0.45,
+    cooldown: 0.2,
+    range: 30,
+    noise: 0,
+    sounds: { swing: "punch_swing", hit: "punch_hit" },
+  },
+  knife: {
+    name: "KNIFE",
+    melee: true,
+    damage: 40, // one hit kills anyone with up to 40 health
+    damageVs: { police: 20 }, // officers are trained and vested: two hits
+    reach: 36,
+    halfWidth: 15,
+    swings: 2,
+    swingTime: 0.2,
+    hitAt: 0.5,
+    cooldown: 0.35,
+    range: 36,
+    noise: 0,
+    sounds: { swing: "knife_swing", hit: "knife_hit" },
+  },
 };
 
 export const SILENCER_NOISE_FACTOR = 0.25;
