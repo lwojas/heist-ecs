@@ -170,29 +170,33 @@ function teardrop(ctx, cx, baseY, w, h, sway) {
   ctx.closePath();
 }
 
-// One frame of a small fire: an outlined tongue with a smaller lick beside it
+// One frame of a small fire: three outlined tongues side by side, medium, tall, then small, each swaying
+// and flickering out of step with the others
 export function flameFrame(i) {
   const f = blastFx.flame;
-  const c = canvas(40, 54);
+  const c = canvas(56, 56);
   const ctx = c.getContext("2d");
-  const sway = [-4, 3, -2, 4][i % 4];
-  const lick = [1, -1, 1, -1][i % 4];
-  const h = [34, 39, 33, 38][i % 4];
-  const base = 46;
+  const base = 48;
+  const k = i % 4;
+  const tongues = [
+    { x: 14, w: 15, h: [27, 30, 26, 29][k], sway: [-3, 2, -2, 3][k] }, // medium
+    { x: 29, w: 17, h: [38, 35, 39, 36][k], sway: [2, -3, 3, -2][k] }, // tall
+    { x: 43, w: 11, h: [17, 19, 16, 20][k], sway: [-2, 3, -3, 2][k] }, // small
+  ];
   ctx.lineJoin = "round";
-  const draw = (cx, w, hh, sw, tones) => {
-    teardrop(ctx, cx, base, w, hh, sw);
+  const tones = [[f.outer, 1, 0], [f.mid, 0.74, 1.5], [f.inner, 0.42, 2]];
+  // the tall one last, so it overlaps its neighbours
+  for (const t of [tongues[0], tongues[2], tongues[1]]) {
+    teardrop(ctx, t.x, base, t.w, t.h, t.sway);
     ctx.lineWidth = style.outline * 2.2;
     ctx.strokeStyle = palette.ink;
     ctx.stroke();
-    tones.forEach(([colour, k, up]) => {
-      teardrop(ctx, cx - 0.5, base - up, w * k, hh * k, sw * k);
+    tones.forEach(([colour, scale, up]) => {
+      teardrop(ctx, t.x - 0.5, base - up, t.w * scale, t.h * scale, t.sway * scale);
       ctx.fillStyle = colour;
       ctx.fill();
     });
-  };
-  draw(20 + lick * 9, 11, h * 0.5, -lick * 3, [[f.outer, 1, 0], [f.mid, 0.7, 1]]);
-  draw(20, 18, h, sway, [[f.outer, 1, 0], [f.mid, 0.74, 1.5], [f.inner, 0.42, 2]]);
+  }
   return c;
 }
 

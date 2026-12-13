@@ -104,7 +104,7 @@ export const blastFx = {
   fps: 13,
   fire: { rim: "#a82d18", base: "#e8742a", hot: "#ffc247", core: "#fff1b8" },
   smoke: { lit: "#575c66", base: "#3b3f47", shade: "#22252b" },
-  flame: { frames: 4, fps: 9, outer: "#c2381c", mid: "#f08a2a", inner: "#ffd25a" },
+  flame: { frames: 4, fps: 6.75, outer: "#c2381c", mid: "#f08a2a", inner: "#ffd25a" },
   flash: { color: 0xffe9b8, seconds: 0.4 }, // white-out when it goes off
   glow: { seconds: 1.6 }, // the warm light left behind
   ring: { color: 0xffe2b0, seconds: 0.5, alpha: 0.55, width: 4 }, // the shockwave, out to the blast radius

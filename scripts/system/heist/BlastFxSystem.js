@@ -251,7 +251,7 @@ export class BlastFxSystem extends System {
       if (placed.some((p) => Math.hypot(p.x - px, p.y - py) < spec.spacing)) continue;
       placed.push({ x: px, y: py, d });
     }
-    for (const p of placed) this.addFire(p.x, p.y, { delay: 0.25 + p.d / (radius / blastFx.ring.seconds), life: randRange(spec.seconds[0], spec.seconds[1]), scale: randRange(0.85, 1.25) });
+    for (const p of placed) this.addFire(p.x, p.y, { delay: 0.25 + p.d / (radius / blastFx.ring.seconds), life: randRange(spec.seconds[0], spec.seconds[1]), scale: randRange(0.62, 0.92) });
   }
 
   addFire(x, y, { delay = 0, life, scale = 1, layer = "fg3", roof = null }) {
@@ -280,7 +280,7 @@ export class BlastFxSystem extends System {
       const grow = up < 1 ? ease(up) * 1.12 : 1; // catches with a little overshoot
       const dying = Math.min(1, Math.max(0, remain / 2.6));
       const sc = f.scale * grow * (0.3 + 0.7 * dying);
-      const flicker = 0.92 + 0.1 * Math.sin((f.age + f.offset) * 21);
+      const flicker = 0.92 + 0.1 * Math.sin((f.age + f.offset) * 16);
       f.sprite.scale.setTo(sc * f.flip, sc * flicker);
       const frame = Math.floor((f.age + f.offset) * blastFx.flame.fps) % blastFx.flame.frames;
       if (f.sprite.heistFrame !== frame) {
@@ -290,7 +290,7 @@ export class BlastFxSystem extends System {
       const visible = f.roof ? f.roof.alpha : coveredByRoof(f.x, f.y) ? 0 : 1;
       f.sprite.alpha = visible * Math.min(1, dying * 2);
       f.glow.scale.setTo(0.9 * f.scale * (0.5 + 0.5 * dying));
-      f.glow.alpha = visible * 0.5 * dying * (0.85 + 0.15 * Math.sin((f.age + f.offset) * 17));
+      f.glow.alpha = visible * 0.5 * dying * (0.85 + 0.15 * Math.sin((f.age + f.offset) * 13));
       f.puff -= dt;
       if (f.puff <= 0 && dying > 0.3 && visible > 0.3) {
         f.puff = blastFx.smoke_puff.every * (0.7 + random() * 0.7);
@@ -369,7 +369,7 @@ export class BlastFxSystem extends System {
     if (ev.severity >= blastFx.roofFires.minSeverity) {
       holes.slice(0, 2).forEach((h) => {
         const [lo, hi] = blastFx.roofFires.seconds;
-        this.addFire(rr.x + h.x, rr.y + h.y + 3, { delay: 0.4 + random() * 0.6, life: randRange(lo, hi), scale: Math.min(1.1, 0.5 + h.r / 40), layer: "fg5", roof: set.roof ?? { alpha: 1 } });
+        this.addFire(rr.x + h.x, rr.y + h.y + 3, { delay: 0.4 + random() * 0.6, life: randRange(lo, hi), scale: Math.min(0.8, 0.38 + h.r / 54), layer: "fg5", roof: set.roof ?? { alpha: 1 } });
       });
     }
     this.damage.set(ev.id, set);
