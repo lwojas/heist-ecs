@@ -9,6 +9,7 @@ import { runConfig } from "./data/heist/RunConfig.js";
 import { seedRandom } from "./system/utils/heist/rng.js";
 import { buildNav, renderCity, spawnCity } from "./system/utils/heist/cityBuilder.js";
 import { spawnPoliceBaseline } from "./system/utils/heist/policeBaseline.js";
+import { lampLayer, registerLampTextures, spawnLamps } from "./system/utils/heist/streetArt.js";
 import { generateTextures } from "./system/utils/heist/textures.js";
 import { spriteLayers } from "./system/utils/spriteLayers.js";
 import { InformationSystem } from "./system/heist/InformationSystem.js";
@@ -71,6 +72,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     game.cache.addImage("city", "", renderCity(cityLayout, establishmentTemplates));
     const bg = game.add.sprite(0, 0, "city");
     spriteLayers.bg0.add(bg);
+    registerLampTextures();
+    spawnLamps(cityLayout, spriteLayers[lampLayer]);
   }
 
   const player = spawnCity(cityLayout, establishmentTemplates);
