@@ -7,6 +7,7 @@ const { createHeistWorld } = await import("../scripts/heist-world.js");
 const { setGoal } = await import("../scripts/system/utils/heist/pathing.js");
 const { HeistEvents } = await import("../scripts/data/heist/HeistEvents.js");
 const { allReports } = await import("../scripts/system/utils/heist/reports.js");
+const { closeIncident } = await import("../scripts/system/utils/heist/incidents.js");
 const { ServiceLocator } = await import("../scripts/services/ServiceLocator.js");
 const { applyDamage } = await import("../scripts/system/utils/heist/combat.js");
 const { interactionActions, interactionGuards } = await import("../scripts/system/utils/heist/interactions.js");
@@ -649,6 +650,22 @@ test("a hunting team fans out and sweeps instead of hovering, then stands down w
   officers.forEach((o) => assert.equal(o.getComponent("PoliceTaskComponent").mode === "hunt", false));
   run(world, 60);
   officers.forEach((o) => assert.ok(["stand_down", "patrol"].includes(o.getComponent("PoliceTaskComponent").mode), "back to their cars or their beat, not lingering at the scene"));
+});
+
+test("a downed officer on a closed incident is not reported again when another officer finds the body", () => {
+  const { world, officers } = squadOnScene();
+  const [victim, partner] = officers;
+  const report = reportOf(world, partner);
+  applyDamage(victim, world.player, "head", 100);
+  run(world, 0.5);
+  assert.ok(report.downedOfficerIds.includes(victim.id), "the incident knows about the officer");
+  closeIncident(report, world.clock.now, "test", { silent: true });
+  const before = allReports().length;
+  const at = victim.getComponent("Position");
+  // the partner comes across the body
+  partner.getComponent("KnowledgeComponent").facts.push({ id: "f_found", type: "officer_down", how: "saw", x: at.x, y: at.y, t: world.clock.now, perpId: null, tags: [], weaponId: null, subjectId: victim.id, severity: 0.95, reported: false });
+  run(world, 2);
+  assert.equal(allReports().length, before, "no new incident for the same officer");
 });
 
 test("officers standing on the same spot are pushed apart", () => {

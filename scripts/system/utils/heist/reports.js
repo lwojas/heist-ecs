@@ -70,10 +70,27 @@ function isNovel(report, facts, sightings) {
   );
 }
 
+// The closed incident that already dealt with every casualty these facts are about, if there is one.
+// Only a call made up entirely of such facts is dropped; anything else (a shot, a sighting) is new.
+function handledCasualties(facts) {
+  if (!facts.every((f) => (f.type === "body" || f.type === "officer_down") && f.subjectId)) return null;
+  const closed = allReports()
+    .filter((e) => e.getComponent("CrimeReportComponent").status === "closed")
+    .map((e) => ({ e, r: e.getComponent("CrimeReportComponent") }));
+  const knows = ({ r }, id) => r.downedOfficerIds.includes(id) || r.knownBodies.some((b) => b.id === id) || r.knownOfficersDown.some((b) => b.id === id);
+  const owners = facts.map((f) => closed.find((c) => knows(c, f.subjectId)));
+  return owners.every(Boolean) ? owners[0].e : null;
+}
+
 // Turns what an NPC (or a sensor) knows into a police report. Reports are the
 // only way crime information reaches the police: location, what the caller
 // could actually see, and the best guess at where the suspect went.
-export function fileReport({ source, facts, establishmentId = null, location = null, reporterName = "CALLER" }) {
+export function fileReport({ source, facts: allFacts, establishmentId = null, location = null, reporterName = "CALLER" }) {
+  // A casualty police already have on a closed incident is not news: finding the same body again
+  // must not open a second incident for it
+  const handled = handledCasualties(allFacts);
+  if (handled) return handled;
+  const facts = allFacts;
   const radio = source === "radio"; // police talking to police: no corroboration or heat
   const worst = facts.reduce((a, b) => (b.severity > a.severity ? b : a), facts[0]);
   const t = now();
