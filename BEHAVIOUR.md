@@ -177,6 +177,8 @@ Being a suspect also raises the wanted level to at least 1. `clear` is the only 
 | `question` | Either interview a witness or review CCTV, then return to `search` |
 | `stand_down` | Return to the car; the car drives off |
 
+**Case files.** Cameras record anyone who is armed, wanted or has just offended, along with whose face it was. A review files a `CaseFileComponent` for each person on the footage. It outlives the incident (the incident's description is forgotten when it closes; the case file is not) and lapses `caseFile.expireSeconds` after the footage was last added to. Police do not go looking for someone on file: only an officer or car crew that *sees* them recognises them, after `caseFile.photoSeconds`, whatever they are wearing, and a manhunt for the filmed crime opens. The file is then spent: only new footage files another. The HUD shows `ON FILE` while a case file exists and nobody is hunting. Destroying a camera destroys its footage.
+
 A CCTV review is only started when a working camera at that establishment actually recorded something. Witnesses can be fleeing, and an officer calls them to a halt from 220px (see `answer` above). A witness who can't be reached is dropped after 12s. An armed or fighting non-staff NPC is flagged as a suspect: a `suspect` lead is added and urgency rises.
 
 ### Pursue

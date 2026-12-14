@@ -157,6 +157,10 @@ export const heistDefaults = {
     PoliceStationComponent: {},
   },
 
+  case_file: {
+    CaseFileComponent: {},
+  },
+
   police_command: {
     PoliceCommandComponent: {},
   },

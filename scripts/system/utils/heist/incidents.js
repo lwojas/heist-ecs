@@ -63,7 +63,7 @@ const tagsInCommon = (a, b) => a.filter((tag) => b.includes(tag)).length;
 // which incident that belongs to. It works on any actor: what matters is whether they are armed,
 // in the vehicle police were told about, match the description, or are where a known suspect was last seen.
 // Standing near a crime scene is not a reason.
-export function recognitionRate(reports, actor, t) {
+export function recognitionRate(reports, actor, t, caseFiles = []) {
   const r = cfg.recognition;
   const appearance = actor.getComponent("AppearanceComponent");
   const at = actor.getComponent("Position");
@@ -71,13 +71,16 @@ export function recognitionRate(reports, actor, t) {
   const body = actor.getComponent("BodyComponent");
   const raised = !!holder?.raised && !!holder.weaponId;
   const recentlyShot = !!body && !!holder && t - body.lastCombatAt < 4 && holder.raisedUntil > t - 4;
-  let best = { rate: 0, report: null };
-  const consider = (seconds, report) => {
-    if (1 / seconds > best.rate) best = { rate: 1 / seconds, report };
+  let best = { rate: 0, report: null, caseFile: null };
+  const consider = (seconds, report, caseFile = null) => {
+    if (1 / seconds > best.rate) best = { rate: 1 / seconds, report, caseFile };
   };
   const open = reports.filter((x) => x.status === "open");
   const newest = open.reduce((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), null);
   if (raised || recentlyShot) consider(r.armedSeconds, open.find((x) => x.suspectId === actor.id) ?? newest);
+  // A photo on file recognises the person themselves, whatever they are wearing or driving now
+  const filed = caseFiles.find((c) => c.suspectId === actor.id);
+  if (filed) consider(cfg.caseFile.photoSeconds, null, filed);
   for (const rep of open) {
     if (appearance?.vehicleId && (rep.vehicleId === appearance.vehicleId || rep.track?.vehicleId === appearance.vehicleId)) consider(r.vehicleSeconds, rep);
     const common = tagsInCommon(rep.suspectTags, appearance?.tags ?? []);

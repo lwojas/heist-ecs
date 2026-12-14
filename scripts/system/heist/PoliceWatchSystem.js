@@ -5,6 +5,7 @@ import { policeConfig } from "../../data/heist/Police.js";
 import { now, isAlive, nav, log, entityManager } from "../utils/heist/world.js";
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { openReports, fileReport, addLead } from "../utils/heist/reports.js";
+import { activeCaseFiles } from "../utils/heist/caseFiles.js";
 import { trackSuspect, recognitionRate, closeIncident, lastLeadAt } from "../utils/heist/incidents.js";
 import { carCanSee } from "../utils/heist/fleet.js";
 import { dist, clamp } from "../utils/heist/geometry.js";
@@ -70,7 +71,7 @@ export class PoliceWatchSystem extends System {
 
   // Actors worth watching: anyone who has offended, anyone police are after, anyone armed in the open
   actorsOfInterest(reports) {
-    const wanted = new Set(reports.map((r) => r.suspectId).filter((id) => id !== null));
+    const wanted = new Set([...reports.map((r) => r.suspectId), ...activeCaseFiles().map((c) => c.suspectId)].filter((id) => id !== null));
     return entityManager().world.filter((e) => {
       const actor = e.getComponent("ActorComponent");
       if (!actor || actor.faction === "police" || !isAlive(e)) return false;
@@ -116,7 +117,7 @@ export class PoliceWatchSystem extends System {
       unit.engagedUntil = t + cfg.engage.seconds;
       return;
     }
-    const { rate, report } = recognitionRate(reports, actor, t);
+    const { rate, report, caseFile } = recognitionRate(reports, actor, t, activeCaseFiles(t));
     if (rate <= 0) {
       unit.ident = Math.max(0, (unit.ident ?? 0) - 0.12 * SCAN_SECONDS);
       return;
@@ -131,7 +132,7 @@ export class PoliceWatchSystem extends System {
     if (unit.ident >= 1) {
       unit.ident = 0;
       const holder = actor.getComponent("WeaponHolderComponent");
-      this.identify(actor, { report, at: p, by: observer.name, dangerous: !!holder?.raised && !!holder.weaponId });
+      this.identify(actor, { report, caseFile, at: p, by: observer.name, dangerous: (!!holder?.raised && !!holder.weaponId) || !!caseFile?.dangerous });
     }
   }
 
@@ -226,7 +227,7 @@ export class PoliceWatchSystem extends System {
 
   // Police now know who did it. Opens or confirms the suspect's incident, records what they look
   // like and where they are, and folds in other incidents that evidently belong to them.
-  identify(actor, { report = null, at, by = "An officer", dangerous = false }) {
+  identify(actor, { report = null, caseFile = null, at, by = "An officer", dangerous = false }) {
     const t = now();
     const appearance = actor.getComponent("AppearanceComponent");
     const open = openReports().map(comp);
@@ -234,6 +235,19 @@ export class PoliceWatchSystem extends System {
     let r = belongs(report) ? report : null;
     r ??= open.find((x) => x.suspectId === actor.id);
     r ??= open.filter((x) => x.suspectId === null && this.fits(x, actor, at, t)).sort((a, b) => dist(a.lastKnown?.x ?? 0, a.lastKnown?.y ?? 0, at.x, at.y) - dist(b.lastKnown?.x ?? 0, b.lastKnown?.y ?? 0, at.x, at.y))[0];
+    if (caseFile) caseFile.spent = true;
+    if (!r && caseFile) {
+      // Recognised from a photo on file: the manhunt is for the crime they were filmed committing
+      r = comp(
+        fileReport({
+          source: "radio",
+          facts: [{ type: caseFile.crimeType, how: "saw", x: at.x, y: at.y, t, perpId: actor.id, tags: [...caseFile.tags, ...(appearance?.tags ?? [])], weaponId: caseFile.weaponId, vehicleId: caseFile.vehicleId, severity: caseFile.severity }],
+          location: caseFile.location,
+          establishmentId: caseFile.establishmentId,
+          reporterName: by,
+        }),
+      );
+    }
     if (!r) {
       const last = actor.getComponent("OffenderComponent")?.offences.at(-1);
       r = comp(

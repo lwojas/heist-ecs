@@ -76,6 +76,11 @@ export const policeConfig = {
     offenceMemorySeconds: 600, // someone who offended this recently can be recognised, however cool their heat has gone
     range: 330, // sightings further than this count for less
   },
+  // Footage that names a face outlives the incident it came from. Police only act on it by seeing the person.
+  caseFile: {
+    photoSeconds: 2, // time to recognise someone on file, whatever they are wearing now
+    expireSeconds: 900, // a case file lapses this long after the footage was last added to
+  },
   // Incident lifecycle, measured from the last lead (sighting, report, evidence)
   incident: {
     freshSeconds: 25, // heavy concentration

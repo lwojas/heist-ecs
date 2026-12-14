@@ -6,6 +6,7 @@ import { now, isAlive, nav, log, entityManager, svc, trace } from "../utils/heis
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
 import { levelForHeat, allReports, addLead, pressurePoint } from "../utils/heist/reports.js";
+import { fileCase, caseFileFor } from "../utils/heist/caseFiles.js";
 import { predictPosition, forgetSuspect } from "../utils/heist/incidents.js";
 import { boardCar, carToReturnTo, isBoardable } from "../utils/heist/fleet.js";
 import { dist, angleTo, rectContains } from "../utils/heist/geometry.js";
@@ -439,6 +440,25 @@ export class PoliceSystem extends System {
     );
   }
 
+  // Everyone the footage shows committing the crime gets a case file, which outlives the incident
+  fileCases(report, clips) {
+    for (const actorId of new Set(clips.map((c) => c.actorId).filter(Boolean))) {
+      const actor = entityManager().getEntityById(actorId);
+      if (!actor) continue;
+      const mine = clips.filter((c) => c.actorId === actorId);
+      const first = !caseFileFor(actorId);
+      fileCase({
+        suspectId: actorId,
+        report,
+        tags: mine.flatMap((c) => c.tags),
+        weaponId: mine.find((c) => c.weaponId)?.weaponId ?? null,
+        vehicleId: mine.find((c) => c.vehicleId)?.vehicleId ?? null,
+        dangerous: mine.some((c) => c.weaponId),
+      });
+      if (first) log(actor.hasComponent("PlayerComponent") ? "CCTV: police now have your face on file" : "CCTV: a suspect is now on file", "police");
+    }
+  }
+
   reviewCCTV(report, t) {
     const est = entityManager().getEntityById(report.establishmentId);
     if (!est) return;
@@ -447,6 +467,7 @@ export class PoliceSystem extends System {
       const cam = entityManager().getEntityById(id)?.getComponent("CCTVComponent");
       if (!cam || cam.destroyed || !cam.recorded.length) continue;
       used = true;
+      this.fileCases(report, cam.recorded);
       for (const rec of cam.recorded) {
         for (const tag of rec.tags) if (!report.suspectTags.includes(tag)) report.suspectTags.push(tag);
         report.weaponId = report.weaponId ?? rec.weaponId;

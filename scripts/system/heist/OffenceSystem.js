@@ -4,6 +4,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { offenceHeat, wantedLevels, wantedConfig } from "../../data/heist/Wanted.js";
 import { now, entityManager, log } from "../utils/heist/world.js";
 import { levelForHeat, openReports } from "../utils/heist/reports.js";
+import { caseFileFor } from "../utils/heist/caseFiles.js";
 
 const MAX_OFFENCES = 20;
 
@@ -59,7 +60,7 @@ export class OffenceSystem extends System {
   project(e, off, view, reports, t) {
     const mine = reports.filter((r) => r.suspectId === e.id);
     const postures = mine.map((r) => r.posture);
-    const standing = postures.includes("pursue") ? "pursued" : postures.includes("hunt") ? "hunted" : mine.length ? "identified" : off.heat > 0 ? "searched" : "clear";
+    const standing = postures.includes("pursue") ? "pursued" : postures.includes("hunt") ? "hunted" : mine.length ? "identified" : off.heat > 0 ? "searched" : caseFileFor(e.id, t) ? "onfile" : "clear";
     const level = Math.max(levelForHeat(off.heat), mine.length ? 1 : 0);
     if (level > view.level) log(`WANTED LEVEL ${level}`, "alert");
     if (view.level > 0 && level === 0) log("You lost them. Wanted level cleared.", "good");

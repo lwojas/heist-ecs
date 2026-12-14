@@ -24,6 +24,7 @@ const COLORS = {
 // What the police are doing about the player (WantedComponent.standing); "clear" is the only safe one
 const STANDING = {
   clear: { text: "UNNOTICED", color: "#9aa5b1" },
+  onfile: { text: "ON FILE", color: "#f2a33a" },
   searched: { text: "UNIDENTIFIED", color: "#f2a33a" },
   identified: { text: "IDENTIFIED", color: "#ff6b6b" },
   hunted: { text: "HUNTED", color: "#ff6b6b" },
@@ -148,7 +149,7 @@ export class HudSystem extends System {
     const level = wanted.level;
     const stars = `${"■".repeat(level)}${"□".repeat(4 - level)}`;
     const standing = STANDING[wanted.standing] ?? STANDING.clear;
-    this.status.setText(wanted.standing === "clear" ? standing.text : `${standing.text}  ·  ${stars}`);
+    this.status.setText(wanted.standing === "clear" || wanted.standing === "onfile" ? standing.text : `${standing.text}  ·  ${stars}`);
     this.status.addColor(standing.color, 0);
     if (wanted.arrestMeter > 0) {
       g.beginFill(0x4aa3ff, 0.9);
