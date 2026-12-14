@@ -38,6 +38,7 @@ import { PrecisionSystem } from "./system/heist/PrecisionSystem.js";
 import { LabelSystem } from "./system/heist/LabelSystem.js";
 import { FxSystem } from "./system/heist/FxSystem.js";
 import { BlastFxSystem } from "./system/heist/BlastFxSystem.js";
+import { CCTVFxSystem } from "./system/heist/CCTVFxSystem.js";
 import { CollarLightSystem } from "./system/heist/CollarLightSystem.js";
 import { MissionSystem } from "./system/heist/MissionSystem.js";
 import { NarrativeSystem } from "./system/heist/NarrativeSystem.js";
@@ -113,6 +114,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.label = new LabelSystem();
     systems.fx = new FxSystem();
     systems.blastFx = new BlastFxSystem();
+    systems.cctvFx = new CCTVFxSystem();
     systems.collar = new CollarLightSystem();
     systems.hud = new HudSystem();
     systems.narrativeView = new NarrativeView(systems.narrative);
@@ -170,6 +172,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     s.label?.update();
     s.fx?.update(dt);
     s.blastFx?.update(dt);
+    s.cctvFx?.update(dt);
     s.collar?.update(realDt);
     s.hud?.update();
     s.narrativeView?.update();

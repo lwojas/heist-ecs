@@ -23,12 +23,17 @@ export class CCTVSystem extends System {
       const cctv = cam.getComponent("CCTVComponent");
       const health = cam.getComponent("HealthComponent");
       if (health && health.health <= 0) cctv.destroyed = true;
+      cctv.seesPlayer = false;
       if (cctv.destroyed) continue;
       const cp = cam.getComponent("Position");
       const d = dist(cp.x, cp.y, pp.x, pp.y);
       if (d > cctv.range) continue;
       if (Math.abs(angleDiff(cctv.angle, angleTo(cp.x, cp.y, pp.x, pp.y))) > cctv.fov / 2) continue;
-      if (!nav().lineClear(cp.x, cp.y, pp.x, pp.y)) continue;
+      // The lens is mounted on the wall face, inside the solid strip along the north wall: look out from the floor in front of it
+      let oy = cp.y;
+      while (nav().isBlockedAt(cp.x, oy) && oy < cp.y + 40) oy += 10;
+      if (!nav().lineClear(cp.x, oy, pp.x, pp.y)) continue;
+      cctv.seesPlayer = true;
       const appearance = player.getComponent("AppearanceComponent");
       cctv.recorded.push({
         t: now(),

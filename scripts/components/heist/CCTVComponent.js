@@ -6,6 +6,7 @@ export class CCTVComponent {
     this.range = data.range ?? 380;
     this.fov = data.fov ?? 1.9;
     this.destroyed = false;
+    this.seesPlayer = false; // the player is in view right now (drives the green LED)
     this.recorded = []; // { t, tags, weaponId, vehicleId, x, y }
   }
 }

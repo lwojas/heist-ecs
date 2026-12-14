@@ -19,7 +19,8 @@ function resize(tpl, w, h = tpl.h) {
   }
   for (const list of [out.loot, out.alarms, out.cctv, out.npcs, out.searchables]) {
     for (const o of list ?? []) {
-      o.at.x = clampX(o.at.x);
+      // a camera pulled back to the wall line would sit inside the side wall, where it can see nothing
+      o.at.x = clampX(o.at.x, list === out.cctv ? WALL : 0);
       o.at.y = clampY(o.at.y);
       for (const r of o.route ?? []) {
         r.x = clampX(r.x);

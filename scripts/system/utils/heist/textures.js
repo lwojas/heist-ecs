@@ -5,6 +5,7 @@ import { canvas, register, registerLight } from "./paint.js";
 import { registerCharacters } from "./characterArt.js";
 import { registerVehicles } from "./vehicleArt.js";
 import { registerBlastArt } from "./blastArt.js";
+import { registerCctvArt } from "./cctvArt.js";
 import { drawLocker, drawWeaponCrate, drawPickup } from "./propArt.js";
 import { paintRoof, paintPitchedRoof, PITCH_RISE } from "./roofArt.js";
 
@@ -77,13 +78,7 @@ export function generateTextures(gameWidth = 1280, gameHeight = 720) {
 
   register("pickup", drawPickup());
 
-  c = canvas(12, 12);
-  ctx = c.getContext("2d");
-  ctx.fillStyle = "#15181d";
-  ctx.fillRect(0, 2, 12, 8);
-  ctx.fillStyle = "#e84a4a";
-  ctx.fillRect(8, 4, 3, 4);
-  register("cctv", c);
+  registerCctvArt();
 
   register("roof", drawRoofTexture(64, 64));
 }

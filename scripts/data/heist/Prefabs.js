@@ -142,7 +142,7 @@ export const heistDefaults = {
 
   cctv: {
     Position: { x: 0, y: 0 },
-    SpriteComponent: { spriteKey: "cctv", layer: "fg4" },
+    SpriteComponent: { spriteKey: "cctv_r", layer: "fg4" },
     CCTVComponent: {},
     HealthComponent: { health: 15 },
     HittableComponent: { radius: 9, kind: "cctv" },

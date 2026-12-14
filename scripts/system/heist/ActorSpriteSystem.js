@@ -3,6 +3,7 @@ import { isAlive, clock } from "../utils/heist/world.js";
 import { pawnKey } from "../utils/heist/characterArt.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { cctvKey } from "../utils/heist/cctvArt.js";
 import { meleePose } from "../utils/heist/meleePose.js";
 import { walk } from "../../data/heist/VisualStyle.js";
 
@@ -30,6 +31,11 @@ export class ActorSpriteSystem extends System {
       sprite.x = pos.x;
       sprite.y = pos.y;
 
+      const cctv = entity.getComponent("CCTVComponent");
+      if (cctv) {
+        this.setTexture(sprite, cctvKey(cctv.angle, cctv.destroyed));
+        continue;
+      }
       const vehicle = entity.getComponent("VehicleComponent");
       const move = entity.getComponent("MoveComponent");
       if (vehicle) {
