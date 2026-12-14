@@ -32,6 +32,7 @@ import { VehicleSystem } from "./system/heist/VehicleSystem.js";
 import { InteractionSystem } from "./system/heist/InteractionSystem.js";
 import { RoofSystem } from "./system/heist/RoofSystem.js";
 import { RunSystem } from "./system/heist/RunSystem.js";
+import { ArrestSystem } from "./system/heist/ArrestSystem.js";
 import { ActorSpriteSystem } from "./system/heist/ActorSpriteSystem.js";
 import { HeistInputSystem } from "./system/heist/HeistInputSystem.js";
 import { PrecisionSystem } from "./system/heist/PrecisionSystem.js";
@@ -101,6 +102,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     roof: new RoofSystem(),
     aftermath: new AftermathSystem(),
     run: new RunSystem(),
+    arrest: new ArrestSystem(),
     actorSprite: new ActorSpriteSystem(),
     mission: new MissionSystem(missions),
     narrative: new NarrativeSystem(),
@@ -155,6 +157,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.offence.update(dt);
       s.watch.update(dt);
       s.police.update(dt);
+      s.arrest.update(dt);
       s.director.update(dt);
       s.mount.update();
       s.pathFollow.update();

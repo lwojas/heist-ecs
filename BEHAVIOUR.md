@@ -168,6 +168,10 @@ The status line is a projection of what police are doing about the controlled en
 
 Being a suspect also raises the wanted level to at least 1. `clear` is the only state in which the player is safe, so anything that leaves a suspect on an open incident keeps the HUD honest by itself.
 
+### Arrest
+
+Anyone police have identified can be arrested, not only the player. An officer in `pursue` mode within 34px of the suspect fills their arrest meter (0.5/s per officer, up to 3); it decays at 0.6/s when nobody is holding them. At 1 the suspect is in custody (`ArrestSystem`): they stop where they are with their hands up (`custody`), their heat is cleared and every incident naming them closes, so the team stands down. The player's arrest still ends the run (`RunSystem`). Officers who are allowed to shoot (a dangerous suspect) shoot instead.
+
 ### Scene-phase sub-modes
 
 | Mode | What the officer does |

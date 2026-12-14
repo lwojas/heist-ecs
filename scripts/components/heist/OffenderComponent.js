@@ -10,5 +10,7 @@ export class OffenderComponent {
     this.offences = []; // recent: { type, severity, t, x, y, victimId }
     this.lastOffenceAt = -999;
     this.lastSeenByPoliceAt = -999;
+    this.arrestMeter = 0; // fills while an officer holds them (see ArrestSystem; the player's lives on WantedComponent)
+    this.arrestedAt = null; // in custody since
   }
 }

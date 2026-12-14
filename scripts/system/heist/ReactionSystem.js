@@ -164,6 +164,9 @@ export class ReactionSystem extends System {
     // Addressed by an officer: stop and answer, unless aimed at or up to something themselves
     if (t < mind.heldUntil && !aimed && !isDodgy(npc)) choice = "answer";
 
+    // In custody: nothing else matters
+    if (npc.getComponent("OffenderComponent")?.arrestedAt != null) choice = "custody";
+
     mind.reaction = choice;
     const next = choice === "carryOn" ? "idle" : choice;
     if (next !== mind.state) this.enter(npc, next, t);

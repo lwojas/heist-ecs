@@ -20,6 +20,7 @@ const LABELS = {
   fight: "ENGAGING",
   investigate: "INVESTIGATING",
   answer: "TALKING TO POLICE",
+  custody: "ARRESTED",
   gawk: "WATCHING",
 };
 
@@ -81,6 +82,12 @@ export class BehaviourSystem extends System {
           break;
         case "gawk":
           this.gawk(npc, t);
+          break;
+        case "custody":
+          stopMoving(npc);
+          if (holder) holder.raised = false;
+          mind.handsUp = true;
+          this.faceHeldBy(npc, mind);
           break;
         case "answer":
           stopMoving(npc);

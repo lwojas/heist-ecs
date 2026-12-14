@@ -74,7 +74,7 @@ export class PoliceWatchSystem extends System {
     const wanted = new Set([...reports.map((r) => r.suspectId), ...activeCaseFiles().map((c) => c.suspectId)].filter((id) => id !== null));
     return entityManager().world.filter((e) => {
       const actor = e.getComponent("ActorComponent");
-      if (!actor || actor.faction === "police" || !isAlive(e)) return false;
+      if (!actor || actor.faction === "police" || !isAlive(e) || e.getComponent("OffenderComponent")?.arrestedAt != null) return false;
       const off = e.getComponent("OffenderComponent");
       // Heat fades in seconds, but a report and a description do not: anyone who offended recently can be recognised
       return wanted.has(e.id) || (!!off && now() - off.lastOffenceAt < cfg.recognition.offenceMemorySeconds) || isDodgy(e);
