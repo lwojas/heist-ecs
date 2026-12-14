@@ -3,7 +3,7 @@ import { canvas, register, ellipse, inkedEllipse, inked, limb, volume, shade, al
 
 // People, painted top-down facing +x on a 40x40 canvas (centre 20,20):
 // ground shadow, legs, shoulders, arms, head, then cap and weapon. Frames:
-//   pose  base | gun (pistol levelled, both hands) | up (hands raised) | knifeready (the normal walk with a blade in the right hand)
+//   pose  base | gun (pistol levelled, both hands) | startled (forearms up before the face: lost their sight) | up (hands raised) | knifeready (the normal walk with a blade in the right hand)
 //         and the melee frames, each a stage of a swing (see MELEE_POSES, picked by meleePose.js):
 //         jabwind / jab (guard, then the lead fist out), stabwind / stab (knife hand drawn back, then
 //         thrust), slashwind / slash (blade out wide, then swept across the front)
@@ -158,6 +158,12 @@ function drawArms(ctx, col, pose, step) {
     limb(ctx, 18, 29.2, 24.5, 35.2, 3.9, col.body);
     hand(26, 3.8, 2.7);
     hand(26, 36.2, 2.7);
+  } else if (pose === "startled") {
+    // both forearms thrown up in front of the face
+    limb(ctx, 18, 10.8, 25.5, 15.2, 3.9, col.body);
+    limb(ctx, 18, 29.2, 25.5, 24.8, 3.9, col.body);
+    hand(26.6, 15.8, 2.4);
+    hand(26.6, 24.2, 2.4);
   } else if (pose === "gun") {
     limb(ctx, 18, 11.4, 26.4, 18.8, 3.9, col.body);
     limb(ctx, 18, 28.6, 27.6, 21.4, 3.9, col.body);
@@ -238,7 +244,7 @@ export function registerCharacters() {
     for (const pose of ["base", "gun", "up", "knifeready"]) {
       for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
     }
-    for (const pose of MELEE_POSES) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
+    for (const pose of [...MELEE_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
     register(`pawn_${role}_dead`, drawDead(role));
   }
 }

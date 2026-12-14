@@ -28,7 +28,7 @@ export class HeistDebugSystem extends System {
       const f = e.getComponent("MoveComponent").facing;
       const police = e.getComponent("ActorComponent").faction === "police";
       g.lineStyle(1, police ? 0x4aa3ff : 0xf2a33a, 0.35);
-      const r = Math.min(sight.range, 200);
+      const r = Math.min(sight.range * sight.multiplier, 200);
       g.moveTo(pos.x, pos.y);
       g.lineTo(pos.x + Math.cos(f - sight.fov / 2) * r, pos.y + Math.sin(f - sight.fov / 2) * r);
       g.moveTo(pos.x, pos.y);

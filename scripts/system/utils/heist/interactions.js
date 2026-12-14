@@ -14,6 +14,7 @@ export const interactionActions = {
   search,
   pickup,
   open_crate: openCrate,
+  toggle_power: togglePower,
   enter_vehicle: (player, target) => svc("VehicleSystem").enter(player, target),
 };
 
@@ -115,6 +116,15 @@ function openCrate(player, target) {
   applyItem(player, { kind: "weapon", weaponId: crate.weaponId, ammo: crate.ammo });
   const sprite = target.getComponent("SpriteComponent")?.sprite;
   if (sprite) sprite.alpha = 0.45;
+}
+
+// A breaker: flips a whole power group (data.groupId) on or off, e.g. a shop's lights
+function togglePower(player, target) {
+  const lights = svc("Illumination");
+  const { groupId } = target.getComponent("InteractableComponent").data;
+  const on = !lights.groupOn(groupId);
+  lights.setGroupPower(groupId, on);
+  log(on ? "Power restored" : "Power cut", "info");
 }
 
 function pickup(player, target) {

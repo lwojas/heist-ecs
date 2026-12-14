@@ -9,8 +9,9 @@ import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
 import { PITCH_RISE } from "./roofArt.js";
 import { litBox, castShadow, seeded, dimRect } from "./paint.js";
-import { drawFacade, drawBackWall, drawBackWallLight, drawRoofSign } from "./facadeArt.js";
-import { drawLamp, lampPool } from "./streetArt.js";
+import { drawFacade, drawBackWall, drawRoofSign } from "./facadeArt.js";
+import { drawLamp, lampPool, lampHead } from "./streetArt.js";
+import { lighting } from "../../../data/heist/Lighting.js";
 import { drawProp, drawSearchable } from "./propArt.js";
 import { drawYard } from "./yardArt.js";
 import { drawGround, drawGutters, drawLot, spans, UNIT } from "./groundArt.js";
@@ -228,21 +229,7 @@ function drawEstablishment(ctx, inst, tpl) {
   // Everything above is lit only by ambient light: dim it, then add the lights
   dimRect(ctx, x - 1, y - 1, tpl.w + 2, tpl.h + 2);
   if (tpl.extras?.length) dimRect(ctx, x - FORECOURT.side, y + tpl.h + face, tpl.w + FORECOURT.side * 2, FORECOURT.depth - face);
-  drawBackWallLight(ctx, { x: fx, y: fy, w: fw }, look.light);
-  // interior lighting pool
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  radial(ctx, x + tpl.w / 2, y + tpl.h / 2, Math.max(tpl.w, tpl.h) * 0.62, look.light, 0.2);
-  ctx.restore();
-  // outside light spill at the doors
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const { exit } of doorRects(inst, tpl)) {
-    radial(ctx, exit.x - exit.nx * 36, exit.y - exit.ny * 36, 70, look.light, 0.16);
-  }
-  // and through the shop window onto the pavement
-  if (tpl.facade?.style === "shop") radial(ctx, x + tpl.w / 2, y + tpl.h + face + 14, tpl.w * 0.42, look.light, 0.1);
-  ctx.restore();
+  // Its lights (interior pool, strip lights, door and window spill) are not baked: see lightsOf
 }
 
 const CURB = "#3a4048";
@@ -372,6 +359,95 @@ function drawRoads(ctx, layout) {
   }
 }
 
+// Every light in the city as data: gameplay numbers plus the visual glows (`pools`) that are drawn
+// as sprites rather than baked, so a light can be switched off. Pure, so tests can call it.
+// Each establishment's lights join a power group named after it; streetlights join "street".
+export function lightsOf(layout, templates) {
+  const out = [];
+  const L = lighting;
+  const pool = (x, y, radius, alpha, color, profile = "soft") => ({ x, y, radius, alpha, color, profile });
+  layout.lamps.forEach((l, i) => {
+    const at = lampPool(layout, l);
+    const head = lampHead(layout, l);
+    out.push({
+      id: `lamp_${i}`,
+      kind: "streetlamp",
+      post: l,
+      x: at.x,
+      y: at.y,
+      radius: L.streetlamp.radius,
+      intensity: L.streetlamp.intensity,
+      falloff: L.streetlamp.falloff,
+      color: L.streetlamp.pool.color,
+      groups: [L.groups.street],
+      destructible: true,
+      pools: [
+        pool(at.x, at.y, L.streetlamp.pool.radius, L.streetlamp.pool.alpha, L.streetlamp.pool.color),
+        pool(head.x, head.y, L.streetlamp.head.radius, L.streetlamp.head.alpha, L.streetlamp.head.color, "linear"),
+      ],
+    });
+  });
+  for (const inst of layout.establishments) {
+    const tpl = templates[inst.template];
+    const { x, y } = inst;
+    const look = floorStyles[tpl.palette] ?? floorStyles.shop;
+    const face = style.facade.height;
+    const groups = [inst.id];
+    // the room: one pool in the middle plus strip lights along the back wall
+    const radius = Math.max(tpl.w, tpl.h) * L.interior.pool.scale;
+    const fx = x + WALL;
+    const fw = tpl.w - WALL * 2;
+    const strips = Math.max(1, Math.floor(fw / L.interior.strip.spacing));
+    const room = [pool(x + tpl.w / 2, y + tpl.h / 2, radius, L.interior.pool.alpha, look.light)];
+    for (let i = 0; i < strips; i++) room.push(pool(fx + (fw / strips) * (i + 0.5), y + WALL + face + 6, L.interior.strip.radius, L.interior.strip.alpha, look.light, "linear"));
+    out.push({
+      id: `${inst.id}_interior`,
+      kind: "interior",
+      x: x + tpl.w / 2,
+      y: y + tpl.h / 2,
+      radius: radius * L.interior.reach,
+      intensity: L.interior.intensity,
+      falloff: L.interior.falloff,
+      color: look.light,
+      groups,
+      pools: room,
+    });
+    doorRects(inst, tpl).forEach(({ exit }, i) => {
+      const dx = exit.x - exit.nx * L.doorSpill.pool.offset;
+      const dy = exit.y - exit.ny * L.doorSpill.pool.offset;
+      out.push({
+        id: `${inst.id}_door_${i}`,
+        kind: "doorSpill",
+        x: dx,
+        y: dy,
+        radius: L.doorSpill.radius,
+        intensity: L.doorSpill.intensity,
+        falloff: L.doorSpill.falloff,
+        color: look.light,
+        groups,
+        pools: [pool(dx, dy, L.doorSpill.pool.radius, L.doorSpill.pool.alpha, look.light)],
+      });
+    });
+    if (tpl.facade?.style === "shop") {
+      const wx = x + tpl.w / 2;
+      const wy = y + tpl.h + face + L.windowSpill.pool.drop;
+      out.push({
+        id: `${inst.id}_window`,
+        kind: "windowSpill",
+        x: wx,
+        y: wy,
+        radius: L.windowSpill.radius,
+        intensity: L.windowSpill.intensity,
+        falloff: L.windowSpill.falloff,
+        color: look.light,
+        groups,
+        pools: [pool(wx, wy, tpl.w * L.windowSpill.pool.scale, L.windowSpill.pool.alpha, look.light)],
+      });
+    }
+  }
+  return out;
+}
+
 export function renderCity(layout, templates) {
   const c = document.createElement("canvas");
   c.width = layout.width;
@@ -383,15 +459,6 @@ export function renderCity(layout, templates) {
   for (const lot of layout.lots ?? []) drawLot(ctx, lot.x, lot.y, lot.w, lot.h);
 
   dimRect(ctx, 0, 0, c.width, c.height);
-  // streetlight pools baked under everything else
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const l of layout.lamps) {
-    const pool = lampPool(layout, l);
-    radial(ctx, pool.x, pool.y, 200, "255,170,80", 0.34);
-  }
-  ctx.restore();
-
   // South faces first, then roofs, so overlapping buildings stack correctly
   const material = ["slate", "brick", "concrete", "dark"];
   layout.solids.forEach((s, i) => {
@@ -581,6 +648,18 @@ export function spawnCity(layout, templates) {
   }
   for (const d of layout.deposits) {
     spawn("deposit", { Position: { x: d.x, y: d.y }, InteractableComponent: { action: "deposit", prompt: `DEPOSIT CASH · ${d.name}`, range: 54, holdTime: 0.9 } });
+  }
+  for (const l of lightsOf(layout, templates)) {
+    const { id, post, pools, destructible, ...light } = l;
+    spawn(
+      "light",
+      {
+        Position: { x: (post ?? l).x, y: (post ?? l).y },
+        LightSourceComponent: { ...light, destructible, pools },
+        ...(destructible ? { HittableComponent: { radius: lighting.streetlamp.hitRadius, kind: "light" } } : {}),
+      },
+      id,
+    );
   }
   spawnWeaponCrates(layout.deposits[0]);
   spawn("run_state", { RunStateComponent: {} }, "run");

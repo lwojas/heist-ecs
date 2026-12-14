@@ -1,19 +1,21 @@
-import { nav, now, isAlive, entityManager } from "./world.js";
+import { nav, now, isAlive, entityManager, svc } from "./world.js";
 import { dist, angleTo, angleDiff } from "./geometry.js";
 import { crimeSeverity } from "../../../data/heist/Crimes.js";
 import { random, pick } from "./rng.js";
 
-// Can this observer see a point? Range, field of view and walls all matter.
+// Can this observer see a point? Range (shortened by poor visibility), field of view and walls all matter.
 export function canSeePoint(observer, x, y, rangeOverride) {
   const sight = observer.getComponent("SightComponent");
   if (!sight || !sight.enabled || !isAlive(observer)) return false;
   const pos = observer.getComponent("Position");
   const d = dist(pos.x, pos.y, x, y);
-  if (d > (rangeOverride ?? sight.range)) return false;
-  if (d > 26) {
-    const facing = observer.getComponent("MoveComponent")?.facing ?? 0;
-    if (Math.abs(angleDiff(facing, angleTo(pos.x, pos.y, x, y))) > sight.fov / 2) return false;
-  }
+  const facing = observer.getComponent("MoveComponent")?.facing ?? 0;
+  const off = d > 26 ? Math.abs(angleDiff(facing, angleTo(pos.x, pos.y, x, y))) : 0;
+  let range = (rangeOverride ?? sight.range) * sight.multiplier;
+  if (sight.beamRange > range && off <= sight.beamHalf) range = sight.beamRange; // the torch's beam
+  if (d > range) return false;
+  if (off > sight.fov / 2) return false;
+  if (svc("VisibilityVolumes").opacityAlong(pos.x, pos.y, x, y) >= 1) return false; // smoke in the way
   return nav().lineClear(pos.x, pos.y, x, y);
 }
 

@@ -1,3 +1,5 @@
+import { lighting } from "./Lighting.js";
+
 // Entity types for the heist prototype. Same format as SharedData.js: each
 // type maps component class names to constructor data. Roles layer their own
 // numbers on top at spawn time (see Roles.js and the establishment spawner).
@@ -55,6 +57,18 @@ export const heistDefaults = {
     HealthComponent: { health: 40 },
     BodyComponent: {},
     SightComponent: { range: 420, fov: 2.2 },
+    FlashlightComponent: {},
+    LightSourceComponent: {
+      kind: "flashlight",
+      mobile: true,
+      enabled: false,
+      radius: lighting.flashlight.radius,
+      intensity: lighting.flashlight.intensity,
+      falloff: lighting.flashlight.falloff,
+      cone: lighting.flashlight.cone,
+      color: lighting.flashlight.color,
+      beam: lighting.flashlight.beam,
+    },
     HearingComponent: { sensitivity: 1.2 },
     KnowledgeComponent: {},
     WeaponHolderComponent: { weaponId: "pistol", mag: 7, reserve: 99 },
@@ -138,6 +152,16 @@ export const heistDefaults = {
   alarm: {
     Position: { x: 0, y: 0 },
     AlarmComponent: {},
+  },
+
+  smoke: {
+    Position: { x: 0, y: 0 },
+    VisibilityVolumeComponent: {},
+  },
+
+  light: {
+    Position: { x: 0, y: 0 },
+    LightSourceComponent: {},
   },
 
   cctv: {

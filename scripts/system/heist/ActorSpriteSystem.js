@@ -57,12 +57,14 @@ export class ActorSpriteSystem extends System {
         if (entity.hasComponent("BodyComponent") && sprite.parent !== spriteLayers.fg0) spriteLayers.fg0.add(sprite);
         continue;
       }
-      const melee = holder && !mind?.handsUp ? meleePose(holder) : null;
-      if (mind?.handsUp) pose = "up";
+      const sightless = (entity.getComponent("SightComponent")?.status ?? "normal") !== "normal";
+      const melee = holder && !mind?.handsUp && !sightless ? meleePose(holder) : null;
+      if (sightless) pose = "startled";
+      else if (mind?.handsUp) pose = "up";
       else if (melee) pose = melee;
       else if (holder?.raised && holder.weaponId && !weapons[holder.weaponId]?.melee) pose = "gun";
       // a swing is a held stance: it has no walking frames
-      const step = holder?.melee ? 0 : this.stepFor(sprite, move, dt);
+      const step = holder?.melee || sightless ? 0 : this.stepFor(sprite, move, dt);
       this.setTexture(sprite, pawnKey(comp.spriteKey, pose, step));
     }
   }

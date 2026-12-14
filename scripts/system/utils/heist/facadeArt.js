@@ -376,23 +376,4 @@ export function drawBackWall(ctx, rect, light, rnd, openings = []) {
   }
 }
 
-// The strip lights' pool on the floor. Called after the room is dimmed, so the
-// light keeps full strength against the darker ambient.
-export function drawBackWallLight(ctx, rect, light) {
-  const { x, y, w } = rect;
-  const h = style.facade.height;
-  const count = Math.max(1, Math.floor(w / 190));
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < count; i++) {
-    const cx = x + (w / count) * (i + 0.5);
-    const r = ctx.createRadialGradient(cx, y + h + 6, 2, cx, y + h + 6, 70);
-    r.addColorStop(0, `rgba(${light},0.14)`);
-    r.addColorStop(1, `rgba(${light},0)`);
-    ctx.fillStyle = r;
-    ctx.fillRect(cx - 70, y, 140, h + 80);
-  }
-  ctx.restore();
-}
-
 export { COOL, WARM };

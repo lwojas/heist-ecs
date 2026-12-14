@@ -59,7 +59,7 @@ export class ReactionSystem extends System {
     const playerAlive = isAlive(player);
 
     const d = dist(pos.x, pos.y, pp.x, pp.y);
-    const seesPlayer = playerAlive && (d < 40 || canSeePoint(npc, pp.x, pp.y));
+    const seesPlayer = playerAlive && ((d < 40 && !npc.getComponent("SightComponent")?.blind) || canSeePoint(npc, pp.x, pp.y));
     if (seesPlayer) mind.lostSightAt = t;
 
     const raised = playerAlive && pHolder.raised && !!pHolder.weaponId;

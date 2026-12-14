@@ -5,4 +5,5 @@ export const weaponCrates = [
   { weaponId: "smg", offset: { x: 0, y: 50 } },
   { weaponId: "shotgun", offset: { x: 40, y: 50 } },
   { weaponId: "remote_bomb", ammo: 3, offset: { x: 0, y: 78 } },
+  { weaponId: "smoke_bomb", ammo: 3, offset: { x: 40, y: 78 } },
 ];

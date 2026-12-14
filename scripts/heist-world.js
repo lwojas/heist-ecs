@@ -12,6 +12,13 @@ import { spawnPoliceBaseline } from "./system/utils/heist/policeBaseline.js";
 import { lampLayer, registerLampTextures, spawnLamps } from "./system/utils/heist/streetArt.js";
 import { generateTextures } from "./system/utils/heist/textures.js";
 import { spriteLayers } from "./system/utils/spriteLayers.js";
+import { LightingSystem } from "./system/heist/LightingSystem.js";
+import { LightFxSystem } from "./system/heist/LightFxSystem.js";
+import { VisibilityVolumeSystem } from "./system/heist/VisibilityVolumeSystem.js";
+import { SmokeFxSystem } from "./system/heist/SmokeFxSystem.js";
+import { FlashlightSystem } from "./system/heist/FlashlightSystem.js";
+import { BlindnessSystem } from "./system/heist/BlindnessSystem.js";
+import { VisionSystem } from "./system/heist/VisionSystem.js";
 import { InformationSystem } from "./system/heist/InformationSystem.js";
 import { CCTVSystem } from "./system/heist/CCTVSystem.js";
 import { ReactionSystem } from "./system/heist/ReactionSystem.js";
@@ -82,6 +89,10 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
   spawnPoliceBaseline();
 
   const systems = {
+    lighting: new LightingSystem(),
+    volumes: new VisibilityVolumeSystem(),
+    flashlight: new FlashlightSystem(),
+    vision: new VisionSystem(),
     information: new InformationSystem(),
     cctv: new CCTVSystem(),
     reaction: new ReactionSystem(),
@@ -92,6 +103,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     director: new PoliceDirectorSystem(),
     mount: new PoliceMountSystem(),
     pathFollow: new PathFollowSystem(),
+    blindness: new BlindnessSystem(),
     loadout: new LoadoutSystem(),
     melee: new MeleeSystem(),
     bomb: new BombSystem(),
@@ -114,6 +126,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.input = new HeistInputSystem();
     systems.precision = new PrecisionSystem();
     systems.label = new LabelSystem();
+    systems.lightFx = new LightFxSystem();
+    systems.smokeFx = new SmokeFxSystem();
     systems.fx = new FxSystem();
     systems.blastFx = new BlastFxSystem();
     systems.cctvFx = new CCTVFxSystem();
@@ -150,6 +164,10 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.input?.update();
       s.precision?.update(realDt);
       s.loadout.update();
+      s.lighting.update();
+      s.volumes.update(dt);
+      s.flashlight.update();
+      s.vision.update();
       s.information.update(dt);
       s.cctv.update(dt);
       s.reaction.update();
@@ -161,6 +179,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.director.update(dt);
       s.mount.update();
       s.pathFollow.update();
+      s.blindness.update();
       s.melee.update(dt);
       s.bomb.update();
       s.firearm.update(dt);
@@ -173,6 +192,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     }
     s.actorSprite.update();
     s.label?.update();
+    s.lightFx?.update(dt);
+    s.smokeFx?.update(dt);
     s.fx?.update(dt);
     s.blastFx?.update(dt);
     s.cctvFx?.update(dt);

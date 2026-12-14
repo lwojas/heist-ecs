@@ -178,24 +178,18 @@ export function lampPool(layout, l) {
   return { x: l.x + u.x * POOL_REACH, y: l.y + u.y * POOL_REACH };
 }
 
-// Baked into the city: the glow at the head and the foot of the post. The
-// upright part is a sprite (see spawnLamps).
+// Where the lamp's light actually is: at the drawn head. Its glow is a light sprite, not baked.
+export function lampHead(layout, l) {
+  const { dir } = side(layout, l);
+  return { x: l.x + dir * REACH, y: l.y - STEM + 4 };
+}
+
+// Baked into the city: the foot of the post. The upright part is a sprite (see spawnLamps).
 let foot = null;
 
 export function drawLamp(ctx, layout, l) {
   foot ??= dim(paintFoot());
   const { dir } = side(layout, l);
-  // glow at the drawn head, where the light actually is
-  const hx = l.x + dir * REACH;
-  const hy = l.y - STEM + 4;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, 24);
-  g.addColorStop(0, "rgba(255,190,100,0.5)");
-  g.addColorStop(1, "rgba(255,170,80,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(hx - 24, hy - 24, 48, 48);
-  ctx.restore();
   ctx.save();
   ctx.translate(l.x, l.y);
   ctx.scale(dir, 1);

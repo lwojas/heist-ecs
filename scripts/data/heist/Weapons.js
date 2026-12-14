@@ -50,6 +50,19 @@ export const weapons = {
     reload: 0,
   },
 
+  // Same plant-then-trigger flow as the remote bomb, but what it sets off is a cloud of smoke
+  // (data/heist/Visibility.js `volumes.smoke`). `payload` picks what triggering does; the default is a blast.
+  smoke_bomb: {
+    name: "SMOKE BOMB",
+    placed: true,
+    payload: "smoke",
+    magSize: 3,
+    cooldown: 0.5,
+    range: 0,
+    noise: 0,
+    reload: 0,
+  },
+
   fists: {
     name: "FISTS",
     melee: true,

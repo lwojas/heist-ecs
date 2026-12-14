@@ -115,7 +115,7 @@ export class HudSystem extends System {
     const def = weapons[holder.weaponId];
     const ready = def && !def.melee && !def.placed;
     // A planted bomb makes the bomb in hand the trigger: said quietly, with a dot that blinks like the bomb's light
-    const trigger = def?.placed && plantedBombs(hero.id).length > 0;
+    const trigger = def?.placed && plantedBombs(hero.id, holder.weaponId).length > 0;
     const head = ready
       ? `${def.name}${holder.silenced ? " (SUPPRESSED)" : ""}  ${holder.reload > 0 ? "RELOADING" : holder.mag} / ${holder.reserve}`
       : def?.placed
@@ -307,7 +307,7 @@ export class HudSystem extends System {
       const label = this.wheelText(i);
       const mr = (inner + outer) / 2;
       label.cameraOffset.setTo(cx + Math.cos(mid) * mr, cy + Math.sin(mid) * mr);
-      const armed = slot.placed && plantedBombs(entity.id).length > 0;
+      const armed = slot.placed && plantedBombs(entity.id, slot.weaponId).length > 0;
       const detail = slot.melee ? "" : slot.placed ? `\n${slot.mag + slot.reserve}` : `\n${slot.mag} / ${slot.reserve}`;
       label.setText(`${slot.name}${detail}${armed ? "\n● TRIGGER" : ""}`);
       label.clearColors();
