@@ -626,7 +626,7 @@ function startHunt(world, officers, target) {
   return report;
 }
 
-test("a hunting team fans out and sweeps instead of hovering, then returns to the scene phase", () => {
+test("a hunting team fans out and sweeps instead of hovering, then stands down when the hunt is lost", () => {
   const { world, officers } = squadOnScene();
   const target = { x: 860, y: 700 };
   teleportPlayer(world, 1500, 1500); // well out of sight: nobody makes contact
@@ -644,8 +644,11 @@ test("a hunting team fans out and sweeps instead of hovering, then returns to th
     assert.ok(Math.max(...seen[k].slice(-700)) > 100, `officer ${k} swept away from the target, not hovering on it`);
   });
   run(world, 25);
-  assert.equal(report.posture, "scene", "no contact: the hunt ends");
+  assert.equal(report.posture, "stand_down", "no contact: the hunt ends and the team goes back to its cars");
+  assert.equal(report.status, "closed");
   officers.forEach((o) => assert.equal(o.getComponent("PoliceTaskComponent").mode === "hunt", false));
+  run(world, 60);
+  officers.forEach((o) => assert.ok(["stand_down", "patrol"].includes(o.getComponent("PoliceTaskComponent").mode), "back to their cars or their beat, not lingering at the scene"));
 });
 
 test("officers standing on the same spot are pushed apart", () => {

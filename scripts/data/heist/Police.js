@@ -128,7 +128,8 @@ export const policeConfig = {
     radius: [70, 180], // each officer's own distance from the point they cover
   },
   hunt: {
-    huntSeconds: 32, // contact lost this long: the team falls back to a scene search
+    huntSeconds: 32, // contact lost this long: the manhunt is called off
+    loseAction: "stand_down", // "stand_down": the incident closes and everyone goes back to their cars; "scene": fall back to a scene search until it goes cold
     vehicleBonus: 25, // extra when the suspect was last seen driving away
     interceptDistance: 260, // how far ahead of the heading a unit tries to cut off
     coneHalfAngle: 1.0, // search cone around the heading, radians

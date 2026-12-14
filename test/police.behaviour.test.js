@@ -331,7 +331,7 @@ test("the HUD standing follows what police are doing, not just heat", () => {
   assert.equal(view.standing, "pursued");
 });
 
-test("once police give up on someone, returning to the search does not get them hunted again", () => {
+test("once police give up on someone, they stand down, and returning to the scene does not get them hunted again", () => {
   const world = boot();
   const view = world.player.getComponent("WantedComponent");
   spree(world, { vehicle: false });
@@ -339,8 +339,8 @@ test("once police give up on someone, returning to the search does not get them 
   assert.equal(view.standing, "pursued");
   at(world.player, 2300, 1500);
   run(world, 90);
-  const r = openReports().map(comp)[0];
-  assert.ok(r, "the scene is still open");
+  const r = world.entityManager.world.filter((e) => e.hasComponent("CrimeReportComponent")).map(comp)[0];
+  assert.equal(r.status, "closed", "the hunt was lost, so the incident is closed and police go back to their cars");
   assert.equal(view.standing, "clear");
   assert.equal(r.suspectTags.length, 0, "the old description is forgotten");
   assert.equal(r.track, null);
