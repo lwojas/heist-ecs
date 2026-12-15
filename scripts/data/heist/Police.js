@@ -2,6 +2,10 @@
 // cars and the nearest officers on foot (see `tiers`). A "car" is a patrol car and its crew, which
 // get out at the scene.
 export const policeConfig = {
+  // Officers fire the same weapons as everyone, but trained for control rather than killing: a weapon listed
+  // here does this share of its normal damage when police fire it (a shotgun that drops an officer in one
+  // blast must not do the same to the player). Weapons not listed are unchanged.
+  firepower: { shotgun: 0.35 },
   // Police that exist before any crime, so response time comes from where they stand
   baseline: {
     patrolCars: 2,

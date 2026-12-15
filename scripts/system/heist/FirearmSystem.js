@@ -2,6 +2,7 @@ import { System } from "../System.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons, freeAimRegionOdds, SILENCER_NOISE_FACTOR } from "../../data/heist/Weapons.js";
 import { now, nav, emit, entityManager, isAlive, log, svc } from "../utils/heist/world.js";
+import { policeConfig } from "../../data/heist/Police.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { pointSegment, dist } from "../utils/heist/geometry.js";
 import { random, pickWeighted } from "../utils/heist/rng.js";
@@ -138,27 +139,34 @@ export class FirearmSystem extends System {
   }
 
   applyHit(shooter, target, def, aim) {
+    const damage = def.damage * this.firepower(shooter);
     const hittable = target.getComponent("HittableComponent");
     if (target.hasComponent("ActorComponent")) {
       let region;
       if (aim.forcedTargetId === target.id && aim.forcedRegion && random() < 0.9) region = aim.forcedRegion;
       else region = pickWeighted(freeAimRegionOdds).region;
-      applyDamage(target, shooter, region, def.damage);
+      applyDamage(target, shooter, region, damage);
     } else if (hittable?.kind === "vehicle") {
       const v = target.getComponent("VehicleComponent");
-      v.health -= def.damage * 0.6;
-      emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter.id, region: "vehicle", damage: def.damage });
+      v.health -= damage * 0.6;
+      emit(HeistEvents.HIT, { targetId: target.id, shooterId: shooter.id, region: "vehicle", damage });
     } else if (hittable?.kind === "light") {
       svc("Illumination").destroy(target);
       emit(HeistEvents.AUDIO, { sound: "glass", x: target.getComponent("Position").x, y: target.getComponent("Position").y, sourceId: shooter.id });
       log("Light shot out", "combat");
     } else if (hittable?.kind === "cctv") {
       const health = target.getComponent("HealthComponent");
-      health.health -= def.damage;
+      health.health -= damage;
       if (health.health <= 0) {
         target.getComponent("CCTVComponent").destroyed = true;
         log("CCTV camera destroyed", "combat");
       }
     }
+  }
+
+  // Police fire some weapons at reduced damage (data/heist/Police.js `firepower`)
+  firepower(shooter) {
+    if (shooter.getComponent("ActorComponent")?.faction !== "police") return 1;
+    return policeConfig.firepower[shooter.getComponent("WeaponHolderComponent")?.weaponId] ?? 1;
   }
 }

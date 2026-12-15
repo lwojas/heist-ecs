@@ -15,12 +15,12 @@ export const weapons = {
   },
   shotgun: {
     name: "SHOTGUN",
-    damage: 13,
-    pellets: 6,
+    damage: 28, // two torso pellets kill a 40 hp officer; 8 pellets at 0.12 rad kill one in a single blast out to ~200px
+    pellets: 8,
     cooldown: 0.8,
     auto: false,
     magSize: 5,
-    spread: 0.16,
+    spread: 0.12,
     range: 340,
     noise: 650,
     reload: 1.8,
