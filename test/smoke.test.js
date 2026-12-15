@@ -184,3 +184,20 @@ test("a smoke bomb crate is on the map and gives the player smoke bombs", () => 
   assert.ok(crate);
   assert.equal(crate.getComponent("WeaponCrateComponent").ammo, 3);
 });
+
+test("smoke drawn from a bomb inside a building stays inside it, and outside smoke stays off the building", async () => {
+  const { puffRadius } = await import("../scripts/system/utils/heist/smokeClip.js");
+  const world = boot();
+  const b = world.entityManager.getEntityById("corner_store").getComponent("EstablishmentComponent").bounds;
+  const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  assert.equal(puffRadius(c.x, c.y, c.x + 30, c.y, 30), 30, "in the open middle of the room a puff is full size");
+  assert.equal(puffRadius(c.x, c.y, b.x + b.w + 40, c.y, 30), 0, "a puff beyond the walls is not drawn");
+  assert.equal(puffRadius(c.x, c.y, b.x + 10, c.y, 30), 0, "nor one inside the wall itself");
+  const nearWall = puffRadius(c.x, c.y, b.x + WALL_AND_A_BIT, c.y, 30);
+  assert.ok(nearWall < 30, `a puff against the wall is cut down (${nearWall})`);
+
+  // a cloud in the street next to the building: puffs over its roof are dropped
+  const street = { x: c.x, y: b.y - 60 };
+  assert.equal(puffRadius(street.x, street.y, c.x, c.y, 30), 0, "none reaches across the building to its roof");
+});
+const WALL_AND_A_BIT = 38; // just inside the west wall (20px thick) of the room

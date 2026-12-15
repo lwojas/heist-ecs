@@ -42,8 +42,8 @@ export const visibility = {
     smoke: {
       radius: 130, // px at full size
       bloomTime: 1.5, // seconds to spread out
-      duration: 20, // total seconds before it is gone
-      dissipateTime: 8, // the last seconds, thinning out
+      duration: 40, // total seconds before it is gone
+      dissipateTime: 16, // the last seconds, thinning out
       reduction: 1, // 1 = blinds anyone in the core, 0.5 = halves their sight
       core: 0.5, // inner fraction of the radius at full density
       opacityPerPx: 1 / 160, // a line through this much full-strength smoke cannot be seen along
