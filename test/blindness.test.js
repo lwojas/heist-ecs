@@ -160,7 +160,7 @@ test("a torch lights a cone ahead for everyone, but only that cone", () => {
   const world = boot();
   const dark = darkSpot(world);
   const i = illum(world);
-  const probes = { ahead: [80, 0], behind: [-80, 0], side: [80, 90], far: [400, 0], here: [0, 0] };
+  const probes = { ahead: [50, 0], behind: [-80, 0], side: [80, 90], far: [400, 0], here: [0, 0] };
   const before = Object.fromEntries(Object.entries(probes).map(([k, [dx, dy]]) => [k, i.levelAt(dark.x + dx, dark.y + dy)]));
   const o = officer(world, dark.x, dark.y, 0);
   tick(world, 1);
@@ -175,7 +175,7 @@ test("a torch lights a cone ahead for everyone, but only that cone", () => {
 test("a torch gives limited sight along its beam, not normal sight", () => {
   const world = boot();
   const c = centre(store(world));
-  const o = officer(world, c.x - 70, c.y, 0);
+  const o = officer(world, c.x - 20, c.y, 0);
   tick(world, 0.1);
   assert.equal(sightOf(o).blind, false, "the lit shop");
   illum(world).setGroupPower("corner_store", false);
@@ -187,7 +187,7 @@ test("a torch gives limited sight along its beam, not normal sight", () => {
   assert.equal(sightOf(o).blind, false, "and they can see again, along the beam");
   assert.equal(sightOf(o).multiplier, 0, "the room is still pitch dark to them");
   assert.equal(canSeePoint(o, c.x + 40, c.y), true, "ahead, in the beam");
-  assert.equal(canSeePoint(o, c.x - 130, c.y), false, "behind");
+  assert.equal(canSeePoint(o, c.x - 80, c.y), false, "behind");
   assert.ok(sightOf(o).beamRange < o.getComponent("SightComponent").range, "far less than their normal range");
   tick(world, visibility.blindness.recoverDelay + 0.3);
   assert.equal(sightOf(o).status, "normal");
@@ -202,4 +202,19 @@ test("a torch does not help in smoke", () => {
   assert.equal(o.getComponent("FlashlightComponent").on, true);
   assert.equal(sightOf(o).blind, true);
   assert.equal(sightOf(o).status, "blinded");
+});
+
+test("the torch is held out to the officer's right, whichever way they face", () => {
+  const world = boot();
+  const cfg = lighting.flashlight;
+  for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.7]) {
+    const o = officer(world, 500, 500, facing);
+    tick(world, DT);
+    const l = o.getComponent("LightSourceComponent");
+    const dx = l.x - 500;
+    const dy = l.y - 500;
+    const fwd = dx * Math.cos(facing) + dy * Math.sin(facing);
+    const right = -dx * Math.sin(facing) + dy * Math.cos(facing);
+    assert.ok(Math.abs(fwd - cfg.forward) < 1e-6 && Math.abs(right - cfg.lateral) < 1e-6, `facing ${facing}: ${fwd}, ${right}`);
+  }
 });

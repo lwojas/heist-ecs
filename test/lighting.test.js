@@ -129,3 +129,16 @@ test("a change recomputes only the cells that light reaches", () => {
   assert.equal(i.dirty.size, reach);
   assert.ok(reach < i.level.length / 20, "a small part of the map");
 });
+
+test("a drawn beam is stopped by a wall, so it never reaches a roof, and runs its full length in the open", async () => {
+  const { beamReach } = await import("../scripts/system/utils/heist/beamClip.js");
+  const world = boot();
+  const b = world.entityManager.getEntityById("corner_store").getComponent("EstablishmentComponent").bounds;
+  // from just inside the west wall, pointing west through it
+  const wall = beamReach(b.x + 30, b.y + b.h / 2, Math.PI, 200, 0.25);
+  assert.ok(wall < 60, `stopped at the wall (${wall})`);
+  const nav = world.nav;
+  let open = null;
+  for (let cy = 6; cy < nav.rows - 6 && !open; cy++) for (let cx = 6; cx < nav.cols - 20 && !open; cx++) if (nav.lineClear(nav.centerOf(cx), nav.centerOf(cy), nav.centerOf(cx) + 200, nav.centerOf(cy)) && nav.lineClear(nav.centerOf(cx), nav.centerOf(cy) - 60, nav.centerOf(cx) + 200, nav.centerOf(cy) + 60)) open = { x: nav.centerOf(cx), y: nav.centerOf(cy) };
+  assert.equal(beamReach(open.x, open.y, 0, 128, 0.25), 128);
+});

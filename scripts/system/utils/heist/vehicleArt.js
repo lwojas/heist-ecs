@@ -203,13 +203,14 @@ export function drawCar(color, { wreck = false, lit = true } = {}) {
 export const CONE_LENGTH = 220;
 const CONE_HALF_HEIGHT = 90;
 
-function drawCone() {
+// `rgb` is the beam's colour at its centre, mid-length and far end
+function drawCone(rgb = ["255,236,190", "255,230,175", "255,225,170"]) {
   const c = canvas(CONE_LENGTH, CONE_HALF_HEIGHT * 2);
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(0, CONE_HALF_HEIGHT, 4, 0, CONE_HALF_HEIGHT, CONE_LENGTH);
-  g.addColorStop(0, "rgba(255,236,190,0.85)");
-  g.addColorStop(0.35, "rgba(255,230,175,0.4)");
-  g.addColorStop(1, "rgba(255,225,170,0)");
+  g.addColorStop(0, `rgba(${rgb[0]},0.85)`);
+  g.addColorStop(0.35, `rgba(${rgb[1]},0.4)`);
+  g.addColorStop(1, `rgba(${rgb[2]},0)`);
   ctx.fillStyle = g;
   const layers = 9;
   for (let k = 0; k < layers; k++) {
@@ -235,4 +236,5 @@ export function registerVehicles() {
   register("car_police_off", drawPoliceCar({ lit: false }));
   register("car_police_wreck", drawPoliceCar({ wreck: true }));
   registerLight("headlight_cone", drawCone());
+  registerLight("torch_cone", drawCone(["255,255,255", "255,255,255", "255,255,255"])); // a police torch: pure white
 }

@@ -38,14 +38,15 @@ export const lighting = {
     threshold: 0.3,
     hysteresis: 0.08,
     switchDelay: 0.4,
-    forward: 8, // px ahead of the officer's centre
-    radius: 170, // gameplay reach in px
+    forward: 10, // px ahead of the officer's centre
+    lateral: 8, // px to the officer's right, so it looks held in the right hand
+    radius: 77, // gameplay reach in px
     intensity: 0.8,
     falloff: 1,
-    cone: 0.9, // full width of the beam, radians
-    sightRange: 170, // how far the officer can see along the beam, however dark
-    color: "255,246,225",
-    beam: { reach: 170, alpha: 0.4, width: 0.5 }, // what it looks like
+    cone: 0.99, // full width of the beam, radians
+    sightRange: 77, // how far the officer can see along the beam, however dark
+    color: "255,255,255", // pure white
+    beam: { reach: 77, alpha: 0.4, width: 0.55, texture: "torch_cone" }, // what it looks like
   },
 
   fade: 12, // how quickly a switched light's glow follows its state (per second)

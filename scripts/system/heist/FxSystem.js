@@ -8,6 +8,7 @@ import { headlights, bloodFx } from "../../data/heist/VisualStyle.js";
 import { sprayFor, killBurst, speedBox, stainBlobs, poolRadius, stainRadius, pick } from "../utils/heist/bloodFx.js";
 import { random } from "../utils/heist/rng.js";
 import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
+import { beamReach } from "../utils/heist/beamClip.js";
 
 const RING_GROW_SECONDS = 0.5; // time to reach full radius
 const RING_LINGER_SECONDS = 1.8; // stays at full radius, fading out
@@ -88,7 +89,7 @@ export class FxSystem extends System {
     this.flashes = this.flashes.filter((f) => f.ttl > 0);
     this.drawRings(g, dt);
     this.policeLights();
-    this.headlights();
+    this.headlights(dt);
   }
 
   // ---- blood -----------------------------------------------------------------------
@@ -238,7 +239,7 @@ export class FxSystem extends System {
   // The player's car throws two beams (one per headlamp) and shows faint tail
   // lights, brighter under braking. Other cars stay dark: their graphic has the
   // lamps switched off (see ActorSpriteSystem).
-  headlights() {
+  headlights(dt) {
     const live = new Set();
     for (const car of this.entities) {
       const v = car.getComponent("VehicleComponent");
@@ -257,7 +258,7 @@ export class FxSystem extends System {
           beams: [make("headlight_cone", 0), make("headlight_cone", 0)],
           tails: [make("glow_red", 0.5), make("glow_red", 0.5)],
         };
-        rig.beams.forEach((b) => b.scale.setTo(headlights.reach / CONE_LENGTH));
+        rig.lengths = [headlights.reach, headlights.reach];
         rig.tails.forEach((t) => t.scale.setTo(headlights.tailScale));
         this.lamps.set(car.id, rig);
       }
@@ -270,6 +271,10 @@ export class FxSystem extends System {
         const [bx, by] = at(headlights.forward, side * headlights.side);
         rig.beams[i].position.setTo(bx, by);
         rig.beams[i].rotation = v.angle + side * headlights.toeOut;
+        // a wall in front shortens the beam, so it never lies over a roof
+        const wanted = beamReach(bx, by, rig.beams[i].rotation, headlights.reach, 0.35);
+        rig.lengths[i] += (wanted - rig.lengths[i]) * Math.min(1, dt * 14);
+        rig.beams[i].scale.setTo(rig.lengths[i] / CONE_LENGTH);
         rig.beams[i].alpha = hidden ? 0 : headlights.alpha;
         const [tx, ty] = at(-headlights.forward, side * headlights.side);
         rig.tails[i].position.setTo(tx, ty);

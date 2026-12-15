@@ -21,8 +21,9 @@ export class FlashlightSystem extends System {
       const light = e.getComponent("LightSourceComponent");
       const pos = e.getComponent("Position");
       const facing = e.getComponent("MoveComponent").facing;
-      light.x = pos.x + Math.cos(facing) * cfg.forward;
-      light.y = pos.y + Math.sin(facing) * cfg.forward;
+      // ahead of the officer and to their right (the right of facing f is (-sin f, cos f) with y down)
+      light.x = pos.x + Math.cos(facing) * cfg.forward - Math.sin(facing) * cfg.lateral;
+      light.y = pos.y + Math.sin(facing) * cfg.forward + Math.cos(facing) * cfg.lateral;
       light.angle = facing;
 
       const ambient = illumination.levelAt(pos.x, pos.y, e.id);

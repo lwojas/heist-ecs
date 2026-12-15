@@ -3,6 +3,10 @@ import { lighting } from "../../data/heist/Lighting.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { poolTexture, POOL_SIZE } from "../utils/heist/lightArt.js";
 import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
+import { beamReach } from "../utils/heist/beamClip.js";
+
+const BEAM_SPREAD = 0.275; // half the drawn beam's width, radians (the cone texture scaled by `width`)
+const BEAM_EASE = 14; // how quickly the drawn length follows a wall coming or going, per second
 
 // What a light looks like: one additive glow sprite per pool (a torch draws a beam instead), fading with
 // the light's lit state. Pure presentation. It reads LightSourceComponent and never writes it, and
@@ -22,7 +26,7 @@ export class LightFxSystem extends System {
       const light = e.getComponent("LightSourceComponent");
       let rig = this.rigs.get(e.id);
       if (!rig) {
-        rig = { level: light.lit ? 1 : 0, sprites: light.pools.map((p) => this.make(p)), beam: light.beam ? this.makeBeam() : null };
+        rig = { level: light.lit ? 1 : 0, sprites: light.pools.map((p) => this.make(p)), beam: light.beam ? this.makeBeam(light.beam.texture) : null, length: light.beam?.reach ?? 0 };
         this.rigs.set(e.id, rig);
       }
       const target = light.lit ? 1 : 0;
@@ -32,7 +36,7 @@ export class LightFxSystem extends System {
         rig.sprites[i].alpha = p.alpha * rig.level;
         rig.sprites[i].visible = rig.level > 0;
       });
-      if (rig.beam) this.aim(rig.beam, light, rig.level);
+      if (rig.beam) this.aim(rig, light, dt);
     }
     for (const [id, rig] of this.rigs) {
       if (live.has(id)) continue;
@@ -54,19 +58,24 @@ export class LightFxSystem extends System {
   }
 
   // The torch's beam reuses the car headlamp cone, scaled shorter and narrower
-  makeBeam() {
-    const s = game.add.sprite(0, 0, "headlight_cone");
+  makeBeam(texture = "headlight_cone") {
+    const s = game.add.sprite(0, 0, texture);
     s.anchor.setTo(0, 0.5);
     s.blendMode = Phaser.blendModes.ADD;
     spriteLayers.lighting.add(s);
     return s;
   }
 
-  aim(sprite, light, level) {
-    sprite.position.setTo(light.x, light.y);
-    sprite.rotation = light.angle;
-    sprite.scale.setTo(light.beam.reach / CONE_LENGTH, (light.beam.reach / CONE_LENGTH) * light.beam.width);
-    sprite.alpha = light.beam.alpha * level;
-    sprite.visible = level > 0;
+  // Points the beam and shortens it where a wall (and so a roof) would be in the way
+  aim(rig, light, dt) {
+    const { beam } = rig;
+    const wanted = beamReach(light.x, light.y, light.angle, light.beam.reach, BEAM_SPREAD);
+    rig.length += (wanted - rig.length) * Math.min(1, dt * BEAM_EASE);
+    const scale = rig.length / CONE_LENGTH;
+    beam.position.setTo(light.x, light.y);
+    beam.rotation = light.angle;
+    beam.scale.setTo(scale, scale * light.beam.width);
+    beam.alpha = light.beam.alpha * rig.level;
+    beam.visible = rig.level > 0 && rig.length > 1;
   }
 }
