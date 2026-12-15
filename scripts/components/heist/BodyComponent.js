@@ -6,6 +6,7 @@ export class BodyComponent {
     this.legsHurt = false;
     this.handsDisabled = false;
     this.dead = false;
+    this.killerFaction = null; // who killed them, once dead (a faction in Law.js `lawfulFactions` makes the body not worth reporting)
     this.incapacitated = false;
     this.lastDamagedAt = -999;
     this.lastCombatAt = -999;

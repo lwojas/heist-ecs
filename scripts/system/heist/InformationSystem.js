@@ -1,4 +1,5 @@
 import { System } from "../System.js";
+import { law } from "../../data/heist/Law.js";
 import { ServiceLocator } from "../../services/ServiceLocator.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { now, getPlayer, isAlive, entityManager, trace, log } from "../utils/heist/world.js";
@@ -75,7 +76,9 @@ export class InformationSystem extends System {
       const body = e.getComponent("BodyComponent");
       if (body?.dead && !e.hasComponent("PlayerComponent")) {
         const police = e.getComponent("ActorComponent")?.faction === "police";
-        scenes.push({ id: e.id, type: police ? "officer_down" : "body", x: pos.x, y: pos.y });
+        // a body that police left (a lawful killing, Law.js) is found and gawked at, but there is nothing to report
+        const lawful = !police && law.lawfulFactions.includes(body.killerFaction);
+        scenes.push({ id: e.id, type: police ? "officer_down" : "body", x: pos.x, y: pos.y, lawful });
         continue;
       }
       const v = e.getComponent("VehicleComponent");
@@ -91,7 +94,8 @@ export class InformationSystem extends System {
     for (const s of scenes) {
       if (knowledge.seenScenes.has(s.id) || !canSeePoint(observer, s.x, s.y)) continue;
       knowledge.seenScenes.add(s.id);
-      addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id });
+      const fact = addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id });
+      if (s.lawful) fact.reported = true; // already dealt with: nobody calls it in, and police who find it do not radio it
       // Make the discovery visible: a feed line and a short label over the finder
       const mind = observer.getComponent("MindComponent");
       if (mind) {
