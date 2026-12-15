@@ -38,7 +38,7 @@ export const lighting = {
     threshold: 0.3,
     hysteresis: 0.08,
     switchDelay: 0.4,
-    forward: 10, // px ahead of the officer's centre
+    forward: 4, // px ahead of the officer's centre: at the right hand (drawn about 2px ahead of centre, 8px out), not past it
     lateral: 8, // px to the officer's right, so it looks held in the right hand
     radius: 77, // gameplay reach in px
     intensity: 0.8,
