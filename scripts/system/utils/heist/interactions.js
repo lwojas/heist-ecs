@@ -5,6 +5,8 @@ import { now, emit, log, svc, isAlive, entityManager } from "./world.js";
 import { pickWeighted } from "./rng.js";
 import { canSeePoint } from "./perception.js";
 import { grantWeapon, addAmmo } from "./loadout.js";
+import { grantItem } from "./equipment.js";
+import { items } from "../../../data/heist/Items.js";
 
 // Interaction handlers, keyed by InteractableComponent.action. A new kind of
 // interaction is one more entry here plus a prefab that names it.
@@ -14,6 +16,7 @@ export const interactionActions = {
   search,
   pickup,
   open_crate: openCrate,
+  open_item_crate: openItemCrate,
   toggle_power: togglePower,
   enter_vehicle: (player, target) => svc("VehicleSystem").enter(player, target),
 };
@@ -29,6 +32,9 @@ export const interactionGuards = {
   },
   open_crate(player, target) {
     return target.getComponent("WeaponCrateComponent").taken ? "EMPTY" : null;
+  },
+  open_item_crate(player, target) {
+    return target.getComponent("ItemCrateComponent").taken ? "EMPTY" : null;
   },
   deposit(player) {
     return player.getComponent("WalletComponent").cash > 0 ? null : "NO CASH TO DEPOSIT";
@@ -127,6 +133,16 @@ function togglePower(player, target) {
   log(on ? "Power restored" : "Power cut", "info");
 }
 
+function openItemCrate(player, target) {
+  const crate = target.getComponent("ItemCrateComponent");
+  if (crate.taken) return;
+  crate.taken = true;
+  target.getComponent("InteractableComponent").enabled = false;
+  applyItem(player, { kind: "equipment", itemId: crate.itemId });
+  const sprite = target.getComponent("SpriteComponent")?.sprite;
+  if (sprite) sprite.alpha = 0.45;
+}
+
 function pickup(player, target) {
   const item = target.getComponent("PickupItemComponent").item;
   applyItem(player, item);
@@ -160,6 +176,12 @@ export function applyItem(player, item) {
       gainCash(player, item.amount, "found");
       log(`Found $${item.amount}`, "good");
       break;
+    case "equipment": {
+      const def = items[item.itemId];
+      if (!def) break;
+      log(grantItem(player, item.itemId) ? `Picked up ${def.name}` : `Already carrying ${def.name.toLowerCase()}`, "good");
+      break;
+    }
     case "weapon": {
       const def = weapons[item.weaponId];
       if (!def) break;

@@ -2,7 +2,8 @@ import { NavGrid } from "./NavGrid.js";
 import { WALL, FORECOURT, yardOf } from "../../../data/heist/Establishments.js";
 import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
-import { weaponCrates } from "../../../data/heist/WeaponCrates.js";
+import { weaponCrates, itemCrates } from "../../../data/heist/WeaponCrates.js";
+import { items } from "../../../data/heist/Items.js";
 import { spawn, svc } from "./world.js";
 import { randRange, randInt } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
@@ -597,6 +598,17 @@ export function spawnEstablishment(inst, tpl, city) {
 }
 
 // Test caches just below the first stash locker (see data/heist/WeaponCrates.js)
+function spawnItemCrates(locker) {
+  if (!locker) return;
+  for (const c of itemCrates) {
+    spawn("item_crate", {
+      Position: { x: locker.x + c.offset.x, y: locker.y + c.offset.y },
+      ItemCrateComponent: { itemId: c.itemId },
+      InteractableComponent: { action: "open_item_crate", prompt: `OPEN CRATE · ${items[c.itemId].name}`, range: 44, holdTime: 0.6 },
+    });
+  }
+}
+
 function spawnWeaponCrates(locker) {
   if (!locker) return;
   for (const c of weaponCrates) {
@@ -662,6 +674,7 @@ export function spawnCity(layout, templates) {
     );
   }
   spawnWeaponCrates(layout.deposits[0]);
+  spawnItemCrates(layout.deposits[0]);
   spawn("run_state", { RunStateComponent: {} }, "run");
   return spawn(
     "player",

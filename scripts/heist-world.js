@@ -15,6 +15,8 @@ import { spriteLayers } from "./system/utils/spriteLayers.js";
 import { LightingSystem } from "./system/heist/LightingSystem.js";
 import { LightFxSystem } from "./system/heist/LightFxSystem.js";
 import { VisibilityVolumeSystem } from "./system/heist/VisibilityVolumeSystem.js";
+import { VisionMaskSystem } from "./system/heist/VisionMaskSystem.js";
+import { NightVisionFxSystem } from "./system/heist/NightVisionFxSystem.js";
 import { SmokeFxSystem } from "./system/heist/SmokeFxSystem.js";
 import { FlashlightSystem } from "./system/heist/FlashlightSystem.js";
 import { BlindnessSystem } from "./system/heist/BlindnessSystem.js";
@@ -128,6 +130,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.label = new LabelSystem();
     systems.lightFx = new LightFxSystem();
     systems.smokeFx = new SmokeFxSystem();
+    systems.nightVisionFx = new NightVisionFxSystem();
+    systems.visionMask = new VisionMaskSystem();
     systems.fx = new FxSystem();
     systems.blastFx = new BlastFxSystem();
     systems.cctvFx = new CCTVFxSystem();
@@ -194,6 +198,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     s.label?.update();
     s.lightFx?.update(dt);
     s.smokeFx?.update(dt);
+    s.nightVisionFx?.update(realDt);
+    s.visionMask?.update(realDt);
     s.fx?.update(dt);
     s.blastFx?.update(dt);
     s.cctvFx?.update(dt);

@@ -1,4 +1,5 @@
 import { lighting } from "./Lighting.js";
+import { visibility } from "./Visibility.js";
 
 // Entity types for the heist prototype. Same format as SharedData.js: each
 // type maps component class names to constructor data. Roles layer their own
@@ -24,6 +25,8 @@ export const heistDefaults = {
     InteractorComponent: {},
     PrecisionComponent: {},
     KnowledgeComponent: {},
+    EquipmentComponent: {},
+    SightComponent: { range: visibility.player.range, fov: Math.PI * 2, scanTimer: 0 }, // what the player sees: darkens the screen, never freezes them
   },
 
   npc: {
@@ -140,6 +143,13 @@ export const heistDefaults = {
     SpriteComponent: { spriteKey: "weapon_crate", layer: "fg1" },
     WeaponCrateComponent: {},
     InteractableComponent: { action: "open_crate", prompt: "OPEN CRATE", range: 44, holdTime: 0.6 },
+  },
+
+  item_crate: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "weapon_crate", layer: "fg1" },
+    ItemCrateComponent: {},
+    InteractableComponent: { action: "open_item_crate", prompt: "OPEN CRATE", range: 44, holdTime: 0.6 },
   },
 
   pickup: {

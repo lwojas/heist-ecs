@@ -14,6 +14,19 @@ export const visibility = {
     minRadius: 40,
   },
 
+  // What the player sees of the world. The player has a SightComponent like anyone, and while `enabled` the
+  // screen darkens beyond how far they can effectively see (VisionMaskSystem), so a dark street, a blackout or
+  // smoke closes in on them as it does on an NPC. Off by default: darkness and smoke only affect NPCs, and night
+  // vision is just the camera treatment. Turn it on by setting `enabled` to true, opening the game with
+  // ?playerVision=on, or pressing F3 (which toggles it while playing).
+  player: {
+    enabled: false,
+    range: 720, // base: wider than the screen, so a lit place is never darkened
+    minRadius: 34, // the mask never closes in tighter than this (you can always see yourself)
+    outsideAlpha: 0.9, // how dark it is beyond the edge: 1 would be black
+    easing: 6, // how fast the edge follows changes, per second
+  },
+
   // Below this multiplier an observer counts as unable to see at all (and is treated as exactly 0)
   blindBelow: 0.04,
 

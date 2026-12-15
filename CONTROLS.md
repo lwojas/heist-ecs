@@ -24,6 +24,8 @@ Keyboard and mouse, twin-stick style (`HeistInputSystem`).
 | Q | Toggle precision mode |
 | 1 / 2 / 3 / 4 | In precision mode: select head / torso / hands / legs |
 | F2 | Toggle the debug overlay (NPC states, police modes, sight cones, report markers) |
+| N | Put on / take off night vision goggles (once you have them) |
+| F3 | Toggle the limit on your own view: the screen darkens beyond how far you can see in the dark or smoke. Off by default; start with it on using `?playerVision=on`, or change `visibility.player.enabled` in `Visibility.js` |
 
 Shooting keeps your weapon raised for about 1.2 seconds afterwards, so police and civilians treat you as armed for that long even after you stop firing.
 

@@ -10,6 +10,7 @@ export const HeistEvents = {
   KILLED: "G_ACTOR_KILLED", // { targetId, shooterId }
   REPORT_CREATED: "G_REPORT_CREATED",
   REPORT_UPDATED: "G_REPORT_UPDATED",
+  EQUIPMENT_CHANGED: "G_EQUIPMENT_CHANGED", // { entityId, itemId, worn }
   LOG: "G_LOG", // { text, kind }
   EXPLOSION: "G_EXPLOSION", // { x, y, radius, byId, bombId }: a blast went off (the visuals read this)
   BOMB_PLANTED: "G_BOMB_PLANTED", // { bombId, ownerId, x, y }

@@ -23,6 +23,8 @@ export class BlindnessSystem extends System {
     const t = now();
     for (const e of this.entities) {
       const sight = e.getComponent("SightComponent");
+      // Whoever the player is driving is never frozen: darkness narrows their view (VisionMaskSystem), nothing more
+      if (e.hasComponent("PlayerComponent") || e.hasComponent("InputComponent")) continue;
       if (!isAlive(e)) {
         sight.status = "normal";
         continue;

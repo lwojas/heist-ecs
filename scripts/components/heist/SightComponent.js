@@ -17,6 +17,6 @@ export class SightComponent {
     this.statusSince = 0;
     this.clearSince = null; // when they could see again, while still startled or blinded
     this.blind = false; // multiplier is 0: cannot see anything
-    this.scanTimer = random() * 0.3;
+    this.scanTimer = data.scanTimer ?? random() * 0.3; // staggers NPC scans; passing one keeps the seeded random sequence untouched
   }
 }

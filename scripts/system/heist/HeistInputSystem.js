@@ -1,12 +1,14 @@
 import { System } from "../System.js";
-import { now, svc, isAlive, nav } from "../utils/heist/world.js";
+import { now, svc, isAlive, nav, log, getControlled } from "../utils/heist/world.js";
+import { toggleItem } from "../utils/heist/equipment.js";
+import { visibility } from "../../data/heist/Visibility.js";
 import { angleTo } from "../utils/heist/geometry.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { heldDef, reconcile, slotAtOffset } from "../utils/heist/loadout.js";
 
 // Keyboard + mouse twin-stick style control for the entity tagged InputComponent.
 //   WASD move · Shift run · mouse aim · LMB shoot · RMB raise weapon
-//   E interact/enter/exit (hold) · R reload · Q precision mode · F2 debug
+//   E interact/enter/exit (hold) · R reload · Q precision mode · N night vision · F2 debug · F3 player vision limits
 //   Tab (hold) weapon wheel, aim at a slice and release · mouse wheel cycles weapons
 //   Remote bomb: LMB plants it; with one planted, LMB on the bomb in hand detonates it
 export class HeistInputSystem extends System {
@@ -36,6 +38,8 @@ export class HeistInputSystem extends System {
       reload: K.R,
       precision: K.Q,
       debug: K.F2,
+      playerVision: K.F3,
+      nightVision: K.N,
       wheel: K.TAB,
       region1: K.ONE,
       region2: K.TWO,
@@ -71,6 +75,11 @@ export class HeistInputSystem extends System {
     if (this.edge("reload")) this.reloadPressed = true;
     if (this.edge("interact")) this.interactPressed = true;
     if (this.edge("debug")) svc("Debug").enabled = !svc("Debug").enabled;
+    if (this.edge("playerVision")) {
+      visibility.player.enabled = !visibility.player.enabled;
+      log(`Player vision limits ${visibility.player.enabled ? "on" : "off"}`, "info");
+    }
+    if (this.edge("nightVision")) toggleItem(getControlled(), "night_vision");
     for (const e of this.entities) {
       const move = e.getComponent("MoveComponent");
       const aim = e.getComponent("AimComponent");
