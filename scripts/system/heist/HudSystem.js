@@ -306,10 +306,12 @@ export class HudSystem extends System {
       g.lineStyle(0);
       const label = this.wheelText(i);
       const mr = (inner + outer) / 2;
-      label.cameraOffset.setTo(cx + Math.cos(mid) * mr, cy + Math.sin(mid) * mr);
       const armed = slot.placed && plantedBombs(entity.id, slot.weaponId).length > 0;
       const detail = slot.melee ? "" : slot.placed ? `\n${slot.mag + slot.reserve}` : `\n${slot.mag} / ${slot.reserve}`;
       label.setText(`${slot.name}${detail}${armed ? "\n● TRIGGER" : ""}`);
+      // Centre on the slot, then snap to whole pixels: a centred anchor and an angled position land on half
+      // pixels, which the canvas blurs (the same fix as snapText, which does not cover these labels)
+      label.cameraOffset.setTo(Math.round(cx + Math.cos(mid) * mr - label.width / 2), Math.round(cy + Math.sin(mid) * mr - label.height / 2));
       label.clearColors();
       label.addColor(hover ? "#ffffff" : slot.active ? "#f2a33a" : "#9aa5b1", 0);
       if (armed) label.addColor("#ff6b6b", label.text.indexOf("●"));
@@ -319,7 +321,7 @@ export class HudSystem extends System {
 
   wheelText(i) {
     while (this.wheelTexts.length <= i) {
-      const t = this.text(0, 0, "", 11, "#9aa5b1", 0.5, 0.5);
+      const t = this.text(0, 0, "", 11, "#9aa5b1", 0, 0);
       t.align = "center";
       this.wheelTexts.push(t);
     }
