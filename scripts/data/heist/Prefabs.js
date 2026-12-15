@@ -145,6 +145,14 @@ export const heistDefaults = {
     InteractableComponent: { action: "open_crate", prompt: "OPEN CRATE", range: 44, holdTime: 0.6 },
   },
 
+  // The power box outside a shop. Its texture is transformer_on / transformer_off, following the group's power
+  transformer: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "transformer", layer: "fg1" },
+    PowerSwitchComponent: {},
+    InteractableComponent: { action: "toggle_power", prompt: "CUT POWER", range: 48, holdTime: 1.2 },
+  },
+
   item_crate: {
     Position: { x: 0, y: 0 },
     SpriteComponent: { spriteKey: "weapon_crate", layer: "fg1" },

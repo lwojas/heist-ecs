@@ -22,6 +22,18 @@ import { crossingRoads, junctionsOf, kindOf } from "../../../data/heist/maps/Roa
 // templates. buildNav() is pure and testable; renderCity() paints the
 // background bitmap; spawnCity() creates the ECS entities.
 
+// Where a building's power box stands, in world px: the template's spot, or its mirror image along the wall if
+// a street lamp is in the way. Null when the template has none.
+const LAMP_CLEARANCE = 40;
+export function transformerRect(inst, tpl, lamps = []) {
+  const t = tpl.transformer;
+  if (!t) return null;
+  const at = (rx) => ({ x: inst.x + rx, y: inst.y + t.y, w: t.w, h: t.h });
+  const clear = (r) => lamps.every((l) => Math.hypot(l.x - (r.x + r.w / 2), l.y - (r.y + r.h / 2)) >= LAMP_CLEARANCE);
+  const options = [at(t.x), at(tpl.w - t.x - t.w)];
+  return options.find(clear) ?? options[0];
+}
+
 export function doorRects(inst, tpl) {
   const { x: ox, y: oy } = inst;
   return (tpl.doors ?? []).map((d) => {
@@ -77,6 +89,9 @@ export function buildNav(layout, templates) {
     }
     for (const p of tpl.props ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
     for (const p of tpl.extras ?? []) nav.blockLow(x + p.x, y + p.y, p.w, p.h);
+    // the power box is low furniture outside the building: it stops movement, not sight
+    const box = transformerRect(inst, tpl, layout.lamps);
+    if (box) nav.blockLow(box.x, box.y, box.w, box.h);
     // A chainlink fence stops movement but not sight, so it is low furniture. The gate is the gap in the north run.
     const yard = yardOf(inst, tpl);
     if (yard) {
@@ -566,6 +581,19 @@ export function spawnEstablishment(inst, tpl, city) {
     spawn("cctv", { Position: { x: x + c.at.x, y: y + c.at.y }, CCTVComponent: { establishmentId: id, angle: c.angle } }, camId);
     ec.cctvIds.push(camId);
   });
+  const box = transformerRect(inst, tpl, city.layout?.lamps);
+  if (box) {
+    const label = facadeOf(inst, tpl)?.sign ?? tpl.name;
+    spawn(
+      "transformer",
+      {
+        Position: { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+        PowerSwitchComponent: { groupId: id, label },
+        InteractableComponent: { action: "toggle_power", prompt: `CUT POWER · ${label}`, range: 48, holdTime: 1.2, data: { groupId: id } },
+      },
+      `${id}_transformer`,
+    );
+  }
   for (const l of tpl.loot ?? []) {
     const amount = randInt(l.amount[0], l.amount[1]);
     const prompt = l.kind === "cash" ? `TAKE CASH FROM ${l.name}` : `SMASH & GRAB ${l.name}`;

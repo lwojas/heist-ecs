@@ -5,6 +5,9 @@
 // (sign, awning, materials); see utils/heist/facadeArt.js. Adding a new
 // establishment type means adding an entry here and placing it in
 // CityLayout.js; no system code changes.
+// A template may also have a `transformer: { x, y, w, h }`: its power supply, a box outside the building (a
+// footprint on the 20px grid, `y` negative to sit north of the front wall, one clear row left between it and
+// the wall). It is wired to the building's lights and switches them with the E interaction.
 export const WALL = 20;
 
 // What a building takes up beyond its walls. A building's drawn south wall is 32px tall, and a
@@ -132,6 +135,7 @@ export const establishmentTemplates = {
       { kind: "case", x: 260, y: 120, w: 100, h: 20 },
       { kind: "case", x: 160, y: 180, w: 100, h: 20 },
     ],
+    transformer: { x: 320, y: -40, w: 40, h: 20 },
     loot: [
       { kind: "cash", name: "TILL", at: { x: 210, y: 70 }, amount: [400, 900], takeTime: 1.6, guard: "staff" },
       { kind: "valuable", name: "DIAMOND CASE", at: { x: 110, y: 130 }, amount: [600, 1200], takeTime: 3, noise: 260, guard: "staff" },

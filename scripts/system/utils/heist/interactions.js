@@ -127,9 +127,12 @@ function openCrate(player, target) {
 // A breaker: flips a whole power group (data.groupId) on or off, e.g. a shop's lights
 function togglePower(player, target) {
   const lights = svc("Illumination");
-  const { groupId } = target.getComponent("InteractableComponent").data;
+  const inter = target.getComponent("InteractableComponent");
+  const { groupId } = inter.data;
   const on = !lights.groupOn(groupId);
   lights.setGroupPower(groupId, on);
+  const label = target.getComponent("PowerSwitchComponent")?.label;
+  inter.prompt = `${on ? "CUT" : "RESTORE"} POWER${label ? ` · ${label}` : ""}`;
   log(on ? "Power restored" : "Power cut", "info");
 }
 

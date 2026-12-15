@@ -1,5 +1,5 @@
 import { palette } from "../../../data/heist/VisualStyle.js";
-import { canvas, litBox, perspectiveFace, shade } from "./paint.js";
+import { canvas, dim, litBox, inkedEllipse, perspectiveFace, registerLight, shade } from "./paint.js";
 
 // Furniture, bins and the stash locker. Every item follows the building rule:
 // its footprint is the top surface, drawn from above, and its south face hangs
@@ -282,4 +282,57 @@ export function drawPickup() {
   ctx.fillRect(7, 13, 2, 6);
   face(ctx, "pickup", 2, 20, 12, Infinity);
   return c;
+}
+
+// A pad-mounted transformer, 40x20 on the ground: a grey steel box seen from above with a ribbed lid, three
+// ceramic bushings and a status lamp, its south face hanging below as the usual tapered trapezoid (double
+// doors and a warning plate, painted flat then tapered). The status lamp is drawn after the box is dimmed
+// to ambient, so it stays bright: green while the power is on, red while it is cut.
+const TRANSFORMER_DEPTH = 12;
+function drawTransformer(on) {
+  const c = canvas(56, 60);
+  const ctx = c.getContext("2d");
+  const x = 8;
+  const y = 20;
+  const w = 40;
+  litBox(ctx, x, y, w, 20, "#59646e");
+  ctx.fillStyle = "rgba(0,0,0,0.28)"; // the lid's panel, with cooling ribs along its right-hand half
+  ctx.fillRect(x + 3, y + 3, w - 6, 14);
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  for (let rx = x + 21; rx < x + w - 4; rx += 3) ctx.fillRect(rx, y + 4, 1, 12);
+  for (const bx of [x + 7, x + 12, x + 17]) inkedEllipse(ctx, bx, y + 10, 2.1, 2.1, "#cdbb9e");
+  perspectiveFace(ctx, x, y + 20, w, TRANSFORMER_DEPTH, (f, fw, d) => {
+    f.fillStyle = "#3f4952";
+    f.fillRect(0, 0, fw, d);
+    f.fillStyle = "rgba(255,255,255,0.14)";
+    f.fillRect(0, 0, fw, 1);
+    f.fillStyle = palette.ink;
+    f.fillRect(fw / 2 - 0.5, 1, 1, d - 3); // the doors meet here
+    f.fillRect(2, 2, fw / 2 - 4, 1);
+    f.fillRect(fw / 2 + 2, 2, fw / 2 - 4, 1);
+    f.fillStyle = "#f2c230"; // warning plate
+    f.fillRect(fw - 11, 3, 7, 5);
+    f.fillStyle = palette.ink;
+    f.fillRect(fw - 8, 4, 1, 2);
+    f.fillRect(0, d - 2, fw, 2);
+  });
+  dim(c);
+  const lamp = on ? "61,220,106" : "255,59,48";
+  const lx = x + w - 8;
+  const ly = y + 7;
+  const glow = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, 7);
+  glow.addColorStop(0, `rgba(${lamp},0.55)`);
+  glow.addColorStop(1, `rgba(${lamp},0)`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(lx - 7, ly - 7, 14, 14);
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(lx - 2.4, ly - 2.4, 4.8, 4.8);
+  ctx.fillStyle = `rgb(${lamp})`;
+  ctx.fillRect(lx - 1.6, ly - 1.6, 3.2, 3.2);
+  return c;
+}
+
+export function registerTransformerTextures() {
+  registerLight("transformer_on", drawTransformer(true));
+  registerLight("transformer_off", drawTransformer(false));
 }

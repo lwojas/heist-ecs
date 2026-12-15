@@ -52,6 +52,7 @@ import { AftermathComponent } from "../components/heist/AftermathComponent.js";
 import { CCTVComponent } from "../components/heist/CCTVComponent.js";
 import { VisibilityVolumeComponent } from "../components/heist/VisibilityVolumeComponent.js";
 import { FlashlightComponent } from "../components/heist/FlashlightComponent.js";
+import { PowerSwitchComponent } from "../components/heist/PowerSwitchComponent.js";
 import { EquipmentComponent } from "../components/heist/EquipmentComponent.js";
 import { ItemCrateComponent } from "../components/heist/ItemCrateComponent.js";
 import { LightSourceComponent } from "../components/heist/LightSourceComponent.js";
@@ -141,6 +142,7 @@ export const componentClasses = {
   CCTVComponent: CCTVComponent,
   LightSourceComponent: LightSourceComponent,
   EquipmentComponent: EquipmentComponent,
+  PowerSwitchComponent: PowerSwitchComponent,
   ItemCrateComponent: ItemCrateComponent,
   FlashlightComponent: FlashlightComponent,
   VisibilityVolumeComponent: VisibilityVolumeComponent,

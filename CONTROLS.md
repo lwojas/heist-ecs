@@ -105,6 +105,7 @@ Walk up to something and hold **E**. The closest enabled interactable in range i
 | Stash locker | 54 | 0.9 s | Banks all the cash you carry |
 | Dropped weapon | 38 | none | Picks up the weapon and its ammo |
 | Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun, remote bomb) |
+| Transformer | 48 | 1.2 s | The power box outside each jewellery store (Carat & Co and the others on its template). Hold E to cut the store's power, again to restore it. Interior and door lights go out, so people inside lose sight (see below) |
 
 ### Vehicles
 

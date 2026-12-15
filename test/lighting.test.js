@@ -142,3 +142,32 @@ test("a drawn beam is stopped by a wall, so it never reaches a roof, and runs it
   for (let cy = 6; cy < nav.rows - 6 && !open; cy++) for (let cx = 6; cx < nav.cols - 20 && !open; cx++) if (nav.lineClear(nav.centerOf(cx), nav.centerOf(cy), nav.centerOf(cx) + 200, nav.centerOf(cy)) && nav.lineClear(nav.centerOf(cx), nav.centerOf(cy) - 60, nav.centerOf(cx) + 200, nav.centerOf(cy) + 60)) open = { x: nav.centerOf(cx), y: nav.centerOf(cy) };
   assert.equal(beamReach(open.x, open.y, 0, 128, 0.25), 128);
 });
+
+test("an unlit room is painted nearly black, a lit one not at all, and night vision sees through it", async () => {
+  const { blackoutAlpha } = await import("../scripts/system/utils/heist/blackout.js");
+  const world = boot();
+  const i = light(world);
+  const c = centre(store(world));
+  const lit = blackoutAlpha(i.levelAt(c.x, c.y));
+  i.setGroupPower("corner_store", false);
+  const dark = blackoutAlpha(i.levelAt(c.x, c.y));
+  assert.equal(lit, 0, "lit: no wash");
+  assert.ok(dark >= 0.85, `unlit: ${dark}`);
+  const goggles = blackoutAlpha(i.levelAt(c.x, c.y), 0.8);
+  assert.ok(goggles < dark * 0.3 && goggles > 0, `with goggles: ${goggles}`);
+  assert.ok(blackoutAlpha(0.25) > 0 && blackoutAlpha(0.25) < dark, "in between is in between");
+});
+
+test("a beam under an opaque roof is not drawn, and one shone in at a door stops at the roof", async () => {
+  const { beamReach } = await import("../scripts/system/utils/heist/beamClip.js");
+  const world = boot();
+  const b = store(world);
+  const c = centre(b);
+  const player = world.player.getComponent("Position");
+  Object.assign(player, { x: b.x - 200, y: b.y - 200 }); // outside, so the roof stays down
+  for (let i = 0; i < 60; i++) world.step(1 / 30);
+  assert.equal(beamReach(c.x, c.y, 0, 80, 0.25), 0, "a torch inside, seen from outside, shows nothing");
+  Object.assign(player, { x: c.x, y: c.y }); // the player goes in: the roof lifts
+  for (let i = 0; i < 60; i++) world.step(1 / 30);
+  assert.ok(beamReach(c.x, c.y, 0, 80, 0.25) > 40, "and shows once the player is inside with them");
+});

@@ -9,6 +9,7 @@ const snap20 = (v) => Math.round(v / 20) * 20;
 // walls are pulled back inside, and the doors on the long walls move to the middle.
 function resize(tpl, w, h = tpl.h) {
   const out = structuredClone(tpl);
+  if (out.transformer) out.transformer.x = Math.max(WALL, Math.min(out.transformer.x, w - WALL - out.transformer.w));
   out.w = w;
   out.h = h;
   const clampX = (x, width = 0) => Math.max(WALL, Math.min(x, w - WALL - width));
@@ -34,8 +35,9 @@ function resize(tpl, w, h = tpl.h) {
 }
 
 // A re-branded copy: new name, facade overrides and loot tweaks
-function brand(tpl, { kind, name, facade, loot, npcs }) {
+function brand(tpl, { kind, name, facade, loot, npcs, transformer }) {
   const out = structuredClone(tpl);
+  if (transformer === null) delete out.transformer; // only Carat & Co's template has a power box by default
   out.kind = kind ?? out.kind;
   out.name = name;
   out.facade = { ...out.facade, ...facade };
@@ -84,6 +86,7 @@ export function buildVariants(base) {
     electronics: brand(resize(jeweller, 380), {
       kind: "jewellery",
       name: "ELECTRONICS",
+      transformer: null,
       facade: { material: "concrete", sign: "VOLT ELECTRONICS", signColor: "#9fd8ff", awning: "#2d3a6b", light: "#d8f0ff", goods: ["#4a8cc9", "#9fd8ff", "#2a2f3a"] },
       loot: [
         till({ x: 190, y: 70 }, [300, 700]),
@@ -95,6 +98,7 @@ export function buildVariants(base) {
     bank: brand(resize(jeweller, 500), {
       kind: "bank",
       name: "BANK",
+      transformer: null,
       facade: { material: "concrete", sign: "CITY SAVINGS", signColor: "#d8e0ea", awning: "#2d4a3a", light: "#e8f0ff", goods: ["#d8e0ea"] },
       loot: [
         till({ x: 200, y: 70 }, [700, 1200]),

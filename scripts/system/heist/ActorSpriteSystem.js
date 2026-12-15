@@ -1,5 +1,5 @@
 import { System } from "../System.js";
-import { isAlive, clock } from "../utils/heist/world.js";
+import { isAlive, clock, svc } from "../utils/heist/world.js";
 import { pawnKey } from "../utils/heist/characterArt.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { weapons } from "../../data/heist/Weapons.js";
@@ -34,6 +34,11 @@ export class ActorSpriteSystem extends System {
       const cctv = entity.getComponent("CCTVComponent");
       if (cctv) {
         this.setTexture(sprite, cctvKey(cctv.angle, cctv.destroyed));
+        continue;
+      }
+      const power = entity.getComponent("PowerSwitchComponent");
+      if (power) {
+        this.setTexture(sprite, `${comp.spriteKey}_${svc("Illumination").groupOn(power.groupId) ? "on" : "off"}`);
         continue;
       }
       const vehicle = entity.getComponent("VehicleComponent");

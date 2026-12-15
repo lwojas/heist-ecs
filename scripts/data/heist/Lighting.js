@@ -49,5 +49,11 @@ export const lighting = {
     beam: { reach: 77, alpha: 0.4, width: 0.55, texture: "torch_cone" }, // what it looks like
   },
 
+  // How dark a room looks when its lights are out. The baked floor and furniture are only ambient-dimmed, which
+  // is still quite readable, so an unlit room also gets a black wash over everything in it (people included):
+  // `alpha` at no light at all, easing to nothing by `litAt` (the illumination level at the room's centre).
+  // Night vision lifts it by the goggles' darkness compensation, so only the wearer sees into the dark.
+  blackout: { alpha: 0.9, litAt: 0.5, fade: 5 },
+
   fade: 12, // how quickly a switched light's glow follows its state (per second)
 };
