@@ -71,6 +71,7 @@ export const heistDefaults = {
       cone: lighting.flashlight.cone,
       color: lighting.flashlight.color,
       beam: lighting.flashlight.beam,
+      spill: lighting.flashlight.spill,
     },
     HearingComponent: { sensitivity: 1.2 },
     KnowledgeComponent: {},

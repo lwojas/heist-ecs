@@ -3,7 +3,7 @@ import { lighting } from "../../data/heist/Lighting.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { poolTexture, POOL_SIZE } from "../utils/heist/lightArt.js";
 import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
-import { beamReach } from "../utils/heist/beamClip.js";
+import { beamReach, underRoof } from "../utils/heist/beamClip.js";
 
 const BEAM_SPREAD = 0.275; // half the drawn beam's width, radians (the cone texture scaled by `width`)
 const BEAM_EASE = 14; // how quickly the drawn length follows a wall coming or going, per second
@@ -26,7 +26,7 @@ export class LightFxSystem extends System {
       const light = e.getComponent("LightSourceComponent");
       let rig = this.rigs.get(e.id);
       if (!rig) {
-        rig = { level: light.lit ? 1 : 0, sprites: light.pools.map((p) => this.make(p)), beam: light.beam ? this.makeBeam(light.beam.texture) : null, length: light.beam?.reach ?? 0 };
+        rig = { level: light.lit ? 1 : 0, sprites: light.pools.map((p) => this.make(p)), beam: light.beam ? this.makeBeam(light.beam.texture) : null, length: light.beam?.reach ?? 0, glow: light.spill ? this.makeGlow(light.spill) : null };
         this.rigs.set(e.id, rig);
       }
       const target = light.lit ? 1 : 0;
@@ -37,11 +37,17 @@ export class LightFxSystem extends System {
         rig.sprites[i].visible = rig.level > 0;
       });
       if (rig.beam) this.aim(rig, light, dt);
+      if (rig.glow) {
+        rig.glow.position.setTo(light.x, light.y);
+        rig.glow.alpha = light.spill.glow * rig.level;
+        rig.glow.visible = rig.level > 0 && !underRoof(light.x, light.y); // not over a roof it is under
+      }
     }
     for (const [id, rig] of this.rigs) {
       if (live.has(id)) continue;
       rig.sprites.forEach((s) => s.destroy());
       rig.beam?.destroy();
+      rig.glow?.destroy();
       this.rigs.delete(id);
     }
   }
@@ -61,6 +67,16 @@ export class LightFxSystem extends System {
   makeBeam(texture = "headlight_cone") {
     const s = game.add.sprite(0, 0, texture);
     s.anchor.setTo(0, 0.5);
+    s.blendMode = Phaser.blendModes.ADD;
+    spriteLayers.lighting.add(s);
+    return s;
+  }
+
+  // The soft white light round an officer, drawn like a pool but following them
+  makeGlow(spill) {
+    const s = game.add.sprite(0, 0, poolTexture("255,255,255", "soft"));
+    s.anchor.setTo(0.5);
+    s.scale.setTo(spill.radius / (POOL_SIZE / 2));
     s.blendMode = Phaser.blendModes.ADD;
     spriteLayers.lighting.add(s);
     return s;

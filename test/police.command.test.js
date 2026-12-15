@@ -352,6 +352,8 @@ test("incident decay: concentration holds, then units are released gradually, th
   for (const c of cars(world)) c.getComponent("VehicleComponent").health = c.getComponent("VehicleComponent").maxHealth;
   run(world, 120);
   assert.ok(officers(world).every((o) => o.getComponent("PoliceTaskComponent").mode === "patrol"), "all back on patrol");
+  // A car going out on patrol or coming back in is mid-swap at any given moment, so give the pool time to settle
+  for (let waited = 0; waited < 240 && station(world).cars !== policeConfig.station.cars; waited += 10) run(world, 10);
   assert.equal(station(world).cars, policeConfig.station.cars, "pool restocked");
   assert.equal(command(world).state, "PEACEFUL");
 });

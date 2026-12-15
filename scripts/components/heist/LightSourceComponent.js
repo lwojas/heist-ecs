@@ -21,6 +21,7 @@ export class LightSourceComponent {
     this.mobile = data.mobile ?? false;
     this.angle = data.angle ?? 0; // direction it points
     this.cone = data.cone ?? null; // full beam width in radians; null lights all around
+    this.spill = data.spill ? { ...data.spill } : null; // a small omni light around a mobile light's owner: { radius, intensity, falloff }
     this.beam = data.beam ? { ...data.beam } : null; // visual: { reach, alpha, width } of a beam drawn for a mobile light
   }
 }

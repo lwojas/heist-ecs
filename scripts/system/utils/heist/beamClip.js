@@ -4,6 +4,11 @@ import { rectContains } from "./geometry.js";
 const STEP = 6; // px between checks along a ray for a roof
 const OPAQUE = 0.5; // a roof this solid hides what is under it (as in RoofSystem's coveredByRoof)
 
+// Is this point hidden by an opaque roof (a cop inside a building, seen from outside)?
+export function underRoof(x, y) {
+  return (svc("Roofs").covers ?? []).some((c) => c.roof.alpha > OPAQUE && rectContains(c.bounds, x, y));
+}
+
 // How far a drawn beam may reach before something stops it. A beam is drawn as a sprite above the roofs, so
 // without this it would lie over rooftops. Two things stop it: a wall, and a roof hiding the room it would
 // go into. A beam that starts under a roof (a cop inside while the player is outside) reaches nowhere, and

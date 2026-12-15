@@ -158,10 +158,13 @@ export class Illumination {
     for (const { id, comp } of this.mobile) {
       if (!comp.lit || id === excludeId) continue;
       const d = Math.hypot(x - comp.x, y - comp.y);
-      if (d >= comp.radius) continue;
-      if (comp.cone != null && d > 4 && Math.abs(angleDiff(comp.angle, Math.atan2(y - comp.y, x - comp.x))) > comp.cone / 2) continue;
+      let add = 0;
+      if (comp.spill && d < comp.spill.radius) add += comp.spill.intensity * (1 - d / comp.spill.radius) ** comp.spill.falloff; // all round
+      const inCone = comp.cone == null || d <= 4 || Math.abs(angleDiff(comp.angle, Math.atan2(y - comp.y, x - comp.x))) <= comp.cone / 2;
+      if (d < comp.radius && inCone) add += comp.intensity * (1 - d / comp.radius) ** comp.falloff; // along the beam
+      if (add <= 0) continue;
       if (!this.nav.isBlockedAt(comp.x, comp.y) && !this.nav.lineClear(comp.x, comp.y, x, y)) continue;
-      level += comp.intensity * (1 - d / comp.radius) ** comp.falloff;
+      level += add;
     }
     return Math.min(1, level);
   }

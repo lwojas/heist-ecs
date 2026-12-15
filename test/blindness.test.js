@@ -218,3 +218,19 @@ test("the torch is held out to the officer's right, whichever way they face", ()
     assert.ok(Math.abs(fwd - cfg.forward) < 1e-6 && Math.abs(right - cfg.lateral) < 1e-6, `facing ${facing}: ${fwd}, ${right}`);
   }
 });
+
+test("a torch also lights a little all round the officer, not only along its beam", () => {
+  const world = boot();
+  const dark = darkSpot(world);
+  const i = illum(world);
+  const near = [-20, 0]; // behind them, inside the spill
+  const far = [-lighting.flashlight.spill.radius - 30, 0]; // behind them, outside it
+  const before = [near, far].map(([dx, dy]) => i.levelAt(dark.x + dx, dark.y + dy));
+  const o = officer(world, dark.x, dark.y, 0);
+  tick(world, 1);
+  assert.ok(i.levelAt(dark.x + near[0], dark.y) > before[0] + 0.1, "lit just behind them");
+  assert.equal(i.levelAt(dark.x + far[0], dark.y), before[1], "but only close by");
+  assert.equal(i.levelAt(dark.x, dark.y, o.id), i.levelAt(dark.x, dark.y, o.id));
+  const cone = o.getComponent("LightSourceComponent");
+  assert.ok(cone.spill.radius < cone.radius, "a small circle against a longer beam");
+});

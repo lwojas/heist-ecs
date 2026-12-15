@@ -47,6 +47,9 @@ export const lighting = {
     sightRange: 77, // how far the officer can see along the beam, however dark
     color: "255,255,255", // pure white
     beam: { reach: 77, alpha: 0.4, width: 0.55, texture: "torch_cone" }, // what it looks like
+    // A little light all round the officer as well as the beam: it lights the ground at their feet, and in a
+    // dark room it lifts the blackout wash around them (see BlackoutFxSystem). `glow` is its drawn strength.
+    spill: { radius: 48, intensity: 0.45, falloff: 1, glow: 0.22 },
   },
 
   // How dark a room looks when its lights are out. The baked floor and furniture are only ambient-dimmed, which
