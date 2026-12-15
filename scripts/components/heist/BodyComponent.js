@@ -7,6 +7,7 @@ export class BodyComponent {
     this.handsDisabled = false;
     this.dead = false;
     this.killerFaction = null; // who killed them, once dead (a faction in Law.js `lawfulFactions` makes the body not worth reporting)
+    this.diedAt = null; // clock time of death (AftermathSystem removes old bodies that are off screen)
     this.incapacitated = false;
     this.lastDamagedAt = -999;
     this.lastCombatAt = -999;

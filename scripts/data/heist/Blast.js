@@ -18,3 +18,6 @@ export const blast = {
   // bodies in the blast zone are gone (an ambulance service can take this over later).
   recovery: { seconds: 90 },
 };
+
+// Bodies are not kept forever: once one is this old and nobody can see it, it is cleared away.
+export const corpses = { offscreenSeconds: 180 };

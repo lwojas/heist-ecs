@@ -94,6 +94,7 @@ export function kill(target, shooter, from = null) {
   const actor = target.getComponent("ActorComponent");
   if (body) {
     body.dead = true;
+    body.diedAt = now();
     body.killerFaction = shooter?.getComponent("ActorComponent")?.faction ?? null;
   }
   const move = target.getComponent("MoveComponent");

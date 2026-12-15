@@ -1,4 +1,5 @@
 import { System } from "../System.js";
+import { corpses } from "../../data/heist/Blast.js";
 import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { now, emit, log, despawn, entityManager, isAlive } from "../utils/heist/world.js";
 import { allBuildings, recoverBuilding } from "../utils/heist/buildings.js";
@@ -31,6 +32,7 @@ export class AftermathSystem extends System {
       emit(HeistEvents.AFTERMATH_CLEARED, { x: at.x, y: at.y, radius: a.radius });
       despawn(zone);
     }
+    this.sweepOldBodies(t);
     if (reopened) log(`Clean-up complete: ${reopened} ${reopened === 1 ? "building" : "buildings"} reopened`, "info");
   }
 
@@ -41,5 +43,19 @@ export class AftermathSystem extends System {
       return pos && e.hasComponent("ActorComponent") && !e.hasComponent("PlayerComponent") && !isAlive(e) && e.getComponent("BodyComponent")?.dead && dist(x, y, pos.x, pos.y) <= radius;
     });
     for (const body of dead) despawn(body);
+  }
+
+  // A body lying around for `corpses.offscreenSeconds` goes once it is off screen (never in front of the
+  // player). Headless runs have no camera, so everything counts as off screen there.
+  sweepOldBodies(t) {
+    const view = game.camera?.view;
+    const old = entityManager().world.filter((e) => {
+      const body = e.getComponent("BodyComponent");
+      if (!body?.dead || body.diedAt == null || e.hasComponent("PlayerComponent")) return false;
+      if (t - body.diedAt < corpses.offscreenSeconds) return false;
+      const pos = e.getComponent("Position");
+      return !(view && pos && view.contains(pos.x, pos.y));
+    });
+    for (const body of old) despawn(body);
   }
 }
