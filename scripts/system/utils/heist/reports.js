@@ -20,7 +20,7 @@ export function levelForHeat(heat) {
   return level;
 }
 
-const LEAD_TYPES = ["violence", "murder", "shooting", "body", "officer_down", "gunshot", "explosion"];
+const LEAD_TYPES = ["violence", "murder", "shooting", "body", "officer_down", "gunshot", "explosion", "unconscious"];
 const SAME_SPOT = 40; // casualties this close are the same casualty
 
 // Evidence of where the trouble moved. Police only learn it from radio (officer
@@ -51,6 +51,11 @@ function addFactLeads(report, facts) {
     addLead(report, f.x, f.y, f.t, f.type);
     if (f.type === "body") countCasualty(report.knownBodies, f);
     if (f.type === "officer_down") countCasualty(report.knownOfficersDown, f);
+    // Someone found out cold is a place to look and a body count for the threat, but not a death: no homicide
+    if (f.type === "unconscious" && f.subjectId && !report.knownUnconscious.some((u) => u.id === f.subjectId)) {
+      const stillOut = entityManager().getEntityById(f.subjectId)?.getComponent("BodyComponent")?.unconscious;
+      report.knownUnconscious.push({ id: f.subjectId, x: f.x, y: f.y, wokenAt: stillOut ? null : now() });
+    }
     // a death is known: this is a homicide from now on (the lead types above are the ones that mean one)
     if (["body", "murder", "officer_down"].includes(f.type)) report.homicide = true;
   }

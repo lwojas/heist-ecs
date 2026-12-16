@@ -5,6 +5,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { now, getPlayer, isAlive, entityManager, trace, log } from "../utils/heist/world.js";
 import { canSeePoint, hearing, describeAppearance, addFact, fuzzPosition, establishmentAt } from "../utils/heist/perception.js";
 import { dist } from "../utils/heist/geometry.js";
+import { assessFind } from "../utils/heist/nonlethal.js";
 
 // Information propagation. Nothing in the world is globally known: crimes and
 // noises are delivered only to NPCs who could see or hear them, and each of
@@ -74,6 +75,11 @@ export class InformationSystem extends System {
     for (const e of em.world) {
       const pos = e.getComponent("Position");
       const body = e.getComponent("BodyComponent");
+      if (body?.unconscious && !body.dead && !e.hasComponent("PlayerComponent")) {
+        // Out cold is only news where it is anomalous: assessFind decides that when somebody actually looks
+        scenes.push({ id: e.id, type: "unconscious", x: pos.x, y: pos.y, subject: e });
+        continue;
+      }
       if (body?.dead && !e.hasComponent("PlayerComponent")) {
         const police = e.getComponent("ActorComponent")?.faction === "police";
         // a body that police left (a lawful killing, Law.js) is found and gawked at, but there is nothing to report
@@ -94,6 +100,10 @@ export class InformationSystem extends System {
     for (const s of scenes) {
       if (knowledge.seenScenes.has(s.id) || !canSeePoint(observer, s.x, s.y)) continue;
       knowledge.seenScenes.add(s.id);
+      if (s.type === "unconscious") {
+        this.noticeUnconscious(observer, knowledge, s, t);
+        continue;
+      }
       const fact = addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id });
       if (s.lawful) fact.reported = true; // already dealt with: nobody calls it in, and police who find it do not radio it
       // Make the discovery visible: a feed line and a short label over the finder
@@ -104,6 +114,24 @@ export class InformationSystem extends System {
       }
       log(`${observer.getComponent("ActorComponent").name} found ${s.type === "officer_down" ? "a downed officer" : "a body"}`, "witness");
     }
+  }
+
+  // Someone lying out cold. Where they are decides whether that is a find (a report) or nothing at all:
+  // a resident asleep at home is not an incident, a person on the pavement is.
+  noticeUnconscious(observer, knowledge, scene, t) {
+    const find = assessFind(scene.subject);
+    const mind = observer.getComponent("MindComponent");
+    const name = observer.getComponent("ActorComponent").name;
+    if (!find.suspicious) {
+      trace(`${name} sees someone asleep (${find.context}): nothing to report`);
+      return;
+    }
+    addFact(knowledge, { type: "unconscious", how: "saw", x: scene.x, y: scene.y, t, perpId: null, tags: [], subjectId: scene.id, severity: find.severity });
+    if (mind) {
+      mind.noticeText = "FOUND UNCONSCIOUS";
+      mind.noticeUntil = t + 3;
+    }
+    log(`${name} found someone unconscious (${find.context}${find.count > 1 ? `, ${find.count} down` : ""})`, "witness");
   }
 
   onCrime(ev) {
@@ -133,6 +161,8 @@ export class InformationSystem extends System {
         establishmentId: ev.establishmentId ?? null,
         severity: ev.severity,
       });
+      // Seeing someone dropped by a taser alarms people within its panic radius; a dart is too quiet to
+      if (ev.alarmRadius && dist(op.x, op.y, ev.x, ev.y) <= ev.alarmRadius) observer.getComponent("KnowledgeComponent").seenViolenceAt = t;
     }
   }
 
@@ -172,6 +202,12 @@ export class InformationSystem extends System {
           knowledge.lastHeardShot.estimate = guess;
           knowledge.lastHeardShot.factId = fact.id;
         }
+      } else if (ev.kind === "taser") {
+        // A crackle is not a gunshot: no shot record (police read those), and not a report. It is something
+        // odd over there, which people nearby may go and look at (ReactionSystem: investigate).
+        const seen = !!source && canSeePoint(listener, ev.x, ev.y);
+        const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.25 + heard.walls * 60);
+        knowledge.lastHeardCommotion = { x: ev.x, y: ev.y, t, dist: heard.dist, walls: heard.walls, clarity: heard.clarity, seen, estimate: seen ? null : guess, factId: null, ambiguous: true };
       } else if (ev.kind === "glass") {
         const guess = fuzzPosition(ev.x, ev.y, heard.dist * 0.2 + heard.walls * 40);
         addFact(knowledge, { type: "burglary", how: "heard", x: guess.x, y: guess.y, t });

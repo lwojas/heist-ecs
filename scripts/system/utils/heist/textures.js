@@ -70,6 +70,19 @@ export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   dctx.fillRect(0, 0, 8, 8);
   register("blood_drop", drop);
 
+  // the "z" a sleeper breathes out (FxSystem), drawn upright: it is a particle, never rotated with the body
+  const z = canvas(12, 12);
+  const zctx = z.getContext("2d");
+  zctx.font = "bold 11px sans-serif";
+  zctx.textAlign = "center";
+  zctx.textBaseline = "middle";
+  zctx.lineWidth = 2.5;
+  zctx.strokeStyle = "#101820";
+  zctx.strokeText("z", 6, 6.5);
+  zctx.fillStyle = "#e8f1ff";
+  zctx.fillText("z", 6, 6.5);
+  registerLight("sleep_z", z);
+
   register("locker", drawLocker());
   register("weapon_crate", drawWeaponCrate());
   registerTransformerTextures();

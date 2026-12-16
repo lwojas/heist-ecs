@@ -6,6 +6,8 @@ export const crimeSeverity = {
   gunshot: 0.6,
   shooting: 0.85,
   violence: 0.85,
+  assault: 0.6, // a non-lethal attack (dart, taser): each weapon sets its own in NonLethal.js
+  unconscious: 0.75, // found someone out cold where they should not be (NonLethal.js)
   theft_vehicle: 0.6,
   burglary: 0.7,
   murder: 1,
@@ -22,6 +24,8 @@ export const crimeLabels = {
   gunshot: "SHOTS FIRED",
   shooting: "SHOOTING",
   violence: "ASSAULT",
+  assault: "ASSAULT",
+  unconscious: "PERSON DOWN",
   theft_vehicle: "VEHICLE THEFT",
   burglary: "BURGLARY",
   murder: "HOMICIDE",

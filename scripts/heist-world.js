@@ -31,6 +31,7 @@ import { PoliceWatchSystem } from "./system/heist/PoliceWatchSystem.js";
 import { PoliceSystem } from "./system/heist/PoliceSystem.js";
 import { PoliceMountSystem } from "./system/heist/PoliceMountSystem.js";
 import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
+import { UnconsciousSystem } from "./system/heist/UnconsciousSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
 import { MeleeSystem } from "./system/heist/MeleeSystem.js";
@@ -104,6 +105,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     watch: new PoliceWatchSystem(),
     police: new PoliceSystem(),
     director: new PoliceDirectorSystem(),
+    unconscious: new UnconsciousSystem(),
     mount: new PoliceMountSystem(),
     pathFollow: new PathFollowSystem(),
     blindness: new BlindnessSystem(),
@@ -183,6 +185,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.police.update(dt);
       s.arrest.update(dt);
       s.director.update(dt);
+      s.unconscious.update(dt);
       s.mount.update();
       s.pathFollow.update();
       s.blindness.update();

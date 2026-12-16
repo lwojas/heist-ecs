@@ -122,3 +122,14 @@ export const blastFx = {
 };
 
 export const carColors = ["#59626f", "#7a2c2c", "#2c4c7c", "#355a40"];
+
+// The "z z z" over someone out cold: a slow emitter of upright letters drifting up and sideways, fading as they go
+export const sleepFx = {
+  offset: { x: 8, y: -12 }, // from the sleeper, in world px (screen space: it does not turn with the body)
+  max: 6,
+  life: 1900, // ms
+  every: 650, // ms between letters
+  rise: [-26, -16], // px/s vertical (negative is up)
+  drift: [6, 14], // px/s sideways
+  scale: [0.7, 1.3],
+};

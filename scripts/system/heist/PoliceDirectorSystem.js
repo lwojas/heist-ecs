@@ -3,7 +3,7 @@ import { policeConfig } from "../../data/heist/Police.js";
 import { wantedLevels } from "../../data/heist/Wanted.js";
 import { now, isAlive, log, trace, entityManager, svc } from "../utils/heist/world.js";
 import { openReports, allReports, pressurePoint, levelForHeat } from "../utils/heist/reports.js";
-import { knowledgeState, incidentClass, planFor, threatOf, lastLeadAt, officersDown, trackConfidence, predictPosition, closeIncident } from "../utils/heist/incidents.js";
+import { incidentType, knowledgeState, incidentClass, planFor, threatOf, lastLeadAt, officersDown, trackConfidence, predictPosition, closeIncident } from "../utils/heist/incidents.js";
 import { policeSettings, findStation, findCommand, routeCar, standDownCar, spawnPoliceCar, nextUnitNumber } from "../utils/heist/fleet.js";
 import { assignOfficer, assignCar, releaseOfficer, releaseCar, focusOf } from "../utils/heist/dispatch.js";
 import { dist, clamp } from "../utils/heist/geometry.js";
@@ -188,7 +188,7 @@ export class PoliceDirectorSystem extends System {
   // Fill the plan: the nearest free units first, then units from lighter incidents. A unit that is in
   // contact with a suspect is never taken, and a lighter incident is never left below its reserve.
   staff(r, ctx, t) {
-    if (t < r.createdAt + cfg.response.callHandlingSeconds) return;
+    if (t < r.createdAt + cfg.response.callHandlingSeconds + (incidentType(r).dispatchDelay ?? 0)) return;
     const plan = ctx.plan.get(r.id);
     const mine = ctx.threat.get(r.id);
     const at = focusOf(r, t);

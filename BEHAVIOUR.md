@@ -49,6 +49,15 @@ Fists and the knife are `melee: true` entries in `Weapons.js`, swung by `MeleeSy
 - **A knife only threatens at arm's length.** Being aimed at needs the wielder within the weapon's `range` (36px for the knife), so civilians are not scared by a blade across the street.
 - **Only the controlled actor swings.** Nothing in the AI sets `wantsMelee` yet, so civilians and police never attack in melee.
 
+### Non-lethal knock-outs
+
+The dart gun and taser (`NonLethal.js`) put someone out cold instead of hurting them. Unconscious people are `isAlive() == false`, so they see, hear, think, move and call nothing, and a dart or taser never creates a `body`. How the rest of the world finds out:
+
+- **Dart: nothing is heard.** No `NOISE`, no gunshot fact. Only someone who sees it happen files an `assault` (low severity, no panic).
+- **Taser: crackle and sight.** A `taser` noise is heard within its radius (muffled by walls) and recorded as `lastHeardCommotion`, never `lastHeardShot`, so police do not treat it as gunfire and nobody panics from the sound alone; someone who hears it unseen may go and look (the `investigate` reaction). Anyone who *sees* it within the panic radius is alarmed like seeing violence and holds an `assault` fact. Seen by police, it is a crime they saw and the usual identification applies.
+- **Finding a sleeper** is a scene like a body, but whether it is a find depends on where they lie: a home is nothing; a street, shop or restricted room is an `unconscious` fact (severity rises with how many are together, and two or more are suspicious anywhere). It is reported like any fact.
+- **The response** is a local incident with no suspect: the nearest units come (after a short extra delay), an officer wakes the person, the team stays `lingerSeconds`, then the incident closes and they leave. Several bodies raise the threat so more units come. It never enters `hunt` or `pursue` by itself.
+
 ### Bombs
 
 The remote bomb (`remote_bomb`, run by `BombSystem`, see [CONTROLS.md](CONTROLS.md#remote-bomb)) is the clearest case of "an event at a place, and a separate question of who did it". Who finds out what:

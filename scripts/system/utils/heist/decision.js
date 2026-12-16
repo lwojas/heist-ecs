@@ -28,8 +28,16 @@ export function unexplainedSound(sound, { now, threatened = false }) {
   if (!sound?.estimate || threatened) return 0;
   const age = now - sound.t;
   if (age > SOUND_MEMORY) return 0;
-  if (sound.seen || sound.walls < 1 || sound.dist < CLOSE_SOUND) return 0;
+  // An `ambiguous` sound (a taser's crackle) is unexplained even in the open: nobody mistakes it for a threat
+  if (sound.seen || (sound.walls < 1 && !sound.ambiguous) || sound.dist < CLOSE_SOUND) return 0;
   return 1 - age / SOUND_MEMORY;
+}
+
+// The sound an NPC is most likely to go and look into: the newer of a heard gunshot and a heard commotion
+export function latestSound(knowledge) {
+  const shot = knowledge.lastHeardShot;
+  const odd = knowledge.lastHeardCommotion;
+  return !odd || (shot && shot.t >= odd.t) ? shot : odd;
 }
 
 export function assessDanger(ctx) {

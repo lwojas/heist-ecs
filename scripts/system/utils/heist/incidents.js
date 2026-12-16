@@ -1,4 +1,5 @@
 import { policeConfig } from "../../../data/heist/Police.js";
+import { nonLethal } from "../../../data/heist/NonLethal.js";
 import { nav, log, trace } from "./world.js";
 import { dist } from "./geometry.js";
 
@@ -34,6 +35,8 @@ export function threatOf(report, suspect = null) {
     (report.identified ? w.identified : 0) +
     (report.dangerous ? w.dangerous : 0) +
     officersDown(report) * w.perOfficerDown +
+    Math.max(0, report.knownUnconscious.length - 1) * nonLethal.police.perExtraBodyThreat + // several bodies together are a bigger deal than one
+
     (off ? off.kills * w.perKill + off.policeKills * w.perPoliceKill : 0)
   );
 }

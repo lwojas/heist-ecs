@@ -1,3 +1,5 @@
+import { nonLethal } from "./NonLethal.js";
+
 // Police command tuning. Response is a plan chosen by how dangerous an incident is: the nearest
 // cars and the nearest officers on foot (see `tiers`). A "car" is a patrol car and its crew, which
 // get out at the scene.
@@ -141,5 +143,10 @@ export const policeConfig = {
   // Incident types with special handling
   incidentTypes: {
     explosion: { anonymous: true, scoreBonus: 0.3 }, // about the event, not the player
+    // Someone found out cold where they should not be: a local incident with no suspect. Police wake them,
+    // stay a while and leave (UnconsciousSystem); `dispatchDelay` is extra time before anyone is sent.
+    unconscious: { anonymous: true, local: true, dispatchDelay: nonLethal.police.dispatchDelay },
+    // Someone seen being put to sleep, with no suspect: the same kind of local incident once everyone is up
+    assault: { local: true },
   },
 };

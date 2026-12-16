@@ -39,6 +39,7 @@ export class CrimeReportComponent {
     this.track = null; // { x, y, t, vx, vy, speed, heading, vehicleId, inVehicle } best intel on the suspect
     this.phase = "fresh"; // fresh | investigating | stale | resolved, owned by PoliceDirectorSystem
     this.knownBodies = []; // { x, y } casualties police know about
+    this.knownUnconscious = []; // { id, x, y, wokenAt } people found out cold; several raise the threat, all woken lets it close
     this.knownOfficersDown = []; // { x, y } downed officers police know about
     this.downedOfficerIds = []; // officers of this incident who were shot or killed
     this.homicide = false; // a death is known (set once, never cleared)

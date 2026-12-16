@@ -12,7 +12,7 @@ import { dist, clamp } from "../utils/heist/geometry.js";
 
 const cfg = policeConfig;
 const SCAN_SECONDS = 0.25;
-const RADIO_TYPES = ["body", "officer_down", "explosion", "murder", "shooting", "violence"];
+const RADIO_TYPES = ["body", "officer_down", "explosion", "murder", "shooting", "violence", "unconscious"];
 
 const comp = (entity) => entity.getComponent("CrimeReportComponent");
 

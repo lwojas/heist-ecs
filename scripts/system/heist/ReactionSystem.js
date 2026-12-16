@@ -3,7 +3,7 @@ import { System } from "../System.js";
 import { now, getPlayer, isAlive, nav, trace, entityManager } from "../utils/heist/world.js";
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { dist, angleTo, angleDiff, clamp } from "../utils/heist/geometry.js";
-import { scoreReactions, chooseReaction, callThreshold, unexplainedSound } from "../utils/heist/decision.js";
+import { scoreReactions, chooseReaction, callThreshold, unexplainedSound, latestSound } from "../utils/heist/decision.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { panicConfig } from "../../data/heist/Panic.js";
 
@@ -37,6 +37,10 @@ export class ReactionSystem extends System {
       const body = npc.getComponent("BodyComponent");
       if (body.dead) {
         mind.state = "dead";
+        continue;
+      }
+      if (body.incapacitated) {
+        mind.state = "unconscious"; // out cold: no reactions, no calls (nonlethal.js wakes them)
         continue;
       }
       if (t < mind.nextThink) continue;
@@ -93,8 +97,10 @@ export class ReactionSystem extends System {
     if (gunshot > 0 || (seesPlayer && raised) || aimed || recentAim > 0 || hurt > 0) mind.lastDangerAt = t;
     const directThreat = aimed || recentAim > 0 || (seesPlayer && raised) || violence > 0 || hurt > 0;
     const bodyFact = this.unseenBody(knowledge, mind);
-    const unexplained = unexplainedSound(shot, { now: t, threatened: directThreat });
-    const canInvestigate = mind.state === "investigate" || (mind.state === "idle" && !!shot && shot.t > mind.investigatedShotT);
+    // Gunfire alarms (above); a gunshot or a taser's crackle heard out of sight can also be gone and looked at
+    const heard = latestSound(knowledge);
+    const unexplained = unexplainedSound(heard, { now: t, threatened: directThreat });
+    const canInvestigate = mind.state === "investigate" || (mind.state === "idle" && !!heard && heard.t > mind.investigatedShotT);
 
     const hide = this.hidingSpot(npc, pp);
     const ctx = {
@@ -233,7 +239,7 @@ export class ReactionSystem extends System {
   beginInvestigation(npc, t) {
     const mind = npc.getComponent("MindComponent");
     const knowledge = npc.getComponent("KnowledgeComponent");
-    const shot = knowledge.lastHeardShot;
+    const shot = latestSound(knowledge);
     const spot = nav().nearestFree(shot.estimate.x, shot.estimate.y) ?? shot.estimate;
     mind.investigatedShotT = shot.t;
     mind.investigation = {

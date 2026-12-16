@@ -4,6 +4,15 @@ How to play HEIST, and what in the map you can touch. For what police and civili
 
 The goal: raise **$2,500** in *deposited* cash before the bomb collar's **12:00** timer runs out (`RunConfig.js`). Cash you are carrying is lost if you die or are arrested; deposited cash is safe.
 
+## Non-lethal tools
+
+The **dart gun** and **taser** are fired with left click like a gun and each takes one weapon-wheel slot. A hit puts the target out cold (unconscious, not hurt). Neither counts as a drawn weapon: holding one does not frighten anyone or mark you as armed. Numbers are in `data/heist/NonLethal.js`.
+
+- **Dart gun**: silent (no noise at all), long range, one kind of dart, limited ammunition. Out for about a minute and a half.
+- **Taser**: short range, loud crackle (people nearby may come and look; it is not heard as a gunshot), alarms anyone who sees it, out for about half a minute.
+
+Someone out cold is only a problem if they are found somewhere they should not be: a street, a shop floor, behind a till. A resident asleep at home is not. A find calls police out to wake them, and they stay in the area a while and leave. It never starts a manhunt on its own; being seen doing it still can.
+
 ## Controls
 
 Keyboard and mouse, twin-stick style (`HeistInputSystem`).
@@ -104,7 +113,7 @@ Walk up to something and hold **E**. The closest enabled interactable in range i
 | Searchable | 44 | 1.2 s | Rolls its loot table once, then is empty |
 | Stash locker | 54 | 0.9 s | Banks all the cash you carry |
 | Dropped weapon | 38 | none | Picks up the weapon and its ammo |
-| Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun, remote bomb) |
+| Weapon crate | 44 | 0.6 s | Gives the weapon inside once (knife, SMG, shotgun, dart gun, taser, remote bomb) |
 | Transformer | 48 | 1.2 s | The power box outside each jewellery store (Carat & Co and the others on its template). Hold E to cut the store's power, again to restore it. Interior and door lights go out, so people inside lose sight (see below) |
 
 ### Vehicles
@@ -142,7 +151,7 @@ Hold E to bank everything you are carrying. Depositing is the only way to make c
 
 ### Weapon crates
 
-For testing, four crates sit just below the first stash locker, holding a knife, an SMG, a shotgun and three remote bombs. They are set out in `data/heist/WeaponCrates.js`. A new weapon goes straight into your hand and joins the wheel.
+For testing, four crates sit just below the first stash locker, holding a knife, an SMG, a shotgun, a dart gun, a taser and three remote bombs. They are set out in `data/heist/WeaponCrates.js`. A new weapon goes straight into your hand and joins the wheel.
 
 ### Dropped weapons
 

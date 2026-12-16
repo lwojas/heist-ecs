@@ -17,6 +17,7 @@ export const offenceHeat = {
   burglary: 12,
   theft_vehicle: 10,
   violence: 8,
+  assault: 5, // knocking someone out: a real offence, but nowhere near a killing
   shooting: 8,
   murder: 20,
   armed_person: 0,

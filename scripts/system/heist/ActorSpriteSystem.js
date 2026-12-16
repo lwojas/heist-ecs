@@ -57,10 +57,19 @@ export class ActorSpriteSystem extends System {
       const mind = entity.getComponent("MindComponent");
       let pose = "base";
       if (!isAlive(entity)) {
-        this.setTexture(sprite, `${comp.spriteKey}_dead`);
+        // out cold lies down without the blood
+        this.setTexture(sprite, `${comp.spriteKey}_${entity.getComponent("BodyComponent")?.dead ? "dead" : "asleep"}`);
         // a body lies on the ground: below vehicles (fg1) as well as below the living
-        if (entity.hasComponent("BodyComponent") && sprite.parent !== spriteLayers.fg0) spriteLayers.fg0.add(sprite);
+        if (entity.hasComponent("BodyComponent") && sprite.parent !== spriteLayers.fg0) {
+          sprite.heistLaidDown = true;
+          spriteLayers.fg0.add(sprite);
+        }
         continue;
+      }
+      // someone who came round gets back on their feet, in the layer they started in
+      if (sprite.heistLaidDown) {
+        sprite.heistLaidDown = false;
+        spriteLayers[comp.layer]?.add(sprite);
       }
       const sightless = (entity.getComponent("SightComponent")?.status ?? "normal") !== "normal";
       const melee = holder && !mind?.handsUp && !sightless ? meleePose(holder) : null;

@@ -139,10 +139,11 @@ export class HeistInputSystem extends System {
       const wheel = this.wheel(e, pointer);
       const melee = !!heldDef(holder)?.melee;
       // a bomb is carried, not pointed at anyone: it never reads as a drawn weapon
-      holder.raised = !!holder.weaponId && !heldDef(holder)?.placed && (rmb || lmb || t < holder.raisedUntil || precision.active);
+      // (nor is a dart gun or taser: a tool in hand is not a drawn weapon)
+      holder.raised = !!holder.weaponId && !heldDef(holder)?.placed && !heldDef(holder)?.nonlethal && (rmb || lmb || t < holder.raisedUntil || precision.active);
       aim.wantsFire = lmb && !!holder.weaponId && !melee && !wheel;
       aim.wantsMelee = lmb && melee && !wheel; // bare hands count: nothing held is fists
-      if (lmb && holder.weaponId && !heldDef(holder)?.placed && !wheel) holder.raisedUntil = t + 1.2;
+      if (lmb && holder.weaponId && !heldDef(holder)?.placed && !heldDef(holder)?.nonlethal && !wheel) holder.raisedUntil = t + 1.2;
 
       if (this.reloadPressed && weapons[holder.weaponId]) svc("FirearmSystem").startReload(holder);
       if (!k.interact.isDown) this.waitForRelease = false;

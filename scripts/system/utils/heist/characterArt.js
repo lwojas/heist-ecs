@@ -239,6 +239,34 @@ export function drawDead(role) {
   return c;
 }
 
+// Out cold, not dead: the same footprint as a body but no blood, limbs loose by the sides, head resting
+// on one cheek. The drifting "z"s are an emitter in FxSystem, so they stay upright whichever way the body lies.
+export function drawAsleep(role) {
+  const col = roleColors[role] ?? roleColors.customer;
+  const c = canvas(64, 48);
+  const ctx = c.getContext("2d");
+  const cy = 24;
+  ellipse(ctx, 33 + style.shadow.dx * 0.5, cy + 2.5, 22, 11, "rgba(0,0,0,0.3)");
+  // legs straight, slightly apart
+  limb(ctx, 24, cy - 3, 5, cy - 4.5, 5, col.legs);
+  limb(ctx, 24, cy + 3, 5.5, cy + 5, 5, col.legs);
+  inkedEllipse(ctx, 3.4, cy - 4.8, 3.4, 2.5, col.shoe, -0.1);
+  inkedEllipse(ctx, 3.8, cy + 5.4, 3.4, 2.5, col.shoe, 0.15);
+  // arms resting at the sides
+  limb(ctx, 40, cy - 9.4, 31, cy - 12.5, 4.1, col.body);
+  limb(ctx, 40, cy + 9.4, 31, cy + 12.5, 4.1, col.body);
+  inkedEllipse(ctx, 28.6, cy - 13.2, 2.4, 2.4, col.skin);
+  inkedEllipse(ctx, 28.6, cy + 13.2, 2.4, 2.4, col.skin);
+  inkedEllipse(ctx, 23.5, cy, 5, 7.2, col.legs);
+  inked(ctx, volume(ctx, 31, cy, 9, col.body), (g) => g.ellipse(31, cy, 9.2, 7.4, 0, 0, Math.PI * 2));
+  inked(ctx, volume(ctx, 40, cy, 11, col.body), (g) => g.ellipse(40, cy, 5.6, 10, 0, 0, Math.PI * 2));
+  // head turned to one side
+  inked(ctx, volume(ctx, 49.5, cy + 1.5, 5.2, col.skin), (g) => g.arc(49.5, cy + 1.5, 5.1, 0, Math.PI * 2));
+  ellipse(ctx, 48.2, cy + 0.8, 4.2, 4.3, col.hair);
+  if (col.hat) inkedEllipse(ctx, 56, cy + 9, 4.2, 4.2, col.hat);
+  return c;
+}
+
 export function registerCharacters() {
   for (const role of Object.keys(roleColors)) {
     for (const pose of ["base", "gun", "up", "knifeready"]) {
@@ -246,5 +274,6 @@ export function registerCharacters() {
     }
     for (const pose of [...MELEE_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
     register(`pawn_${role}_dead`, drawDead(role));
+    register(`pawn_${role}_asleep`, drawAsleep(role));
   }
 }

@@ -1,3 +1,5 @@
+import { nonLethal } from "./NonLethal.js";
+
 // Weapon definitions. Anything that can hold a weapon (player, guard, police)
 // shares these through WeaponHolderComponent.weaponId.
 export const weapons = {
@@ -36,6 +38,38 @@ export const weapons = {
     range: 480,
     noise: 480,
     reload: 1.5,
+  },
+
+  // Non-lethal tools: fired by FirearmSystem like any gun, but a hit puts the target to sleep instead of
+  // hurting them (utils/heist/nonlethal.js). `nonlethal` names the entry in NonLethal.js with the numbers; the
+  // tool is never "raised" (it does not read as a drawn weapon) and makes no gunshot noise.
+  dart_gun: {
+    name: "DART GUN",
+    nonlethal: "dart",
+    damage: 0,
+    pellets: 1,
+    auto: false,
+    magSize: nonLethal.dart.magSize,
+    cooldown: nonLethal.dart.cooldown,
+    spread: nonLethal.dart.spread,
+    range: nonLethal.dart.range,
+    noise: nonLethal.dart.noise,
+    reload: nonLethal.dart.reload,
+  },
+  taser: {
+    name: "TASER",
+    nonlethal: "taser",
+    damage: 0,
+    pellets: 1,
+    auto: false,
+    magSize: nonLethal.taser.magSize,
+    cooldown: nonLethal.taser.cooldown,
+    spread: nonLethal.taser.spread,
+    range: nonLethal.taser.range,
+    noise: nonLethal.taser.noise,
+    noiseKind: "taser", // the crackle is its own sound: it is not heard as a gunshot
+    spendOnHit: true, // a cartridge is used up only when it puts someone out (a miss costs nothing but the cooldown)
+    reload: nonLethal.taser.reload,
   },
 
   // Planted, not fired: a click sets it down, and with it in hand (and one planted) a click sets it off.

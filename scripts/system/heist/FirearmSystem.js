@@ -4,6 +4,7 @@ import { weapons, freeAimRegionOdds, SILENCER_NOISE_FACTOR } from "../../data/he
 import { now, nav, emit, entityManager, isAlive, log, svc } from "../utils/heist/world.js";
 import { policeConfig } from "../../data/heist/Police.js";
 import { applyDamage } from "../utils/heist/combat.js";
+import { knockOut } from "../utils/heist/nonlethal.js";
 import { pointSegment, dist } from "../utils/heist/geometry.js";
 import { random, pickWeighted } from "../utils/heist/rng.js";
 
@@ -64,8 +65,11 @@ export class FirearmSystem extends System {
   fire(shooter, holder, aim, def, t) {
     holder.mag--;
     holder.cooldown = def.cooldown;
-    holder.raised = true;
-    holder.raisedUntil = t + 1.6;
+    // A dart gun or taser is a tool, not a drawn weapon: it does not make the holder "armed" to anyone watching
+    if (!def.nonlethal) {
+      holder.raised = true;
+      holder.raisedUntil = t + 1.6;
+    }
     const pos = shooter.getComponent("Position");
     const actor = shooter.getComponent("ActorComponent");
     const body = shooter.getComponent("BodyComponent");
@@ -78,13 +82,17 @@ export class FirearmSystem extends System {
     const muzzleClear = nav().lineClear(pos.x, pos.y, reachX, reachY);
     const muzzleX = muzzleClear ? reachX : pos.x;
     const muzzleY = muzzleClear ? reachY : pos.y;
+    this.landed = false;
     for (let i = 0; i < def.pellets; i++) {
       const angle = aim.angle + (random() - 0.5) * 2 * def.spread * aim.spreadMult * precision;
       this.trace(shooter, muzzleX, muzzleY, angle, def, aim);
     }
+    if (def.spendOnHit && !this.landed) holder.mag++; // a miss keeps the cartridge
     const loudness = def.noise * (holder.silenced ? SILENCER_NOISE_FACTOR : 1);
-    emit(HeistEvents.SHOT, { shooterId: shooter.id, x: muzzleX, y: muzzleY, angle: aim.angle, weaponId: holder.weaponId, silenced: holder.silenced });
-    emit(HeistEvents.NOISE, { x: pos.x, y: pos.y, loudness, kind: "gunshot", sourceId: shooter.id });
+    emit(HeistEvents.SHOT, { shooterId: shooter.id, x: muzzleX, y: muzzleY, angle: aim.angle, weaponId: holder.weaponId, silenced: holder.silenced || !!def.nonlethal });
+    // A dart makes no sound at all; a taser crackles (its own kind of noise, never heard as a gunshot)
+    if (loudness > 0) emit(HeistEvents.NOISE, { x: pos.x, y: pos.y, loudness, kind: def.noiseKind ?? "gunshot", sourceId: shooter.id });
+    if (def.nonlethal) emit(HeistEvents.AUDIO, { sound: `${def.nonlethal}_fire`, x: pos.x, y: pos.y, sourceId: shooter.id });
     void actor;
   }
 
@@ -135,7 +143,7 @@ export class FirearmSystem extends System {
       this.applyHit(shooter, best, def, aim);
       void bp;
     }
-    emit("G_TRACER", { x1: x, y1: y, x2: endX, y2: endY, hit: !!best });
+    emit("G_TRACER", { x1: x, y1: y, x2: endX, y2: endY, hit: !!best, style: def.nonlethal ?? null });
   }
 
   applyHit(shooter, target, def, aim) {
@@ -145,7 +153,10 @@ export class FirearmSystem extends System {
       let region;
       if (aim.forcedTargetId === target.id && aim.forcedRegion && random() < 0.9) region = aim.forcedRegion;
       else region = pickWeighted(freeAimRegionOdds).region;
-      applyDamage(target, shooter, region, damage);
+      if (def.nonlethal) this.landed = knockOut(target, shooter, def.nonlethal, { region }) || this.landed;
+      else applyDamage(target, shooter, region, damage);
+    } else if (def.nonlethal) {
+      // a tool that puts people to sleep does nothing to cars, lights or cameras
     } else if (hittable?.kind === "vehicle") {
       const v = target.getComponent("VehicleComponent");
       v.health -= damage * 0.6;

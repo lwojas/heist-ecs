@@ -8,7 +8,13 @@ export class BodyComponent {
     this.dead = false;
     this.killerFaction = null; // who killed them, once dead (a faction in Law.js `lawfulFactions` makes the body not worth reporting)
     this.diedAt = null; // clock time of death (AftermathSystem removes old bodies that are off screen)
+    // Out cold, not dead (isAlive is false for both). While set, `unconscious` says how long and where they lie:
+    // { at, until, cause, byId, context, suspicious, attended }. Cleared by wake() in utils/heist/nonlethal.js,
+    // which leaves `recoveringUntil` for the dazed moment after.
     this.incapacitated = false;
+    this.unconscious = null;
+    this.recoveringUntil = -999;
+    this.wokeAt = null; // clock time they last came round
     this.lastDamagedAt = -999;
     this.lastCombatAt = -999;
   }

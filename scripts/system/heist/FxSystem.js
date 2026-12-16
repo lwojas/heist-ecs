@@ -4,7 +4,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { entityManager, now } from "../utils/heist/world.js";
 import { coveredByRoof } from "./RoofSystem.js";
-import { headlights, bloodFx } from "../../data/heist/VisualStyle.js";
+import { headlights, bloodFx, sleepFx } from "../../data/heist/VisualStyle.js";
 import { sprayFor, killBurst, speedBox, stainBlobs, poolRadius, stainRadius, pick } from "../utils/heist/bloodFx.js";
 import { random } from "../utils/heist/rng.js";
 import { CONE_LENGTH } from "../utils/heist/vehicleArt.js";
@@ -38,7 +38,11 @@ export class FxSystem extends System {
     this.glows = new Map();
     this.lamps = new Map();
     const events = ServiceLocator.resolve("game", "EventSystem");
-    events.on("G_TRACER", (ev) => this.tracers.push({ ...ev, ttl: 0.07 }));
+    events.on("G_TRACER", (ev) => {
+      const ttl = ev.style === "taser" ? 0.22 : 0.07;
+      this.tracers.push({ ...ev, ttl, max: ttl });
+    });
+    this.zaps = []; // electric bursts on someone just tased
     events.on(HeistEvents.SHOT, (ev) => {
       if (ev.silenced) return;
       const sprite = game.add.sprite(ev.x, ev.y, "glow_white");
@@ -55,6 +59,7 @@ export class FxSystem extends System {
     });
     events.on(HeistEvents.HIT, (ev) => this.onHit(ev));
     events.on(HeistEvents.KILLED, (ev) => this.onKilled(ev));
+    events.on(HeistEvents.KNOCKED_OUT, (ev) => this.onKnockedOut(ev));
     // The clean-up crews wash the area down along with taking the bodies away
     events.on(HeistEvents.AFTERMATH_CLEARED, ({ x, y, radius }) => {
       this.stains = this.stains.filter((s) => Math.hypot(s.x - x, s.y - y) > radius);
@@ -68,11 +73,25 @@ export class FxSystem extends System {
     g.clear();
     for (const tr of this.tracers) {
       tr.ttl -= dt;
-      g.lineStyle(1.5, 0xffe9a8, Math.max(0, tr.ttl / 0.07));
-      g.moveTo(tr.x1, tr.y1);
-      g.lineTo(tr.x2, tr.y2);
+      const fade = Math.max(0, tr.ttl / tr.max);
+      if (tr.style === "taser") this.drawArc(g, tr.x1, tr.y1, tr.x2, tr.y2, fade);
+      else {
+        g.lineStyle(1.5, tr.style === "dart" ? 0xcfe8ff : 0xffe9a8, fade);
+        g.moveTo(tr.x1, tr.y1);
+        g.lineTo(tr.x2, tr.y2);
+      }
     }
     this.tracers = this.tracers.filter((t) => t.ttl > 0);
+    this.updateSleepers();
+    for (const z of this.zaps) {
+      z.ttl -= dt;
+      const k = Math.max(0, z.ttl / z.max);
+      for (let i = 0; i < 4; i++) this.drawArc(g, z.x, z.y, z.x + (random() - 0.5) * 44, z.y + (random() - 0.5) * 44, k, 4);
+      g.beginFill(0x9fd0ff, 0.35 * k);
+      g.drawCircle(z.x, z.y, 8 + (1 - k) * 12);
+      g.endFill();
+    }
+    this.zaps = this.zaps.filter((z) => z.ttl > 0);
     for (const p of this.puffs) {
       p.ttl -= dt;
       const k = 1 - p.ttl / p.max;
@@ -90,6 +109,65 @@ export class FxSystem extends System {
     this.drawRings(g, dt);
     this.policeLights();
     this.headlights(dt);
+  }
+
+  // A jagged electric line: crackling blue-white, redrawn every frame so it flickers
+  drawArc(g, x1, y1, x2, y2, fade, steps = 9) {
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const nx = -(y2 - y1) / len;
+    const ny = (x2 - x1) / len;
+    for (const [width, colour, alpha] of [[3, 0x4a9cff, 0.45], [1.2, 0xeaf6ff, 1]]) {
+      g.lineStyle(width, colour, alpha * fade);
+      g.moveTo(x1, y1);
+      for (let i = 1; i < steps; i++) {
+        const k = i / steps;
+        const jitter = (random() - 0.5) * Math.min(14, len * 0.25);
+        g.lineTo(x1 + (x2 - x1) * k + nx * jitter, y1 + (y2 - y1) * k + ny * jitter);
+      }
+      g.lineTo(x2, y2);
+    }
+  }
+
+  // One slow emitter of "z"s per sleeper, created when they drop and destroyed when they wake or die. The
+  // letters are world-space particles, so they stay upright however the body is turned.
+  updateSleepers() {
+    this.sleepers ??= new Map();
+    const asleep = new Set();
+    for (const e of entityManager().world) {
+      const body = e.getComponent("BodyComponent");
+      if (!body?.unconscious || body.dead) continue;
+      const p = e.getComponent("Position");
+      if (coveredByRoof(p.x, p.y)) continue; // no peeking into buildings
+      asleep.add(e.id);
+      let emitter = this.sleepers.get(e.id);
+      if (!emitter) {
+        emitter = game.add.emitter(p.x, p.y, sleepFx.max);
+        emitter.makeParticles("sleep_z");
+        emitter.gravity = 0;
+        emitter.setRotation(0, 0);
+        emitter.setXSpeed(sleepFx.drift[0], sleepFx.drift[1]);
+        emitter.setYSpeed(sleepFx.rise[0], sleepFx.rise[1]);
+        emitter.setAlpha(1, 0, sleepFx.life);
+        emitter.setScale(sleepFx.scale[0], sleepFx.scale[1], sleepFx.scale[0], sleepFx.scale[1], sleepFx.life);
+        spriteLayers.fg4.add(emitter);
+        emitter.start(false, sleepFx.life, sleepFx.every);
+        this.sleepers.set(e.id, emitter);
+      }
+      emitter.emitX = p.x + sleepFx.offset.x;
+      emitter.emitY = p.y + sleepFx.offset.y;
+    }
+    for (const [id, emitter] of this.sleepers) {
+      if (asleep.has(id)) continue;
+      emitter.destroy();
+      this.sleepers.delete(id);
+    }
+  }
+
+  // Put to sleep: a taser throws sparks over the target, a dart just stops them (no blood either way)
+  onKnockedOut(ev) {
+    if (ev.cause !== "taser") return;
+    const at = entityManager().getEntityById(ev.targetId)?.getComponent("Position");
+    if (at) this.zaps.push({ x: at.x, y: at.y, ttl: 0.4, max: 0.4 });
   }
 
   // ---- blood -----------------------------------------------------------------------

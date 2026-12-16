@@ -8,6 +8,8 @@ export const HeistEvents = {
   AUDIO: "G_AUDIO", // { sound, x, y, sourceId }: a cue for the audio layer; never heard by the simulation
   HIT: "G_ACTOR_HIT", // { targetId, shooterId, region, damage }
   KILLED: "G_ACTOR_KILLED", // { targetId, shooterId }
+  KNOCKED_OUT: "G_ACTOR_KNOCKED_OUT", // { targetId, shooterId, cause: "dart" | "taser" }: put to sleep, not hurt
+  WOKE: "G_ACTOR_WOKE", // { targetId, byId }: came round (byId is who woke them, null if on their own)
   REPORT_CREATED: "G_REPORT_CREATED",
   REPORT_UPDATED: "G_REPORT_UPDATED",
   EQUIPMENT_CHANGED: "G_EQUIPMENT_CHANGED", // { entityId, itemId, worn }
