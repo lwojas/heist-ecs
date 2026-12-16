@@ -534,6 +534,7 @@ export function spawnNpc(roleId, x, y, { establishmentId = null, route = [], fac
       WeaponHolderComponent: weapon ? { weaponId: role.weapon, mag: weapon.magSize, reserve: 14 } : { weaponId: null },
       AimComponent: { spreadMult: 2.2 },
       AlarmAccessComponent: { kind: role.alarm, alarmId, reach: 70 },
+      ...(role.phone ? { HackableComponent: { hacks: ["overload_phone"] } } : {}), // a phone is something to hack
       MoveComponent: { speed: role.routine === "walk" ? 62 : 70, facing: facing ?? 0 },
     },
     uniqueId,
@@ -589,6 +590,7 @@ export function spawnEstablishment(inst, tpl, city) {
       {
         Position: { x: box.x + box.w / 2, y: box.y + box.h / 2 },
         PowerSwitchComponent: { groupId: id, label },
+        HackableComponent: { hacks: ["disable_power"], label: `TRANSFORMER · ${label}` },
         InteractableComponent: { action: "toggle_power", prompt: `CUT POWER · ${label}`, range: 48, holdTime: 1.2, data: { groupId: id } },
       },
       `${id}_transformer`,

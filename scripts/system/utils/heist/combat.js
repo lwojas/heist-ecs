@@ -89,6 +89,18 @@ export function applyDamage(target, shooter, region, rawDamage, from = null) {
   if (health.health <= 0) kill(target, shooter, from);
 }
 
+// A death nobody caused: no shooter, so no crime, no blame and no `killerFaction`. The body, its discovery and
+// the investigation that follows are the ordinary ones. Used by the phone overload hack. Returns false if there
+// was nothing to kill.
+export function killUnattributed(target) {
+  const health = target.getComponent("HealthComponent");
+  const body = target.getComponent("BodyComponent");
+  if (!health || !body || body.dead || target.hasComponent("PlayerComponent")) return false;
+  health.health = 0;
+  kill(target, null);
+  return true;
+}
+
 export function kill(target, shooter, from = null) {
   const body = target.getComponent("BodyComponent");
   const actor = target.getComponent("ActorComponent");

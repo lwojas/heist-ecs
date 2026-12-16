@@ -1,7 +1,9 @@
 // Test weapon caches, set out relative to the first stash locker on every map. `offset` is from the
 // locker (y grows south, so a positive y is just below it). Each crate holds one weapon and is taken once.
 // Item caches, set out the same way. Each holds one item from Items.js and is taken once.
-export const itemCrates = [{ itemId: "night_vision", offset: { x: -80, y: 78 } }];
+export const itemCrates = [{ itemId: "night_vision", offset: { x: -80, y: 78 } },
+  { itemId: "hacking_tool", offset: { x: -80, y: 50 } },
+];
 
 import { nonLethal } from "./NonLethal.js";
 

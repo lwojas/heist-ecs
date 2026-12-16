@@ -3,6 +3,9 @@
 // wearer can see, `view` how the screen looks while it is on. Systems read the modifiers by name
 // (utils/heist/equipment.js); a new item is an entry here and a way to find it, not new code.
 export const items = {
+  // The hacking tool (data/heist/Hacking.js, system/heist/HackingSystem.js). It changes nothing about what its
+  // wearer sees; being worn is what lets HackingSystem look for targets.
+  hacking_tool: { name: "HACKING TOOL", slot: "tool" },
   night_vision: {
     name: "NIGHT VISION GOGGLES",
     slot: "head",

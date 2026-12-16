@@ -37,5 +37,6 @@ export const HeistEvents = {
   DISABLE_POWER: "G_DISABLE_POWER", // { groupId, duration, reason, sourceId }: duration in seconds, omitted = until restored
   RESTORE_POWER: "G_RESTORE_POWER", // { groupId }
   POWER_CHANGED: "G_POWER_CHANGED", // { groupId, enabled, reason, until }: after a group actually went on or off
+  HACK_PERFORMED: "G_HACK_PERFORMED", // { hackId, targetId, hackerId }: a hack ran. Carries no position: hacking makes no sound
   GAME_OVER: "G_GAME_OVER", // { reason }
 };

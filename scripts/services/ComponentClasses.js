@@ -52,6 +52,8 @@ import { AftermathComponent } from "../components/heist/AftermathComponent.js";
 import { CCTVComponent } from "../components/heist/CCTVComponent.js";
 import { VisibilityVolumeComponent } from "../components/heist/VisibilityVolumeComponent.js";
 import { FlashlightComponent } from "../components/heist/FlashlightComponent.js";
+import { HackableComponent } from "../components/heist/HackableComponent.js";
+import { HackerComponent } from "../components/heist/HackerComponent.js";
 import { TargetActionsComponent } from "../components/heist/TargetActionsComponent.js";
 import { PowerGroupComponent } from "../components/heist/PowerGroupComponent.js";
 import { PowerSwitchComponent } from "../components/heist/PowerSwitchComponent.js";
@@ -144,6 +146,8 @@ export const componentClasses = {
   CCTVComponent: CCTVComponent,
   LightSourceComponent: LightSourceComponent,
   EquipmentComponent: EquipmentComponent,
+  HackableComponent: HackableComponent,
+  HackerComponent: HackerComponent,
   TargetActionsComponent: TargetActionsComponent,
   PowerGroupComponent: PowerGroupComponent,
   PowerSwitchComponent: PowerSwitchComponent,

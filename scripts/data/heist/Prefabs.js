@@ -24,6 +24,7 @@ export const heistDefaults = {
     WantedComponent: {}, // the HUD view of the player's OffenderComponent
     OffenderComponent: {},
     InteractorComponent: {},
+    HackerComponent: {},
     PrecisionComponent: {},
     KnowledgeComponent: {},
     EquipmentComponent: {},
@@ -157,7 +158,8 @@ export const heistDefaults = {
     Position: { x: 0, y: 0 },
     SpriteComponent: { spriteKey: "transformer", layer: "fg1" },
     PowerSwitchComponent: {},
-    TargetActionsComponent: { actions: ["DISABLE_POWER"] }, // what a tool or a hack may do to it
+    TargetActionsComponent: { actions: ["DISABLE_POWER"] }, // what may be done to it
+    HackableComponent: { hacks: ["disable_power"] }, // which hacks offer it
     HealthComponent: { health: power.transformer.health },
     HittableComponent: { radius: power.transformer.hitRadius, kind: "transformer" },
     InteractableComponent: { action: "toggle_power", prompt: "CUT POWER", range: 48, holdTime: 1.2 },

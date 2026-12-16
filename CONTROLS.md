@@ -34,6 +34,7 @@ Keyboard and mouse, twin-stick style (`HeistInputSystem`).
 | 1 / 2 / 3 / 4 | In precision mode: select head / torso / hands / legs |
 | F2 | Toggle the debug overlay (NPC states, police modes, sight cones, report markers) |
 | N | Put on / take off night vision goggles (once you have them) |
+| H | Put on / put away the hacking tool (once you have it, from the locker crates). With it on, aim the mouse at a transformer or someone with a phone: a small panel lists what you can do to them, and 1-4 use it. Hacks are silent, each has its own cooldown, and a hack never makes you a suspect (see [Hacking](#hacking)) |
 | F3 | Toggle the limit on your own view: the screen darkens beyond how far you can see in the dark or smoke. Off by default; start with it on using `?playerVision=on`, or change `visibility.player.enabled` in `Visibility.js` |
 
 Shooting keeps your weapon raised for about 1.2 seconds afterwards, so police and civilians treat you as armed for that long even after you stop firing.
@@ -225,3 +226,12 @@ The squares after the status are your wanted level (1 to 4). A blue bar above th
 - A raised weapon is noticed from far away. Lower it, or stay out of sight, between jobs.
 - Break line of sight and stay away to lose the police. When the status returns to UNNOTICED they have given up on you.
 - Loud shots bring responses from further away. Use a silencer from a crate when you can.
+
+## Hacking
+
+With the **hacking tool** on (H), point the cursor at something within range. A panel names it and lists the hacks it supports; grey ones say why they cannot be used right now (cooldown, no line of sight, already done). Press 1-4 to use one. Nothing a hack does makes a sound or leaves anything that points at you.
+
+- **Transformer: Disable Power.** Cuts power to the buildings it feeds for a while, then it comes back by itself.
+- **Someone with a phone: Overload Phone.** Kills them remotely, and needs a clear line to them. Long cooldown. It is not a crime that anyone can pin on you, but the body is still a body: people who find it react as they would to any other, and the police still investigate.
+
+Numbers are in `data/heist/Hacking.js` (and `data/heist/Power.js` for outage lengths).

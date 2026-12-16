@@ -40,6 +40,7 @@ export class HeistInputSystem extends System {
       debug: K.F2,
       playerVision: K.F3,
       nightVision: K.N,
+      hackTool: K.H,
       wheel: K.TAB,
       region1: K.ONE,
       region2: K.TWO,
@@ -80,6 +81,8 @@ export class HeistInputSystem extends System {
       log(`Player vision limits ${visibility.player.enabled ? "on" : "off"}`, "info");
     }
     if (this.edge("nightVision")) toggleItem(getControlled(), "night_vision");
+    if (this.edge("hackTool")) toggleItem(getControlled(), "hacking_tool");
+    this.hackInput();
     for (const e of this.entities) {
       const move = e.getComponent("MoveComponent");
       const aim = e.getComponent("AimComponent");
@@ -157,6 +160,19 @@ export class HeistInputSystem extends System {
       this.interactPressed = false;
       void nav;
     }
+  }
+
+  // The hacking tool: the cursor says what is aimed at, and 1-4 pick one of the target's hacks. HackingSystem
+  // does the rest. Number keys only count while the tool is worn and there is something to pick.
+  hackInput() {
+    const hacker = getControlled().getComponent("HackerComponent");
+    if (!hacker) return;
+    const pointer = game.input.activePointer;
+    hacker.aimX = pointer.worldX;
+    hacker.aimY = pointer.worldY;
+    ["region1", "region2", "region3", "region4"].forEach((key, i) => {
+      if (this.edge(key) && hacker.options[i]) hacker.use = i;
+    });
   }
 
   // Weapon wheel: hold Tab, point at a slice and release to switch. The mouse wheel steps through the
