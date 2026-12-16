@@ -16,6 +16,7 @@ const { registerHack, hackDef: hackDefOf } = await import("../scripts/system/uti
 const { isPowered, powerGroup } = await import("../scripts/system/utils/heist/power.js");
 const { spawn } = await import("../scripts/system/utils/heist/world.js");
 const { visibility } = await import("../scripts/data/heist/Visibility.js");
+const { kill } = await import("../scripts/system/utils/heist/combat.js");
 
 const DT = 1 / 30;
 const GROUP = "jewellers";
@@ -82,6 +83,8 @@ function use(w, i) {
   cursor(w, row.x + row.w / 2, row.y + row.h / 2);
   click(w);
 }
+// long enough for a phone overload to finish them
+const fry = (w) => run(w, hacking.hacks.overload_phone.fryTime + 0.2);
 const names = (w) => hackerOf(w).options.map((o) => o.name);
 
 test("without the tool H does nothing; with it, H enters Hack Mode and H again leaves", () => {
@@ -153,7 +156,10 @@ test("a phone carrier offers Overload Phone; using it kills them without blame, 
 
   use(w, 0);
   const body = npc.getComponent("BodyComponent");
-  assert.equal(body.dead, true, "dies through the ordinary death path");
+  assert.equal(body.dead, false, "not at once: the phone cooks them first");
+  assert.equal(seen.KILLED.length, 0);
+  fry(w);
+  assert.equal(body.dead, true, "then they die through the ordinary death path");
   assert.equal(npc.getComponent("MindComponent").state, "dead");
   assert.equal(body.killerFaction, null, "nobody killed them");
   assert.equal(seen.KILLED.length, 1);
@@ -212,7 +218,7 @@ test("overload has its own cooldown: unavailable with the time left, ready again
   Object.assign(pos(b), { x: pos(a).x + 18, y: pos(a).y }); // side by side
   aimAt(w, a);
   use(w, 0);
-  assert.equal(alive(a), false);
+  assert.notEqual(a.getComponent("BodyComponent").overloadUntil, null, "a starts cooking");
 
   aimAt(w, b);
   const [opt] = hackerOf(w).options;
@@ -222,6 +228,8 @@ test("overload has its own cooldown: unavailable with the time left, ready again
   assert.equal(alive(b), true, "refused while cooling down, and a refusal costs nothing");
 
   w.clock.now += hacking.hacks.overload_phone.cooldown - 1;
+  w.systems.overload.update();
+  assert.equal(alive(a), false, "and has died by now");
   aimAt(w, b);
   assert.equal(hackerOf(w).options[0].available, false);
   w.clock.now += 2;
@@ -281,8 +289,8 @@ test("integration: both hacks together with lighting, vision, police and NPC beh
   const victim = phoneNpcs(w).find((n) => n !== shopper && n.id !== shopper.id);
   aimAt(w, victim);
   use(w, 0);
-  assert.equal(alive(victim), false);
   run(w, 3 + visibility.blindness.startleTime);
+  assert.equal(alive(victim), false);
   assert.equal(isPowered(GROUP), false);
   assert.equal(shopper.getComponent("SightComponent").blind, true, "the blackout blinds the shop");
   run(w, 60);
@@ -357,6 +365,7 @@ test("a button already held when the mode starts is not a click", () => {
   hackerOf(w).pointerDown = false;
   w.systems.hacking.update();
   click(w);
+  fry(w);
   assert.equal(alive(npc), false, "a real press then does");
 });
 
@@ -462,6 +471,70 @@ test("the action list is wide and tall enough for what it shows", () => {
   for (const r of reasons) assert.ok(r.length * chars.small + 12 <= row.w, `${r} fits`);
   // 12px and 9px text boxes at ~1.3x, plus the outline, with some air above and below
   assert.ok(row.h >= (12 + 9) * 1.3 + 6 + 12, "two lines of text fit in a row with room round them");
+});
+
+test("the phone overload cooks first: they stay put, can be neither hacked again nor armed, then die unattributed", () => {
+  const w = boot();
+  const seen = arm(w);
+  const npc = phoneNpcs(w)[0];
+  const move = npc.getComponent("MoveComponent");
+  aimAt(w, npc);
+  use(w, 0);
+  const body = npc.getComponent("BodyComponent");
+  assert.equal(body.overloadUntil, w.clock.now + hacking.hacks.overload_phone.fryTime, "for the configured time");
+  move.intentX = 1;
+  npc.getComponent("AimComponent").wantsFire = true;
+  w.systems.overload.update();
+  assert.equal(move.intentX, 0, "stopped where they stand");
+  assert.equal(npc.getComponent("AimComponent").wantsFire, false);
+  assert.equal(alive(npc), true);
+  aimAt(w, npc);
+  assert.deepEqual(hackerOf(w).options, [], "nothing more to do to someone already cooking");
+  press(w, "wantsCancel"); // back to normal speed
+  run(w, hacking.hacks.overload_phone.fryTime / 2);
+  assert.equal(alive(npc), true, "still cooking halfway");
+  fry(w);
+  assert.equal(body.dead, true);
+  assert.equal(body.overloadUntil, null);
+  assert.equal(seen.KILLED.length, 1);
+  assert.equal(seen.KILLED[0].shooterId, null);
+  assert.deepEqual([seen.CRIME, seen.SHOT, seen.HIT].map((a) => a.length), [0, 0, 0]);
+  const at = pos(npc);
+  const mine = seen.NOISE.filter((n) => n.sourceId === w.player.id || Math.hypot(n.x - at.x, n.y - at.y) < 60);
+  assert.deepEqual(mine, [], "no sound from the player or from the victim (a car crash across town is not ours)");
+});
+
+test("if something else kills them mid-overload the overload simply ends, and nobody is killed twice", () => {
+  const w = boot();
+  const seen = arm(w);
+  const npc = phoneNpcs(w)[0];
+  aimAt(w, npc);
+  use(w, 0);
+  kill(npc, null);
+  fry(w);
+  assert.equal(npc.getComponent("BodyComponent").overloadUntil, null);
+  assert.equal(seen.KILLED.length, 1);
+});
+
+test("the fried frame exists for every role, in both crackle variants, and the pose key matches what the sprites ask for", async () => {
+  const { roleColors } = await import("../scripts/data/heist/VisualStyle.js");
+  // no canvas in Node: a context that takes any call is enough to prove the painting does not throw
+  const sink = () => new Proxy(function () {}, { get: (_, k) => (k === "addColorStop" ? () => {} : sink()), apply: () => sink(), set: () => true });
+  const keys = [];
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => sink() }) };
+  globalThis.game.cache = { addImage: (key) => keys.push(key) };
+  try {
+    const { registerCharacters, pawnKey } = await import("../scripts/system/utils/heist/characterArt.js");
+    registerCharacters();
+    for (const role of Object.keys(roleColors)) {
+      for (const step of [0, 1]) assert.ok(keys.includes(pawnKey(`pawn_${role}`, "fried", step)), `${role} fried ${step}`);
+    }
+    assert.equal(pawnKey("pawn_customer", "fried", 0), "pawn_customer_fried");
+    assert.equal(pawnKey("pawn_customer", "fried", 1), "pawn_customer_fried_a");
+  } finally {
+    delete globalThis.document;
+    delete globalThis.game.cache;
+  }
 });
 
 test("architecture guard: hacks and the tool never touch lights, power state or health directly", () => {

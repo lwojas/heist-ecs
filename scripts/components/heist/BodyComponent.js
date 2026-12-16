@@ -15,6 +15,7 @@ export class BodyComponent {
     this.unconscious = null;
     this.recoveringUntil = -999;
     this.wokeAt = null; // clock time they last came round
+    this.overloadUntil = null; // clock time a phone overload finishes them (utils/heist/overload.js); alive and cooked until then
     this.lastDamagedAt = -999;
     this.lastCombatAt = -999;
   }

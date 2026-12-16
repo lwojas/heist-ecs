@@ -3,7 +3,7 @@ import { hacking } from "../../../data/heist/Hacking.js";
 import { PowerReason } from "../../../data/heist/Power.js";
 import { TargetAction, performTargetAction, canPerform } from "./targetActions.js";
 import { isPowered, switchGroups } from "./power.js";
-import { killUnattributed } from "./combat.js";
+import { startOverload, isOverloading } from "./overload.js";
 import { isAlive } from "./world.js";
 
 // The hacks. Each does its effect through an existing ECS operation and touches nothing else: no lights, no power
@@ -31,8 +31,9 @@ registerHack({
   name: "Overload Phone",
   description: "Kill target remotely",
   lineOfSight: true,
-  appliesTo: (target) => isAlive(target) && !!target.getComponent("ActorComponent")?.phone,
+  appliesTo: (target) => isAlive(target) && !isOverloading(target) && !!target.getComponent("ActorComponent")?.phone,
   isAvailable: () => null,
-  // Unattributed on purpose: no shooter, no crime event, no sound. The body is found like any other.
-  execute: (target) => killUnattributed(target),
+  // The phone cooks them for a moment (the fried frame), then OverloadSystem kills them unattributed: no shooter,
+  // no crime event, no sound. The body is found like any other.
+  execute: (target) => startOverload(target),
 });

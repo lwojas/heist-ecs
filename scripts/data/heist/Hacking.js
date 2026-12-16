@@ -11,6 +11,7 @@ export const hacking = {
   hacks: {
     // duration: null leaves the outage length to power.outageSeconds.HACKED (data/heist/Power.js)
     disable_power: { cooldown: 30, duration: null },
-    overload_phone: { cooldown: 120 },
+    // fryTime: seconds the victim is cooked, convulsing where they stand, before they die
+    overload_phone: { cooldown: 120, fryTime: 0.45 },
   },
 };

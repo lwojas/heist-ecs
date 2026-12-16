@@ -238,6 +238,6 @@ Press **H** with the hacking tool to enter **Hack Mode**. Time slows right down 
 Nothing a hack does makes a sound or leaves anything that points at you.
 
 - **Transformer: Disable Power.** Cuts power to the buildings it feeds for a while, then it comes back by itself.
-- **Someone with a phone: Overload Phone.** Kills them remotely, and needs a clear line to them. Long cooldown. It is not a crime that anyone can pin on you, but the body is still a body: people who find it react as they would to any other, and the police still investigate.
+- **Someone with a phone: Overload Phone.** Kills them remotely, and needs a clear line to them. The phone cooks them for a moment first: they convulse where they stand, hair on end and a bolt of lightning off their head, and then die. Long cooldown. It is not a crime that anyone can pin on you, but the body is still a body: people who find it react as they would to any other, and the police still investigate.
 
-Numbers are in `data/heist/Hacking.js` (and `data/heist/Power.js` for outage lengths).
+Numbers are in `data/heist/Hacking.js` (and `data/heist/Power.js` for outage lengths). How it works and how to add hacks: [HACKING.md](HACKING.md).

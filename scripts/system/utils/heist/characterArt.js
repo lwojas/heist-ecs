@@ -6,6 +6,8 @@ import { canvas, register, ellipse, inkedEllipse, inked, limb, volume, shade, al
 // ground shadow, legs, shoulders, arms, head, then cap and weapon. Frames:
 //   pose  base | gun (pistol levelled, both hands) | startled (forearms up before the face: lost their sight) | up (hands raised) | knifeready (the normal walk with a blade in the right hand)
 //         dart | taser (the walk with that device in the right hand, raised a little; its tip is the weapon's `muzzle`)
+//         fried (a phone overload: one arm flung out, the other hand clutching the phone at the head, hair on end,
+//         the head scorched, with a bolt of lightning off it; step 0 and 1 are two crackle variants the sprite system flickers between)
 //         and the melee frames, each a stage of a swing (see MELEE_POSES, picked by meleePose.js):
 //         jabwind / jab (guard, then the lead fist out), stabwind / stab (knife hand drawn back, then
 //         thrust), slashwind / slash (blade out wide, then swept across the front)
@@ -196,6 +198,11 @@ function drawArms(ctx, col, pose, step) {
     limb(ctx, 18, 29.2, 25.5, 24.8, 3.9, col.body);
     hand(26.6, 15.8, 2.4);
     hand(26.6, 24.2, 2.4);
+  } else if (pose === "fried") {
+    limb(ctx, 18, 10.8, 11.5, 4.4, 3.9, col.body); // jerked out and back
+    hand(10.4, 3.4, 2.6);
+    limb(ctx, 18, 29.2, 21.2, 27.4, 3.9, col.body); // the hand is still at the ear
+    hand(21.8, 27.8, 2.4);
   } else if (pose === "gun") {
     limb(ctx, 18, 11.4, 26.4, 18.8, 3.9, col.body);
     limb(ctx, 18, 28.6, 27.6, 21.4, 3.9, col.body);
@@ -224,16 +231,78 @@ function drawArms(ctx, col, pose, step) {
   }
 }
 
+// A jagged line of lightning through `pts`: a pale blue glow under a white-hot core
+function bolt(ctx, pts) {
+  const trace = () => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  };
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  trace();
+  ctx.strokeStyle = "rgba(110,190,255,0.45)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  trace();
+  ctx.strokeStyle = "#f2fbff";
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+}
+
+// The phone overload, in two layers round an ordinary head. Behind it: a pale flash and the hair standing out in
+// spikes, inked like everything else so they read against the ground.
+function drawFriedAura(ctx, col, variant) {
+  const hx = 20.5;
+  const hy = C;
+  ellipse(ctx, hx, hy, 9.5, 9.5, "rgba(150,215,255,0.16)");
+  ellipse(ctx, hx, hy, 7, 7, "rgba(190,235,255,0.2)");
+  ctx.lineCap = "round";
+  for (const [colour, width] of [["#050607", 3], [col.hair, 1.5]]) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.45 + (i / 8) * 1.1) + variant * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(hx + Math.cos(a) * 4, hy + Math.sin(a) * 4);
+      ctx.lineTo(hx + Math.cos(a) * 9, hy + Math.sin(a) * 9);
+      ctx.stroke();
+    }
+  }
+}
+
+// In front of it: soot on the head, the phone by the ear with a lit screen, and a bolt of lightning arcing off.
+// `variant` 0 / 1 differ only in the bolt and spikes, so swapping between them crackles.
+function drawFriedHead(ctx, variant) {
+  const hx = 20.5;
+  const hy = C;
+  ellipse(ctx, hx + 1.2, hy + 0.4, 3.4, 3.8, "rgba(20,14,10,0.34)"); // scorched
+  ellipse(ctx, hx - 1.4, hy - 1.4, 1.6, 1.3, "rgba(255,255,255,0.5)"); // the flash catching the crown
+  // the phone, by the ear
+  ctx.fillStyle = "#050607";
+  ctx.fillRect(17.6, 24.6, 5.6, 3.4);
+  ctx.fillStyle = "#bff0ff";
+  ctx.fillRect(18.4, 25.3, 3.8, 1.8);
+  ellipse(ctx, 20.3, 26.2, 4.6, 3.2, "rgba(150,215,255,0.28)");
+  // one short bolt off the head, and it jumps to the other side between the two variants
+  const pts = variant ? [[hx - 3, hy + 4], [14.5, 26.5], [15.8, 28.6], [10.5, 32]] : [[hx + 3, hy - 3], [26, 14], [27.6, 11.6], [32, 8.5]];
+  bolt(ctx, pts);
+  ctx.fillStyle = "#f2fbff";
+  [[22.8, 29], [17.4, 29.2], [23.8, 23.6]].forEach(([x, y], i) => ctx.fillRect(x + (variant ? i - 1 : 1 - i) * 0.6, y, 1, 1));
+}
+
 export function drawPawn(role, pose = "base", step = 0) {
   const col = roleColors[role];
   const c = canvas(SIZE, SIZE);
   const ctx = c.getContext("2d");
   const { dx, dy, alpha: a } = style.shadow;
   ellipse(ctx, 18 + dx, C + dy, 11, 12.5, `rgba(0,0,0,${a})`);
-  drawLegs(ctx, col, step);
+  const fried = pose === "fried"; // its steps are crackle variants, not strides
+  drawLegs(ctx, col, fried ? 0 : step);
   drawTorso(ctx, col);
-  drawArms(ctx, col, pose, step);
+  drawArms(ctx, col, pose, fried ? 0 : step);
+  if (fried) drawFriedAura(ctx, col, step ? 1 : 0);
   drawHead(ctx, role, col);
+  if (fried) drawFriedHead(ctx, step ? 1 : 0);
   return c;
 }
 
@@ -312,6 +381,7 @@ export function registerCharacters() {
       for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
     }
     for (const pose of [...MELEE_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
+    for (const step of [0, 1]) register(pawnKey(`pawn_${role}`, "fried", step), drawPawn(role, "fried", step));
     register(`pawn_${role}_dead`, drawDead(role));
     register(`pawn_${role}_asleep`, drawAsleep(role));
   }

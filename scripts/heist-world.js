@@ -13,6 +13,7 @@ import { lampLayer, registerLampTextures, spawnLamps } from "./system/utils/heis
 import { generateTextures } from "./system/utils/heist/textures.js";
 import { spriteLayers } from "./system/utils/spriteLayers.js";
 import { HackViewSystem } from "./system/heist/HackViewSystem.js";
+import { OverloadSystem } from "./system/heist/OverloadSystem.js";
 import { HackingSystem } from "./system/heist/HackingSystem.js";
 import { PowerSwitchSystem } from "./system/heist/PowerSwitchSystem.js";
 import { PowerSystem } from "./system/heist/PowerSystem.js";
@@ -116,6 +117,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     mount: new PoliceMountSystem(),
     pathFollow: new PathFollowSystem(),
     blindness: new BlindnessSystem(),
+    overload: new OverloadSystem(),
     loadout: new LoadoutSystem(),
     melee: new MeleeSystem(),
     bomb: new BombSystem(),
@@ -200,6 +202,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.mount.update();
       s.pathFollow.update();
       s.blindness.update();
+      s.overload.update();
       s.melee.update(dt);
       s.bomb.update();
       s.firearm.update(dt);

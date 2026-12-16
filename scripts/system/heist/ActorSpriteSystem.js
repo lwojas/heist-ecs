@@ -72,6 +72,11 @@ export class ActorSpriteSystem extends System {
         sprite.heistLaidDown = false;
         spriteLayers[comp.layer]?.add(sprite);
       }
+      // a phone overload: cooked where they stand, the two crackle frames swapped about 14 times a second
+      if (entity.getComponent("BodyComponent")?.overloadUntil != null) {
+        this.setTexture(sprite, pawnKey(comp.spriteKey, "fried", Math.floor(clock().now * 14) % 2));
+        continue;
+      }
       const sightless = (entity.getComponent("SightComponent")?.status ?? "normal") !== "normal";
       const melee = holder && !mind?.handsUp && !sightless ? meleePose(holder) : null;
       if (sightless) pose = "startled";

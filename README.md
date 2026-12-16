@@ -138,7 +138,7 @@ HEIST is a top-down systemic crime game built on this engine. You must raise a t
 | Q | Slow-motion precision mode: hover a target and a body region (or press 1 head, 2 torso, 3 hands, 4 legs), click to shoot it |
 | F2 | Debug overlay |
 
-Full controls, every interactable and the map's elements: see [CONTROLS.md](CONTROLS.md).
+Full controls, every interactable and the map's elements: see [CONTROLS.md](CONTROLS.md). The hacking tool and how to add hacks: see [HACKING.md](HACKING.md).
 
 ### Typical robbery
 
