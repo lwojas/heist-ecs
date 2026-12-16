@@ -10,8 +10,9 @@ const { ServiceLocator } = await import("../scripts/services/ServiceLocator.js")
 const { HeistEvents } = await import("../scripts/data/heist/HeistEvents.js");
 const { hacking } = await import("../scripts/data/heist/Hacking.js");
 const { PowerReason, power } = await import("../scripts/data/heist/Power.js");
-const { grantItem, equip } = await import("../scripts/system/utils/heist/equipment.js");
-const { registerHack } = await import("../scripts/system/utils/heist/hacks.js");
+const { grantItem } = await import("../scripts/system/utils/heist/equipment.js");
+const { panelLayout } = await import("../scripts/system/utils/heist/hackPanel.js");
+const { registerHack, hackDef: hackDefOf } = await import("../scripts/system/utils/heist/hacks.js");
 const { isPowered, powerGroup } = await import("../scripts/system/utils/heist/power.js");
 const { spawn } = await import("../scripts/system/utils/heist/world.js");
 const { visibility } = await import("../scripts/data/heist/Visibility.js");
@@ -28,10 +29,9 @@ const pos = (e) => e.getComponent("Position");
 const alive = (e) => !e.getComponent("BodyComponent").dead;
 const phoneNpcs = (w) => w.entityManager.world.filter((e) => e.getComponent("ActorComponent")?.phone && e.hasComponent("HackableComponent") && alive(e));
 
-// Fills the player's tool hand and records what the world hears of it
+// Gives the player the tool (owned, not selected from anything) and records what the world hears of it
 function arm(w) {
   grantItem(w.player, "hacking_tool");
-  equip(w.player, "hacking_tool");
   const seen = { CRIME: [], NOISE: [], SHOT: [], HIT: [], KILLED: [], HACK: [] };
   const bus = ServiceLocator.resolve("game", "EventSystem");
   bus.on(HeistEvents.CRIME, (e) => seen.CRIME.push(e));
@@ -43,7 +43,24 @@ function arm(w) {
   return seen;
 }
 
-// Stands the player somewhere with a clear line to the target, and points the cursor at it
+// What the input system does, minus Phaser: raw requests in, HackingSystem turns them into Hack Mode
+const press = (w, field) => {
+  hackerOf(w)[field] = true;
+  w.systems.hacking.update();
+};
+const enter = (w) => press(w, "wantsToggle");
+const cursor = (w, x, y) => {
+  Object.assign(hackerOf(w), { aimX: x, aimY: y });
+  w.systems.hacking.update();
+};
+const click = (w) => {
+  hackerOf(w).pointerDown = true;
+  w.systems.hacking.update();
+  hackerOf(w).pointerDown = false;
+  w.systems.hacking.update();
+};
+
+// Stands the player somewhere with a clear line to the target, in Hack Mode, with the cursor on it
 function aimAt(w, target) {
   const t = pos(target);
   for (const [dx, dy] of [[-60, 0], [60, 0], [0, -60], [0, 60], [-40, 40], [40, -40]]) {
@@ -52,23 +69,31 @@ function aimAt(w, target) {
       break;
     }
   }
-  Object.assign(hackerOf(w), { aimX: t.x, aimY: t.y });
-  w.systems.hacking.update();
+  if (!hackerOf(w).active) enter(w);
+  cursor(w, t.x, t.y);
 }
-const use = (w, i) => {
-  hackerOf(w).use = i;
-  w.systems.hacking.update();
-};
+
+// Click the nth hack in the list beside the target the cursor is on
+function use(w, i) {
+  const h = hackerOf(w);
+  if (!h.options.length) return click(w);
+  const at = pos(w.entityManager.getEntityById(h.targetId));
+  const row = panelLayout(at, h.options.length).rows[i];
+  cursor(w, row.x + row.w / 2, row.y + row.h / 2);
+  click(w);
+}
 const names = (w) => hackerOf(w).options.map((o) => o.name);
 
-test("without the tool nothing is targeted, even aimed at a transformer in range", () => {
+test("without the tool H does nothing; with it, H enters Hack Mode and H again leaves", () => {
   const w = boot();
-  grantItem(w.player, "hacking_tool"); // owned, not worn
-  aimAt(w, box(w));
-  assert.equal(hackerOf(w).targetId, null);
-  assert.deepEqual(hackerOf(w).options, []);
-  use(w, 0);
-  assert.equal(isPowered(GROUP), true);
+  enter(w);
+  assert.equal(hackerOf(w).active, false, "no tool, no mode");
+  assert.equal(w.clock.scale, 1);
+  grantItem(w.player, "hacking_tool");
+  enter(w);
+  assert.equal(hackerOf(w).active, true);
+  enter(w);
+  assert.equal(hackerOf(w).active, false);
 });
 
 test("a transformer offers Disable Power; using it disables the group through the power system", () => {
@@ -90,14 +115,16 @@ test("a transformer offers Disable Power; using it disables the group through th
   assert.equal(seen.HACK.length, 1);
   assert.deepEqual([seen.CRIME, seen.NOISE, seen.SHOT, seen.HIT].map((a) => a.length), [0, 0, 0, 0], "silent, and no crime");
 
+  assert.equal(hackerOf(w).active, false, "using a hack ends Hack Mode");
+  aimAt(w, box(w));
   const [opt] = hackerOf(w).options;
   assert.equal(opt.available, false);
   assert.match(opt.reason, /^COOLDOWN \d+s$/);
-  aimAt(w, box(w));
   hackerOf(w).cooldowns = {};
-  w.systems.hacking.update();
+  cursor(w, pos(box(w)).x, pos(box(w)).y);
   assert.equal(hackerOf(w).options[0].available, false);
   assert.equal(hackerOf(w).options[0].reason, "POWER DISABLED", "already in the desired state");
+  press(w, "wantsCancel");
   run(w, power.outageSeconds.HACKED + 1);
   aimAt(w, box(w));
   assert.equal(isPowered(GROUP), true);
@@ -110,8 +137,9 @@ test("the range limit: a transformer too far away is not a target", () => {
   aimAt(w, box(w));
   assert.equal(hackerOf(w).targetId, box(w).id);
   pos(w.player).x += hacking.range + 80;
-  w.systems.hacking.update();
+  cursor(w, pos(box(w)).x, pos(box(w)).y);
   assert.equal(hackerOf(w).targetId, null);
+  assert.deepEqual(hackerOf(w).candidates, []);
 });
 
 test("a phone carrier offers Overload Phone; using it kills them without blame, sound or evidence of the player", () => {
@@ -235,8 +263,9 @@ test("a new hack needs only a registration and an id on its targets: the tool it
   use(w, 0);
   assert.deepEqual(calls, [[pole.id, w.player.id]]);
   assert.equal(hackerOf(w).cooldowns.test_ping, w.clock.now + 5, "cooldown default comes from the hack's definition");
+  aimAt(w, pole);
   use(w, 0);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 1, "still cooling down");
 });
 
 test("integration: both hacks together with lighting, vision, police and NPC behaviour running", () => {
@@ -263,6 +292,176 @@ test("integration: both hacks together with lighting, vision, police and NPC beh
   assert.deepEqual([seen.CRIME, seen.SHOT].map((a) => a.length), [0, 0]);
   assert.equal(seen.NOISE.filter((n) => n.sourceId === w.player.id).length, 0, "nothing the player did made a sound");
   assert.equal(seen.HACK.length, 2);
+});
+
+test("Hack Mode slows time by the configured amount, and returns it on every way out", () => {
+  const w = boot();
+  arm(w);
+  enter(w);
+  assert.equal(w.clock.scale, hacking.timeScale);
+  w.step(DT);
+  assert.ok(Math.abs(w.clock.dt - DT * hacking.timeScale) < 1e-9, "the simulation really runs slower");
+  enter(w);
+  assert.equal(w.clock.scale, 1, "H again");
+  enter(w);
+  press(w, "wantsCancel");
+  assert.equal(w.clock.scale, 1, "Escape or the secondary button");
+  aimAt(w, box(w));
+  use(w, 0);
+  assert.equal(w.clock.scale, 1, "using a hack");
+  assert.equal(hackerOf(w).active, false);
+});
+
+test("Hack Mode keeps the weapon quiet: the button is the mode's, and a click that ends it never fires", () => {
+  const w = boot();
+  arm(w);
+  const aim = w.player.getComponent("AimComponent");
+  const holder = w.player.getComponent("WeaponHolderComponent");
+  const fire = () => Object.assign(aim, { wantsFire: true, wantsMelee: true }) && Object.assign(holder, { raised: true });
+  const quiet = () => aim.wantsFire === false && aim.wantsMelee === false && holder.raised === false;
+
+  enter(w);
+  fire();
+  w.systems.hacking.update();
+  assert.ok(quiet(), "in the mode the weapon does not fire");
+
+  // the click on a hack, still held when the mode ends
+  aimAt(w, box(w));
+  const row = panelLayout(pos(box(w)), 1).rows[0];
+  cursor(w, row.x + row.w / 2, row.y + row.h / 2);
+  hackerOf(w).pointerDown = true;
+  w.systems.hacking.update();
+  assert.equal(hackerOf(w).active, false, "that click used the hack and ended the mode");
+  fire();
+  w.systems.hacking.update();
+  assert.ok(quiet(), "but it is still down, so it does not fire the weapon");
+  hackerOf(w).pointerDown = false;
+  w.systems.hacking.update();
+  fire();
+  w.systems.hacking.update();
+  assert.ok(!quiet(), "released: the weapon is the player's again");
+  assert.equal(aim.wantsFire, true);
+});
+
+test("a button already held when the mode starts is not a click", () => {
+  const w = boot();
+  arm(w);
+  const npc = phoneNpcs(w)[0];
+  hackerOf(w).pointerDown = true; // firing as H is pressed
+  w.systems.hacking.update();
+  aimAt(w, npc);
+  const row = panelLayout(pos(npc), 1).rows[0];
+  cursor(w, row.x + row.w / 2, row.y + row.h / 2);
+  assert.equal(hackerOf(w).active, true);
+  assert.equal(alive(npc), true, "nothing was used");
+  hackerOf(w).pointerDown = false;
+  w.systems.hacking.update();
+  click(w);
+  assert.equal(alive(npc), false, "a real press then does");
+});
+
+test("Hack Mode marks everything hackable in range, and only that, and the cursor picks the nearest", () => {
+  const w = boot();
+  arm(w);
+  const [a, b] = phoneNpcs(w);
+  Object.assign(pos(b), { x: pos(a).x + 30, y: pos(a).y });
+  aimAt(w, a);
+  const ids = hackerOf(w).candidates.map((c) => c.id);
+  assert.ok(ids.includes(a.id) && ids.includes(b.id));
+  assert.ok(!ids.includes(w.entityManager.world.find((e) => e.hasComponent("ItemCrateComponent")).id), "an ordinary object is not marked");
+  assert.ok(ids.every((id) => w.entityManager.getEntityById(id).hasComponent("HackableComponent")));
+  assert.equal(hackerOf(w).targetId, a.id);
+  cursor(w, pos(b).x + 5, pos(b).y);
+  assert.equal(hackerOf(w).targetId, b.id, "two close together: whichever the cursor is nearer");
+});
+
+test("a target with one hack is used by clicking it; one with several shows a list and waits for a choice", () => {
+  const w = boot();
+  arm(w);
+  const calls = [];
+  for (const id of ["multi_a", "multi_b"]) registerHack({ id, name: id, description: id, cooldown: 1, execute: () => (calls.push(id), true) });
+  const cam = spawn("npc", { Position: { x: pos(w.player).x + 40, y: pos(w.player).y }, HackableComponent: { hacks: ["multi_a", "multi_b"], label: "CAMERA" } });
+  aimAt(w, cam);
+  assert.deepEqual(names(w), ["multi_a", "multi_b"]);
+  click(w);
+  assert.deepEqual(calls, [], "clicking the target itself does not guess");
+  assert.equal(hackerOf(w).active, true);
+  use(w, 1);
+  assert.deepEqual(calls, ["multi_b"]);
+  assert.equal(hackerOf(w).active, false);
+});
+
+test("clicking a single hack on its target uses it", () => {
+  const w = boot();
+  arm(w);
+  aimAt(w, box(w));
+  assert.equal(hackerOf(w).hoverOption, 0);
+  click(w);
+  assert.equal(powerGroup(GROUP).enabled, false);
+  assert.equal(hackerOf(w).active, false);
+});
+
+test("an unavailable hack shows why, cannot be used, and keeps the mode open", () => {
+  const w = boot();
+  arm(w);
+  const [a, b] = phoneNpcs(w);
+  Object.assign(pos(b), { x: pos(a).x + 18, y: pos(a).y });
+  aimAt(w, a);
+  use(w, 0);
+  aimAt(w, b);
+  assert.match(hackerOf(w).options[0].reason, /^COOLDOWN \d+s$/);
+  use(w, 0);
+  assert.equal(hackerOf(w).active, true, "the mode stays so another target can be tried");
+  assert.equal(hackerOf(w).feedback, hackerOf(w).options[0].reason);
+  assert.equal(alive(b), true);
+  // a hack on cooldown does not disable the mode for the rest
+  aimAt(w, box(w));
+  assert.equal(hackerOf(w).options[0].available, true);
+});
+
+test("movement is untouched in Hack Mode, and it cannot be started in a car or while dead", () => {
+  const w = boot();
+  arm(w);
+  const move = w.player.getComponent("MoveComponent");
+  move.intentX = 1;
+  enter(w);
+  w.systems.hacking.update();
+  assert.equal(move.intentX, 1, "still moving");
+  enter(w);
+  w.player.getComponent("PlayerComponent").inVehicle = "car";
+  enter(w);
+  assert.equal(hackerOf(w).active, false);
+  w.player.getComponent("PlayerComponent").inVehicle = null;
+  enter(w);
+  assert.equal(hackerOf(w).active, true);
+  w.player.getComponent("BodyComponent").dead = true;
+  w.systems.hacking.update();
+  assert.equal(hackerOf(w).active, false, "dying leaves the mode");
+  assert.equal(w.clock.scale, 1);
+});
+
+test("Hack Mode and precision mode are exclusive, and precision cannot slow time under it", () => {
+  const w = boot();
+  arm(w);
+  const prec = w.player.getComponent("PrecisionComponent");
+  prec.active = true;
+  enter(w);
+  assert.equal(prec.active, false);
+  assert.equal(w.clock.scale, hacking.timeScale);
+});
+
+test("the action list is wide and tall enough for what it shows", () => {
+  const row = panelLayout({ x: 0, y: 0 }, 1).rows[0];
+  const chars = { name: 7.2, small: 5.4 }; // monospace: 12px and 9px text
+  const reasons = ["COOLDOWN 120s", "NO LINE OF SIGHT", "POWER DISABLED", "WRECKED"];
+  for (const id of ["disable_power", "overload_phone"]) {
+    const def = hackDefOf(id);
+    assert.ok(def.name.length * chars.name + 12 <= row.w, `${id} name fits`);
+    assert.ok(def.description.length * chars.small + 12 <= row.w, `${id} description fits`);
+  }
+  for (const r of reasons) assert.ok(r.length * chars.small + 12 <= row.w, `${r} fits`);
+  // 12px and 9px text boxes at ~1.3x, plus the outline, with some air above and below
+  assert.ok(row.h >= (12 + 9) * 1.3 + 6 + 12, "two lines of text fit in a row with room round them");
 });
 
 test("architecture guard: hacks and the tool never touch lights, power state or health directly", () => {

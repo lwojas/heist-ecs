@@ -8,7 +8,7 @@ import { heldDef, reconcile, slotAtOffset } from "../utils/heist/loadout.js";
 
 // Keyboard + mouse twin-stick style control for the entity tagged InputComponent.
 //   WASD move · Shift run · mouse aim · LMB shoot · RMB raise weapon
-//   E interact/enter/exit (hold) · R reload · Q precision mode · N night vision · F2 debug · F3 player vision limits
+//   E interact/enter/exit (hold) · R reload · Q precision mode · H hack mode · N night vision · F2 debug · F3 player vision limits
 //   Tab (hold) weapon wheel, aim at a slice and release · mouse wheel cycles weapons
 //   Remote bomb: LMB plants it; with one planted, LMB on the bomb in hand detonates it
 export class HeistInputSystem extends System {
@@ -41,6 +41,7 @@ export class HeistInputSystem extends System {
       playerVision: K.F3,
       nightVision: K.N,
       hackTool: K.H,
+      cancel: K.ESC,
       wheel: K.TAB,
       region1: K.ONE,
       region2: K.TWO,
@@ -81,7 +82,6 @@ export class HeistInputSystem extends System {
       log(`Player vision limits ${visibility.player.enabled ? "on" : "off"}`, "info");
     }
     if (this.edge("nightVision")) toggleItem(getControlled(), "night_vision");
-    if (this.edge("hackTool")) toggleItem(getControlled(), "hacking_tool");
     this.hackInput();
     for (const e of this.entities) {
       const move = e.getComponent("MoveComponent");
@@ -151,7 +151,7 @@ export class HeistInputSystem extends System {
       if (this.reloadPressed && weapons[holder.weaponId]) svc("FirearmSystem").startReload(holder);
       if (!k.interact.isDown) this.waitForRelease = false;
       interactor.holding = k.interact.isDown && !this.waitForRelease;
-      if (this.precisionPressed) {
+      if (this.precisionPressed && !e.getComponent("HackerComponent")?.active) {
         if (precision.active) precision.active = false;
         else if (precision.energy > 0.15) precision.active = true;
       }
@@ -162,17 +162,20 @@ export class HeistInputSystem extends System {
     }
   }
 
-  // The hacking tool: the cursor says what is aimed at, and 1-4 pick one of the target's hacks. HackingSystem
-  // does the rest. Number keys only count while the tool is worn and there is something to pick.
+  // Hack Mode (HackingSystem owns it): this only reports the cursor, the primary button and the requests to
+  // enter or leave. H toggles; Escape and the secondary button cancel while the mode is on.
   hackInput() {
     const hacker = getControlled().getComponent("HackerComponent");
-    if (!hacker) return;
     const pointer = game.input.activePointer;
+    const rmb = pointer.rightButton.isDown;
+    const rmbPressed = rmb && !this.prevRmb;
+    this.prevRmb = rmb;
+    if (!hacker) return;
     hacker.aimX = pointer.worldX;
     hacker.aimY = pointer.worldY;
-    ["region1", "region2", "region3", "region4"].forEach((key, i) => {
-      if (this.edge(key) && hacker.options[i]) hacker.use = i;
-    });
+    hacker.pointerDown = pointer.leftButton.isDown;
+    if (this.edge("hackTool")) hacker.wantsToggle = true;
+    if (this.edge("cancel") || (rmbPressed && hacker.active)) hacker.wantsCancel = true;
   }
 
   // Weapon wheel: hold Tab, point at a slice and release to switch. The mouse wheel steps through the

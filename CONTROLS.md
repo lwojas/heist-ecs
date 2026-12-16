@@ -34,7 +34,7 @@ Keyboard and mouse, twin-stick style (`HeistInputSystem`).
 | 1 / 2 / 3 / 4 | In precision mode: select head / torso / hands / legs |
 | F2 | Toggle the debug overlay (NPC states, police modes, sight cones, report markers) |
 | N | Put on / take off night vision goggles (once you have them) |
-| H | Put on / put away the hacking tool (once you have it, from the locker crates). With it on, aim the mouse at a transformer or someone with a phone: a small panel lists what you can do to them, and 1-4 use it. Hacks are silent, each has its own cooldown, and a hack never makes you a suspect (see [Hacking](#hacking)) |
+| H | Enter Hack Mode (needs the hacking tool, from the locker crates). H again, Escape or right click leaves it. See [Hacking](#hacking) |
 | F3 | Toggle the limit on your own view: the screen darkens beyond how far you can see in the dark or smoke. Off by default; start with it on using `?playerVision=on`, or change `visibility.player.enabled` in `Visibility.js` |
 
 Shooting keeps your weapon raised for about 1.2 seconds afterwards, so police and civilians treat you as armed for that long even after you stop firing.
@@ -229,7 +229,13 @@ The squares after the status are your wanted level (1 to 4). A blue bar above th
 
 ## Hacking
 
-With the **hacking tool** on (H), point the cursor at something within range. A panel names it and lists the hacks it supports; grey ones say why they cannot be used right now (cooldown, no line of sight, already done). Press 1-4 to use one. Nothing a hack does makes a sound or leaves anything that points at you.
+Press **H** with the hacking tool to enter **Hack Mode**. Time slows right down (but you can still move), everything you can hack within range is ringed, and the one under your cursor shows a short list of what you can do to it. Unavailable hacks are greyed with the reason (cooldown, no line of sight, already done).
+
+- **Left click** a hack in the list to use it. If a target only has one hack, clicking the target is enough.
+- **H, Escape or right click** leaves without doing anything.
+- Using a hack ends the mode. While it is on, left click never fires your weapon, and the click that ends it will not fire either.
+
+Nothing a hack does makes a sound or leaves anything that points at you.
 
 - **Transformer: Disable Power.** Cuts power to the buildings it feeds for a while, then it comes back by itself.
 - **Someone with a phone: Overload Phone.** Kills them remotely, and needs a clear line to them. Long cooldown. It is not a crime that anyone can pin on you, but the body is still a body: people who find it react as they would to any other, and the police still investigate.

@@ -42,7 +42,7 @@ export class PrecisionSystem extends System {
     } else {
       prec.energy = Math.min(1, prec.energy + realDt * 0.07);
     }
-    clock.scale = prec.active ? 0.2 : 1;
+    if (!player.getComponent("HackerComponent")?.active) clock.scale = prec.active ? 0.2 : 1; // Hack Mode owns the clock while it is on
     if (!prec.active) {
       aim.forcedTargetId = null;
       aim.forcedRegion = null;
