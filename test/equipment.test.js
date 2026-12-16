@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { createHeistWorld } = await import("../scripts/heist-world.js");
+const { disablePowerGroup, restorePowerGroup } = await import("../scripts/system/utils/heist/power.js");
+const { PowerReason } = await import("../scripts/data/heist/Power.js");
 const { items } = await import("../scripts/data/heist/Items.js");
 const { visibility } = await import("../scripts/data/heist/Visibility.js");
 const { itemCrates } = await import("../scripts/data/heist/WeaponCrates.js");
@@ -75,7 +77,7 @@ test("night vision lets the wearer see in a blackout while the NPCs in the same 
   const c = centre(store(world));
   const npc = spawn("npc", { Position: { x: c.x - 40, y: c.y } });
   Object.assign(pos(world.player), { x: c.x + 40, y: c.y });
-  illum(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   settle(world);
   assert.equal(sightOf(world.player).blind, true, "without goggles the player is as blind as anyone");
   assert.equal(sightOf(npc).blind, true);
@@ -122,7 +124,7 @@ test("the player is never frozen by blindness, only their view narrows", () => {
   const world = boot();
   const c = centre(store(world));
   Object.assign(pos(world.player), { x: c.x, y: c.y });
-  illum(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   for (let i = 0; i < 90; i++) world.step(DT);
   assert.equal(sightOf(world.player).blind, true);
   assert.equal(sightOf(world.player).status, "normal", "no startle, no freeze");

@@ -99,3 +99,124 @@ test("other shop types and the bank and electronics variants have none", () => {
     assert.equal(ids.has(inst.id), wants, `${inst.id} (${inst.template})`);
   }
 });
+
+test("the hold-E switch is a power mechanism: it goes through the power group and records DEV_SWITCH", async () => {
+  const { powerGroup } = await import("../scripts/system/utils/heist/power.js");
+  const { PowerReason } = await import("../scripts/data/heist/Power.js");
+  const world = boot();
+  const [box] = boxes(world);
+  const at = box.getComponent("Position");
+  const stand = { x: at.x, y: at.y + 26 };
+  // nothing but PowerSystem may change a group's power
+  const calls = [];
+  const real = light(world).setGroupPower.bind(light(world));
+  light(world).setGroupPower = (g, on) => (calls.push(new Error().stack), real(g, on));
+  holdE(world, stand, 2);
+  const p = powerGroup("jewellers");
+  assert.equal(p.enabled, false);
+  assert.equal(p.reason, PowerReason.DEV_SWITCH);
+  assert.equal(p.sourceId, box.id);
+  assert.equal(p.disabledUntil, Infinity, "stays off until switched back");
+  assert.ok(calls.length > 0 && calls.every((s) => s.includes("PowerSystem")), "only PowerSystem drives the lights");
+  holdE(world, stand, 2);
+  assert.equal(powerGroup("jewellers").enabled, true);
+});
+
+test("a box can feed several groups, and the switch cuts and restores all of them", async () => {
+  const { powerGroup } = await import("../scripts/system/utils/heist/power.js");
+  const world = boot();
+  const em = world.entityManager;
+  const { spawn } = await import("../scripts/system/utils/heist/world.js");
+  const box = spawn(
+    "transformer",
+    {
+      Position: { x: 0, y: 0 },
+      PowerSwitchComponent: { groupIds: ["jewellers", "street"], label: "BOTH" },
+      InteractableComponent: { action: "toggle_power", prompt: "x", range: 48, holdTime: 1.2 },
+    },
+    "twin",
+  );
+  const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
+  interactionActions.toggle_power(world.player, box);
+  assert.equal(powerGroup("jewellers").enabled, false);
+  assert.equal(powerGroup("street").enabled, false);
+  world.step(DT);
+  assert.equal(box.getComponent("InteractableComponent").prompt, "RESTORE POWER · BOTH");
+  assert.equal(em.getEntityById("twin"), box);
+  interactionActions.toggle_power(world.player, box);
+  assert.equal(powerGroup("jewellers").enabled, true);
+  assert.equal(powerGroup("street").enabled, true);
+});
+
+// ---- destruction
+
+async function shootBox(world, box, shots = 1) {
+  const { weapons } = await import("../scripts/data/heist/Weapons.js");
+  const at = box.getComponent("Position");
+  const pp = world.player.getComponent("Position");
+  for (let i = 0; i < shots; i++) {
+    pp.x = at.x - 80;
+    pp.y = at.y;
+    world.systems.firearm.trace(world.player, pp.x, pp.y, 0, { ...weapons.pistol, range: 400 }, world.player.getComponent("AimComponent"));
+  }
+}
+
+test("shooting the transformer wrecks it, cuts its group for the configured time, then power returns", async () => {
+  const { powerGroup, isPowered } = await import("../scripts/system/utils/heist/power.js");
+  const { PowerReason, power } = await import("../scripts/data/heist/Power.js");
+  const world = boot();
+  const [box] = boxes(world);
+  const inside = centre(bounds(world, "jewellers"));
+  assert.ok(light(world).levelAt(inside.x, inside.y) > 0.6);
+
+  await shootBox(world, box, 1);
+  assert.equal(isPowered("jewellers"), true, "one round does not wreck it");
+  await shootBox(world, box, 10);
+  const sw = box.getComponent("PowerSwitchComponent");
+  assert.equal(sw.destroyed, true);
+  const p = powerGroup("jewellers");
+  assert.equal(p.enabled, false);
+  assert.equal(p.reason, PowerReason.TRANSFORMER_DESTROYED);
+  assert.equal(p.disabledUntil, world.clock.now + power.outageSeconds.TRANSFORMER_DESTROYED);
+  assert.ok(light(world).levelAt(inside.x, inside.y) < 0.05);
+  assert.equal(box.getComponent("InteractableComponent").enabled, false, "a wreck cannot be worked");
+
+  for (let i = 0; i < (power.outageSeconds.TRANSFORMER_DESTROYED - 1) / DT; i++) world.step(DT);
+  assert.equal(isPowered("jewellers"), false);
+  for (let i = 0; i < 2 / DT; i++) world.step(DT);
+  assert.equal(isPowered("jewellers"), true, "the outage is temporary");
+  assert.ok(light(world).levelAt(inside.x, inside.y) > 0.6);
+  assert.equal(sw.destroyed, false, "the box is reset with the power: destroyed is a separate fact, cleared separately");
+  assert.equal(box.getComponent("InteractableComponent").enabled, true);
+  assert.equal(box.getComponent("HealthComponent").health, power.transformer.health);
+  await shootBox(world, box, 10);
+  assert.equal(isPowered("jewellers"), false, "and it can be wrecked again");
+});
+
+test("a wrecked transformer takes no more shots, and shooting one does not touch other lights", async () => {
+  const { powerGroup } = await import("../scripts/system/utils/heist/power.js");
+  const world = boot();
+  const [box] = boxes(world);
+  const lamp = world.entityManager.world.find((e) => e.getComponent("LightSourceComponent")?.kind === "streetlamp");
+  const l = lamp.getComponent("LightSourceComponent");
+  const before = light(world).levelAt(l.x, l.y);
+  await shootBox(world, box, 10);
+  const until = powerGroup("jewellers").disabledUntil;
+  await shootBox(world, box, 5);
+  assert.equal(powerGroup("jewellers").disabledUntil, until, "no fresh outage from shooting a wreck");
+  assert.equal(light(world).levelAt(l.x, l.y), before);
+});
+
+test("the outage length is configuration: changing it changes the outage", async () => {
+  const { powerGroup } = await import("../scripts/system/utils/heist/power.js");
+  const { power } = await import("../scripts/data/heist/Power.js");
+  const was = power.outageSeconds.TRANSFORMER_DESTROYED;
+  power.outageSeconds.TRANSFORMER_DESTROYED = 12;
+  try {
+    const world = boot();
+    await shootBox(world, boxes(world)[0], 10);
+    assert.equal(powerGroup("jewellers").disabledUntil, world.clock.now + 12);
+  } finally {
+    power.outageSeconds.TRANSFORMER_DESTROYED = was;
+  }
+});

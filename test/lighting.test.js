@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { createHeistWorld } = await import("../scripts/heist-world.js");
+const { disablePowerGroup, restorePowerGroup } = await import("../scripts/system/utils/heist/power.js");
+const { PowerReason } = await import("../scripts/data/heist/Power.js");
 const { weapons } = await import("../scripts/data/heist/Weapons.js");
 const { lighting } = await import("../scripts/data/heist/Lighting.js");
 const { interactionActions } = await import("../scripts/system/utils/heist/interactions.js");
@@ -46,7 +48,7 @@ test("a shop's lights do not leak through its walls", () => {
   const world = boot();
   const i = light(world);
   const c = centre(store(world));
-  i.setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   assert.ok(i.levelAt(c.x, c.y) < 0.05, `blackout level ${i.levelAt(c.x, c.y)}`);
 });
 
@@ -73,8 +75,8 @@ test("a shot-out lamp stays out when its group is switched back on, and no longe
   const i = light(world);
   const lamp = lamps(world)[0];
   shootAt(world, lamp.getComponent("Position"));
-  i.setGroupPower("street", false);
-  i.setGroupPower("street", true);
+  disablePowerGroup("street", undefined, PowerReason.SCRIPTED);
+  restorePowerGroup("street");
   assert.equal(comp(lamp).lit, false);
   assert.ok(lamps(world).slice(1).every((l) => comp(l).lit), "the rest come back");
   const hits = [];
@@ -89,9 +91,9 @@ test("cutting a power group darkens the whole shop, restoring it brings the ligh
   const c = centre(store(world));
   const lit = i.levelAt(c.x, c.y);
   assert.ok(lit > 0.6, `lit shop ${lit}`);
-  i.setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   assert.ok(i.levelAt(c.x, c.y) < 0.05);
-  i.setGroupPower("corner_store", true);
+  restorePowerGroup("corner_store");
   assert.equal(i.levelAt(c.x, c.y), lit);
 });
 
@@ -100,7 +102,7 @@ test("a shop's blackout leaves the street lit, and a light can be switched on it
   const i = light(world);
   const l = comp(lamps(world)[0]);
   const street = i.levelAt(l.x, l.y);
-  i.setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   assert.equal(i.levelAt(l.x, l.y), street);
   const e = lamps(world)[0];
   i.setEnabled(e, false);
@@ -149,7 +151,7 @@ test("an unlit room is painted nearly black, a lit one not at all, and night vis
   const i = light(world);
   const c = centre(store(world));
   const lit = blackoutAlpha(i.levelAt(c.x, c.y));
-  i.setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   const dark = blackoutAlpha(i.levelAt(c.x, c.y));
   assert.equal(lit, 0, "lit: no wash");
   assert.ok(dark >= 0.85, `unlit: ${dark}`);

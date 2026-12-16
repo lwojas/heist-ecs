@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { createHeistWorld } = await import("../scripts/heist-world.js");
+const { disablePowerGroup, restorePowerGroup } = await import("../scripts/system/utils/heist/power.js");
+const { PowerReason } = await import("../scripts/data/heist/Power.js");
 const { visibility } = await import("../scripts/data/heist/Visibility.js");
 const { lighting } = await import("../scripts/data/heist/Lighting.js");
 const { canSeePoint } = await import("../scripts/system/utils/heist/perception.js");
@@ -73,7 +75,7 @@ test("a blackout takes someone from normal to startled to blinded, and they stop
   assert.equal(sightOf(npc).status, "normal");
   assert.ok(pos(npc).x > to.x - 120 + 2, "lit: they walk");
 
-  illum(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   run(world, 0.2);
   assert.equal(sightOf(npc).status, "startled");
   run(world, visibility.blindness.startleTime + 0.3);
@@ -87,10 +89,10 @@ test("a blackout takes someone from normal to startled to blinded, and they stop
 test("once the lights are back and they can see for a moment, they carry on", () => {
   const world = boot();
   const { npc, to } = walker(world);
-  illum(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   run(world, 2);
   assert.equal(sightOf(npc).status, "blinded");
-  illum(world).setGroupPower("corner_store", true);
+  restorePowerGroup("corner_store");
   run(world, 0.2);
   assert.equal(sightOf(npc).status, "blinded", "not instantly: they need a moment");
   run(world, visibility.blindness.recoverDelay + 0.2);
@@ -108,7 +110,7 @@ function standoff(lit) {
   npc.getComponent("MindComponent").state = "fight";
   npc.getComponent("KnowledgeComponent").lastSeen.player = { x: c.x + 100, y: c.y, t: 0 };
   Object.assign(pos(world.player), { x: c.x + 60, y: c.y });
-  if (!lit) illum(world).setGroupPower("corner_store", false);
+  if (!lit) disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   run(world, 1.5);
   const at = { ...pos(npc) };
   let fired = false;
@@ -178,7 +180,7 @@ test("a torch gives limited sight along its beam, not normal sight", () => {
   const o = officer(world, c.x - 20, c.y, 0);
   tick(world, 0.1);
   assert.equal(sightOf(o).blind, false, "the lit shop");
-  illum(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   tick(world, 0.2);
   assert.equal(sightOf(o).blind, true, "the blackout blinds an officer too");
   assert.equal(sightOf(o).status, "startled");

@@ -3,6 +3,7 @@ import { isAlive, clock, svc } from "../utils/heist/world.js";
 import { pawnKey } from "../utils/heist/characterArt.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { weapons } from "../../data/heist/Weapons.js";
+import { isPowered } from "../utils/heist/power.js";
 import { cctvKey } from "../utils/heist/cctvArt.js";
 import { meleePose } from "../utils/heist/meleePose.js";
 import { walk } from "../../data/heist/VisualStyle.js";
@@ -38,7 +39,7 @@ export class ActorSpriteSystem extends System {
       }
       const power = entity.getComponent("PowerSwitchComponent");
       if (power) {
-        this.setTexture(sprite, `${comp.spriteKey}_${svc("Illumination").groupOn(power.groupId) ? "on" : "off"}`);
+        this.setTexture(sprite, `${comp.spriteKey}_${!power.destroyed && power.groupIds.every(isPowered) ? "on" : "off"}`);
         continue;
       }
       const vehicle = entity.getComponent("VehicleComponent");

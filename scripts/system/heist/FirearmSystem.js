@@ -3,6 +3,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons, freeAimRegionOdds, SILENCER_NOISE_FACTOR } from "../../data/heist/Weapons.js";
 import { now, nav, emit, entityManager, isAlive, log, svc } from "../utils/heist/world.js";
 import { policeConfig } from "../../data/heist/Police.js";
+import { damageTransformer } from "../utils/heist/power.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { knockOut } from "../utils/heist/nonlethal.js";
 import { pointSegment, dist } from "../utils/heist/geometry.js";
@@ -126,6 +127,7 @@ export class FirearmSystem extends System {
       if (shooterIsPolice && (actor?.faction === "police" || e.getComponent("VehicleComponent")?.kind === "police")) continue;
       if (actor && !isAlive(e)) continue;
       if (hit?.kind === "light" && e.getComponent("LightSourceComponent").destroyed) continue; // shot out already: the bullet passes
+      if (hit?.kind === "transformer" && e.getComponent("PowerSwitchComponent").destroyed) continue; // already wrecked: the bullet passes
       const ep = e.getComponent("Position");
       if (!ep) continue;
       // A driver is shielded by the car around them
@@ -167,6 +169,9 @@ export class FirearmSystem extends System {
       svc("Illumination").destroy(target);
       emit(HeistEvents.AUDIO, { sound: "glass", x: target.getComponent("Position").x, y: target.getComponent("Position").y, sourceId: shooter.id });
       log("Light shot out", "combat");
+    } else if (hittable?.kind === "transformer") {
+      damageTransformer(target, damage, shooter.id);
+      emit(HeistEvents.AUDIO, { sound: "spark", x: target.getComponent("Position").x, y: target.getComponent("Position").y, sourceId: shooter.id });
     } else if (hittable?.kind === "cctv") {
       const health = target.getComponent("HealthComponent");
       health.health -= damage;

@@ -33,5 +33,9 @@ export const HeistEvents = {
   NARRATIVE_MESSAGE: "G_NARRATIVE_MESSAGE_REQUESTED", // { id, speaker, text, icon, duration, dismiss, queue }
   NARRATIVE_CARD: "G_NARRATIVE_CARD_REQUESTED", // { id, image, title, text, speaker, dismiss, duration }
   NARRATIVE_DISMISSED: "G_NARRATIVE_DISMISSED", // { id, kind: "message" | "card", reason }
+  // Power: mechanisms request, PowerSystem answers. Lighting only ever reads the resulting state.
+  DISABLE_POWER: "G_DISABLE_POWER", // { groupId, duration, reason, sourceId }: duration in seconds, omitted = until restored
+  RESTORE_POWER: "G_RESTORE_POWER", // { groupId }
+  POWER_CHANGED: "G_POWER_CHANGED", // { groupId, enabled, reason, until }: after a group actually went on or off
   GAME_OVER: "G_GAME_OVER", // { reason }
 };

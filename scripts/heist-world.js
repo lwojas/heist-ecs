@@ -12,6 +12,8 @@ import { spawnPoliceBaseline } from "./system/utils/heist/policeBaseline.js";
 import { lampLayer, registerLampTextures, spawnLamps } from "./system/utils/heist/streetArt.js";
 import { generateTextures } from "./system/utils/heist/textures.js";
 import { spriteLayers } from "./system/utils/spriteLayers.js";
+import { PowerSwitchSystem } from "./system/heist/PowerSwitchSystem.js";
+import { PowerSystem } from "./system/heist/PowerSystem.js";
 import { LightingSystem } from "./system/heist/LightingSystem.js";
 import { LightFxSystem } from "./system/heist/LightFxSystem.js";
 import { VisibilityVolumeSystem } from "./system/heist/VisibilityVolumeSystem.js";
@@ -94,6 +96,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
 
   const systems = {
     lighting: new LightingSystem(),
+    power: new PowerSystem(), // after lighting: it drives the Illumination service that registers
+    powerSwitch: new PowerSwitchSystem(),
     volumes: new VisibilityVolumeSystem(),
     flashlight: new FlashlightSystem(),
     vision: new VisionSystem(),
@@ -172,6 +176,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.input?.update();
       s.precision?.update(realDt);
       s.loadout.update();
+      s.power.update();
+      s.powerSwitch.update();
       s.lighting.update();
       s.volumes.update(dt);
       s.flashlight.update();

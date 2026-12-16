@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { createHeistWorld } = await import("../scripts/heist-world.js");
+const { disablePowerGroup, restorePowerGroup } = await import("../scripts/system/utils/heist/power.js");
+const { PowerReason } = await import("../scripts/data/heist/Power.js");
 const { visibility } = await import("../scripts/data/heist/Visibility.js");
 const { lightingMultiplier } = await import("../scripts/system/utils/heist/visibility.js");
 const { canSeePoint } = await import("../scripts/system/utils/heist/perception.js");
@@ -85,7 +87,7 @@ test("shooting out a lamp shrinks the sight of someone standing under it, and on
 
 test("with the whole street dark an NPC in the open is not blind, because night is not zero light", () => {
   const world = boot();
-  lights(world).setGroupPower("street", false);
+  disablePowerGroup("street", undefined, PowerReason.SCRIPTED);
   const dark = darkStretch(world, 100);
   const npc = observer(world, dark.x, dark.y);
   assert.equal(sightOf(npc).blind, false);
@@ -100,13 +102,13 @@ test("a shop blackout blinds the people inside it, and the lights coming back re
   assert.ok(world.nav.lineClear(cx - 50, cy, cx + 50, cy), "clear line across the room");
   assert.equal(look(world, npc, cx + 50, cy), true, "lit shop: sees across the room");
 
-  lights(world).setGroupPower("corner_store", false);
+  disablePowerGroup("corner_store", undefined, PowerReason.SCRIPTED);
   world.systems.vision.update();
   assert.equal(sightOf(npc).blind, true);
   assert.equal(look(world, npc, cx + 50, cy), false, "blackout: sees nothing across the room");
   assert.equal(look(world, npc, cx - 40, cy), false, "nor right beside them");
 
-  lights(world).setGroupPower("corner_store", true);
+  restorePowerGroup("corner_store");
   assert.equal(look(world, npc, cx + 50, cy), true);
 });
 

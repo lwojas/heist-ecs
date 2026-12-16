@@ -7,6 +7,8 @@ import { canSeePoint } from "./perception.js";
 import { grantWeapon, addAmmo } from "./loadout.js";
 import { grantItem } from "./equipment.js";
 import { items } from "../../../data/heist/Items.js";
+import { PowerReason } from "../../../data/heist/Power.js";
+import { disablePowerGroup, restorePowerGroup, isPowered, switchGroups } from "./power.js";
 
 // Interaction handlers, keyed by InteractableComponent.action. A new kind of
 // interaction is one more entry here plus a prefab that names it.
@@ -124,16 +126,18 @@ function openCrate(player, target) {
   if (sprite) sprite.alpha = 0.45;
 }
 
-// A breaker: flips a whole power group (data.groupId) on or off, e.g. a shop's lights
+// The development power switch: a transformer used as a plain mechanism. It asks the power system for an
+// open-ended outage (or its end) on every group the box feeds, like any other cause would, and never touches
+// a light. The prompt follows the resulting state (PowerSwitchSystem).
 function togglePower(player, target) {
-  const lights = svc("Illumination");
-  const inter = target.getComponent("InteractableComponent");
-  const { groupId } = inter.data;
-  const on = !lights.groupOn(groupId);
-  lights.setGroupPower(groupId, on);
-  const label = target.getComponent("PowerSwitchComponent")?.label;
-  inter.prompt = `${on ? "CUT" : "RESTORE"} POWER${label ? ` · ${label}` : ""}`;
-  log(on ? "Power restored" : "Power cut", "info");
+  const groups = switchGroups(target);
+  if (groups.every(isPowered)) {
+    for (const g of groups) disablePowerGroup(g, undefined, PowerReason.DEV_SWITCH, target.id);
+    log("Power cut", "info");
+  } else {
+    for (const g of groups) restorePowerGroup(g);
+    log("Power restored", "info");
+  }
 }
 
 function openItemCrate(player, target) {

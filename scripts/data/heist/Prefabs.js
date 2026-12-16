@@ -1,4 +1,5 @@
 import { lighting } from "./Lighting.js";
+import { power } from "./Power.js";
 import { visibility } from "./Visibility.js";
 
 // Entity types for the heist prototype. Same format as SharedData.js: each
@@ -146,11 +147,19 @@ export const heistDefaults = {
     InteractableComponent: { action: "open_crate", prompt: "OPEN CRATE", range: 44, holdTime: 0.6 },
   },
 
+  // The state of one power group: no position, no sprite. PowerSystem creates one per group.
+  power_group: {
+    PowerGroupComponent: {},
+  },
+
   // The power box outside a shop. Its texture is transformer_on / transformer_off, following the group's power
   transformer: {
     Position: { x: 0, y: 0 },
     SpriteComponent: { spriteKey: "transformer", layer: "fg1" },
     PowerSwitchComponent: {},
+    TargetActionsComponent: { actions: ["DISABLE_POWER"] }, // what a tool or a hack may do to it
+    HealthComponent: { health: power.transformer.health },
+    HittableComponent: { radius: power.transformer.hitRadius, kind: "transformer" },
     InteractableComponent: { action: "toggle_power", prompt: "CUT POWER", range: 48, holdTime: 1.2 },
   },
 
