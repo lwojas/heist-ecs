@@ -77,6 +77,7 @@ export class ActorSpriteSystem extends System {
       else if (mind?.handsUp) pose = "up";
       else if (melee) pose = melee;
       else if (holder?.raised && holder.weaponId && !weapons[holder.weaponId]?.melee) pose = "gun";
+      else if (weapons[holder?.weaponId]?.nonlethal) pose = weapons[holder.weaponId].nonlethal; // dart | taser: the device in hand
       // a swing is a held stance: it has no walking frames
       const step = holder?.melee || sightless ? 0 : this.stepFor(sprite, move, dt);
       this.setTexture(sprite, pawnKey(comp.spriteKey, pose, step));

@@ -54,6 +54,7 @@ export const weapons = {
     spread: nonLethal.dart.spread,
     range: nonLethal.dart.range,
     noise: nonLethal.dart.noise,
+    muzzle: { forward: 14, side: 5 }, // where the dart leaves the device in the right hand: px ahead of and to the right of the body centre (the held frame in characterArt.js is drawn to match)
     reload: nonLethal.dart.reload,
   },
   taser: {
@@ -67,6 +68,7 @@ export const weapons = {
     spread: nonLethal.taser.spread,
     range: nonLethal.taser.range,
     noise: nonLethal.taser.noise,
+    muzzle: { forward: 14, side: 5 },
     noiseKind: "taser", // the crackle is its own sound: it is not heard as a gunshot
     spendOnHit: true, // a cartridge is used up only when it puts someone out (a miss costs nothing but the cooldown)
     reload: nonLethal.taser.reload,

@@ -77,8 +77,10 @@ export class FirearmSystem extends System {
 
     const precision = aim.forcedTargetId ? 0.25 : 1;
     // The muzzle is ahead of the shooter, but never on the far side of a wall they are standing against
-    const reachX = pos.x + Math.cos(aim.angle) * 14;
-    const reachY = pos.y + Math.sin(aim.angle) * 14;
+    // (a weapon held to one side, like the dart gun in the right hand, has a `muzzle` offset from the body)
+    const m = def.muzzle ?? { forward: 14, side: 0 };
+    const reachX = pos.x + Math.cos(aim.angle) * m.forward - Math.sin(aim.angle) * m.side;
+    const reachY = pos.y + Math.sin(aim.angle) * m.forward + Math.cos(aim.angle) * m.side;
     const muzzleClear = nav().lineClear(pos.x, pos.y, reachX, reachY);
     const muzzleX = muzzleClear ? reachX : pos.x;
     const muzzleY = muzzleClear ? reachY : pos.y;

@@ -1,9 +1,11 @@
 import { roleColors, style } from "../../../data/heist/VisualStyle.js";
+import { weapons } from "../../../data/heist/Weapons.js";
 import { canvas, register, ellipse, inkedEllipse, inked, limb, volume, shade, alpha } from "./paint.js";
 
 // People, painted top-down facing +x on a 40x40 canvas (centre 20,20):
 // ground shadow, legs, shoulders, arms, head, then cap and weapon. Frames:
 //   pose  base | gun (pistol levelled, both hands) | startled (forearms up before the face: lost their sight) | up (hands raised) | knifeready (the normal walk with a blade in the right hand)
+//         dart | taser (the walk with that device in the right hand, raised a little; its tip is the weapon's `muzzle`)
 //         and the melee frames, each a stage of a swing (see MELEE_POSES, picked by meleePose.js):
 //         jabwind / jab (guard, then the lead fist out), stabwind / stab (knife hand drawn back, then
 //         thrust), slashwind / slash (blade out wide, then swept across the front)
@@ -149,6 +151,36 @@ function drawMeleeArms(ctx, col, pose) {
   }
 }
 
+// The device in the right hand, tip at the weapon's muzzle so projectiles leave from it
+function tool(ctx, kind) {
+  const m = weapons[kind === "dart" ? "dart_gun" : "taser"].muzzle;
+  const tipX = C + m.forward;
+  const y = C + m.side;
+  if (kind === "dart") {
+    ctx.fillStyle = "#050607";
+    ctx.fillRect(23.5, y - 2, tipX - 22.5, 4);
+    ctx.fillStyle = "#59616b";
+    ctx.fillRect(24.5, y - 1.1, tipX - 25, 2.2);
+    ctx.fillStyle = "#8fdcff"; // the dart showing in the muzzle
+    ctx.fillRect(tipX - 3, y - 0.7, 3, 1.4);
+    ctx.fillStyle = "#050607";
+    ctx.fillRect(24, y + 1.6, 2.6, 2.6); // grip
+  } else {
+    ctx.fillStyle = "#050607";
+    ctx.fillRect(23.5, y - 2.6, tipX - 25, 5.2);
+    ctx.fillStyle = "#f2c230"; // yellow body
+    ctx.fillRect(24.4, y - 1.7, tipX - 26.8, 3.4);
+    ctx.fillStyle = "#1a1d22";
+    ctx.fillRect(28, y - 1.7, 1.2, 3.4);
+    ctx.fillStyle = "#050607"; // the two prongs
+    ctx.fillRect(tipX - 2, y - 1.9, 2, 0.9);
+    ctx.fillRect(tipX - 2, y + 1, 2, 0.9);
+    ctx.fillStyle = "#bfe6ff";
+    ctx.fillRect(tipX - 0.4, y - 1.8, 0.8, 0.7);
+    ctx.fillRect(tipX - 0.4, y + 1.1, 0.8, 0.7);
+  }
+}
+
 function drawArms(ctx, col, pose, step) {
   if (MELEE_POSES.includes(pose)) return drawMeleeArms(ctx, col, pose);
   const swing = step === 1 ? -SWING : step === 2 ? SWING : 0;
@@ -176,6 +208,13 @@ function drawArms(ctx, col, pose, step) {
     ctx.fillStyle = "#1a1d22";
     ctx.fillRect(28, 20.6, 4, 0.9);
     hand(28.6, 21.4, 2.1);
+  } else if (pose === "dart" || pose === "taser") {
+    // walking, left arm swinging; the right hand holds the device out in front, slightly raised
+    limb(ctx, 17, 10.6, 20.6 + swing, 11.4, 3.9, col.body);
+    hand(22 + swing, 11.6);
+    limb(ctx, 18, 28.6, 24.4, 26, 3.9, col.body);
+    tool(ctx, pose);
+    hand(25.2, 26.2, 2.1);
   } else {
     limb(ctx, 17, 10.6, 20.6 + swing, 11.4, 3.9, col.body);
     limb(ctx, 17, 29.4, 20.6 - swing, 28.6, 3.9, col.body);
@@ -269,7 +308,7 @@ export function drawAsleep(role) {
 
 export function registerCharacters() {
   for (const role of Object.keys(roleColors)) {
-    for (const pose of ["base", "gun", "up", "knifeready"]) {
+    for (const pose of ["base", "gun", "up", "knifeready", "dart", "taser"]) {
       for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
     }
     for (const pose of [...MELEE_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));

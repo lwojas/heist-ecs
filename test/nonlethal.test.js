@@ -416,3 +416,17 @@ test("a civilian keeps what they carry when put to sleep", () => {
   knockOut(guard, world.player, "dart");
   assert.equal(guard.getComponent("WeaponHolderComponent").weaponId, id);
 });
+
+test("darts and taser prongs leave from the device in the right hand, not the body centre", () => {
+  const world = boot();
+  const target = civilians(world)[0];
+  clearOthers(world, [target]);
+  standAtOpen(world);
+  let shot = null;
+  bus().on(HeistEvents.SHOT, (ev) => (shot = ev));
+  shoot(world, "dart_gun", target, 60);
+  const p = world.player.getComponent("Position");
+  const m = weapons.dart_gun.muzzle;
+  assert.ok(Math.abs(shot.x - (p.x + m.forward)) < 0.01);
+  assert.ok(Math.abs(shot.y - (p.y + m.side)) < 0.01, "facing east, the right hand is on the south side");
+});
