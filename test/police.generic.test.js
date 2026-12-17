@@ -51,6 +51,9 @@ function stealInFrontOfOfficer(world, thief, officerIndex = 0) {
   at(thief, tp.x, tp.y + 40);
   const o = foot(world)[officerIndex];
   at(o, tp.x + 70, tp.y + 70);
+  // these tests are about who the incident names and how many units it draws, not about the chase: the officer
+  // watches from where they stand (they used to stay put because the spot is on shop furniture, which pinned them)
+  o.getComponent("MoveComponent").frozen = true;
   o.getComponent("MoveComponent").facing = Math.atan2(tp.y - (tp.y + 70), tp.x - (tp.x + 70));
   at(world.player, 2200, 1700);
   interactionActions.take_loot(thief, till(world, "corner_store"));

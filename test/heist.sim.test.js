@@ -130,7 +130,8 @@ test("information propagates: no report until a witness acts, and the report onl
   assert.equal(allReports().length, 0, "nobody has called the police yet");
   lowerWeapon(world);
   teleportPlayer(world, 860, 880);
-  run(world, 30);
+  // as soon as the first witness has reported: later, police arrive and what civilians see of them is another matter
+  for (let i = 0; i < 30 / DT && !allReports().length; i++) world.step(DT);
   assert.ok(allReports().length >= 1, `a witness reported: ${log.join(" | ")}`);
   const report = allReports()[0].getComponent("CrimeReportComponent");
   assert.equal(report.crimeType, "robbery");
@@ -585,6 +586,7 @@ test("a driven car throws a pedestrian forward and hurts them; a parked one does
   const vp = victim.getComponent("Position");
   vp.x = 760;
   vp.y = 870;
+  victim.getComponent("MindComponent").home = { x: 760, y: 870 }; // standing there, not walking back to the shop (round the car)
   victim.getComponent("HealthComponent").health = 1000; // survive the hit so the knock-back is visible
   const hp = victim.getComponent("HealthComponent").health;
   run(world, 0.5);
