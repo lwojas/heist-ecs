@@ -23,6 +23,7 @@ import { VisibilityVolumeSystem } from "./system/heist/VisibilityVolumeSystem.js
 import { VisionMaskSystem } from "./system/heist/VisionMaskSystem.js";
 import { NightVisionFxSystem } from "./system/heist/NightVisionFxSystem.js";
 import { BlackoutFxSystem } from "./system/heist/BlackoutFxSystem.js";
+import { DispersalFxSystem } from "./system/heist/DispersalFxSystem.js";
 import { SmokeFxSystem } from "./system/heist/SmokeFxSystem.js";
 import { FlashlightSystem } from "./system/heist/FlashlightSystem.js";
 import { BlindnessSystem } from "./system/heist/BlindnessSystem.js";
@@ -47,6 +48,10 @@ import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
 import { VehicleSystem } from "./system/heist/VehicleSystem.js";
 import { InteractionSystem } from "./system/heist/InteractionSystem.js";
+import { ThrownSystem } from "./system/heist/ThrownSystem.js";
+import { ThrowFxSystem } from "./system/heist/ThrowFxSystem.js";
+import { DispersalSystem } from "./system/heist/DispersalSystem.js";
+import { DispersalAvoidanceSystem } from "./system/heist/DispersalAvoidanceSystem.js";
 import { RoofSystem } from "./system/heist/RoofSystem.js";
 import { RunSystem } from "./system/heist/RunSystem.js";
 import { ArrestSystem } from "./system/heist/ArrestSystem.js";
@@ -104,6 +109,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     power: new PowerSystem(), // after lighting: it drives the Illumination service that registers
     powerSwitch: new PowerSwitchSystem(),
     volumes: new VisibilityVolumeSystem(),
+    dispersal: new DispersalSystem(),
+    avoidance: new DispersalAvoidanceSystem(),
     flashlight: new FlashlightSystem(),
     vision: new VisionSystem(),
     information: new InformationSystem(),
@@ -122,6 +129,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     loadout: new LoadoutSystem(),
     melee: new MeleeSystem(),
     bomb: new BombSystem(),
+    thrown: new ThrownSystem(),
     firearm: new FirearmSystem(),
     movement: new MovementSystem(),
     vehicle: new VehicleSystem(),
@@ -144,6 +152,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.label = new LabelSystem();
     systems.lightFx = new LightFxSystem();
     systems.smokeFx = new SmokeFxSystem();
+    systems.dispersalFx = new DispersalFxSystem();
+    systems.throwFx = new ThrowFxSystem();
     systems.blackoutFx = new BlackoutFxSystem();
     systems.nightVisionFx = new NightVisionFxSystem();
     systems.visionMask = new VisionMaskSystem();
@@ -189,10 +199,12 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.powerSwitch.update();
       s.lighting.update();
       s.volumes.update(dt);
+      s.dispersal.update(dt);
       s.flashlight.update();
       s.vision.update();
       s.information.update(dt);
       s.cctv.update(dt);
+      s.avoidance.release(); // actors get their own routes back before anything decides
       s.reaction.update();
       s.behaviour.update(dt);
       s.offence.update(dt);
@@ -202,11 +214,13 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.director.update(dt);
       s.unconscious.update(dt);
       s.mount.update();
+      s.avoidance.apply(); // then keep out of dispersal zones, just before PathFollowSystem steers
       s.pathFollow.update();
       s.blindness.update();
       s.overload.update();
       s.melee.update(dt);
-      s.bomb.update();
+      s.bomb.update(dt);
+      s.thrown.update(dt);
       s.firearm.update(dt);
       s.movement.update(dt);
       s.vehicle.update(dt);
@@ -220,6 +234,8 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     s.label?.update();
     s.lightFx?.update(dt);
     s.smokeFx?.update(dt);
+    s.dispersalFx?.update(dt);
+    s.throwFx?.update();
     s.blackoutFx?.update(realDt);
     s.nightVisionFx?.update(realDt);
     s.visionMask?.update(realDt);

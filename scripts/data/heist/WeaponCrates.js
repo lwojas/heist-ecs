@@ -15,4 +15,5 @@ export const weaponCrates = [
   { weaponId: "taser", ammo: nonLethal.taser.ammo, offset: { x: -40, y: 22 } },
   { weaponId: "remote_bomb", ammo: 3, offset: { x: 0, y: 78 } },
   { weaponId: "smoke_bomb", ammo: 3, offset: { x: 40, y: 78 } },
+  { weaponId: "stink_canister", ammo: 3, offset: { x: 40, y: 22 } },
 ];

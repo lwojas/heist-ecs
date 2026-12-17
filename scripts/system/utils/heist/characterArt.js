@@ -20,6 +20,7 @@ const C = SIZE / 2;
 const STRIDE = 5;
 const SWING = 2.6;
 export const MELEE_POSES = ["jabwind", "jab", "stabwind", "stab", "slashwind", "slash"];
+export const THROW_POSES = ["throwwind", "throw"]; // arm cocked back with the canister, then arm out after the release
 
 export function pawnKey(spriteKey, pose = "base", step = 0) {
   return `${spriteKey}${pose === "base" ? "" : "_" + pose}${step ? "_" + (step === 1 ? "a" : "b") : ""}`;
@@ -153,6 +154,21 @@ function drawMeleeArms(ctx, col, pose) {
   }
 }
 
+// Throwing stances: the right arm swings from back (holding the canister) to forward (empty hand)
+function drawThrowArms(ctx, col, pose) {
+  const hand = (x, y, r = 2.2) => inkedEllipse(ctx, x, y, r, r, col.skin);
+  limb(ctx, 18, 11.4, 24.4, 15.4, 3.9, col.body);
+  hand(26, 16, 2.3);
+  if (pose === "throwwind") {
+    limb(ctx, 18, 28.6, 13, 35.4, 3.9, col.body);
+    hand(11.6, 36.4, 2.2);
+    inkedEllipse(ctx, 9.6, 38, 3.4, 2.1, "#8fa14a"); // the canister
+  } else {
+    limb(ctx, 18, 28.6, 32, 23, 3.9, col.body);
+    hand(33.6, 22.2, 2.2);
+  }
+}
+
 // The device in the right hand, tip at the weapon's muzzle so projectiles leave from it
 function tool(ctx, kind) {
   const m = weapons[kind === "dart" ? "dart_gun" : "taser"].muzzle;
@@ -185,6 +201,7 @@ function tool(ctx, kind) {
 
 function drawArms(ctx, col, pose, step) {
   if (MELEE_POSES.includes(pose)) return drawMeleeArms(ctx, col, pose);
+  if (THROW_POSES.includes(pose)) return drawThrowArms(ctx, col, pose);
   const swing = step === 1 ? -SWING : step === 2 ? SWING : 0;
   const hand = (x, y, r = 2.2) => inkedEllipse(ctx, x, y, r, r, col.skin);
   if (pose === "up") {
@@ -380,7 +397,7 @@ export function registerCharacters() {
     for (const pose of ["base", "gun", "up", "knifeready", "dart", "taser"]) {
       for (const step of [0, 1, 2]) register(pawnKey(`pawn_${role}`, pose, step), drawPawn(role, pose, step));
     }
-    for (const pose of [...MELEE_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
+    for (const pose of [...MELEE_POSES, ...THROW_POSES, "startled"]) register(pawnKey(`pawn_${role}`, pose, 0), drawPawn(role, pose, 0));
     for (const step of [0, 1]) register(pawnKey(`pawn_${role}`, "fried", step), drawPawn(role, "fried", step));
     register(`pawn_${role}_dead`, drawDead(role));
     register(`pawn_${role}_asleep`, drawAsleep(role));

@@ -99,6 +99,23 @@ export const weapons = {
     reload: 0,
   },
 
+  // Thrown, not planted: a click sends it up to `range` along the aim (short of any wall) and it goes off where it lands.
+  // What it sets off is a dispersal zone (data/heist/Dispersal.js). No damage, no alarm: it only clears people from the spot.
+  stink_canister: {
+    name: "STINK CANISTER",
+    placed: true,
+    thrown: true,
+    payload: "dispersal",
+    magSize: 3,
+    cooldown: 0.8,
+    range: 240,
+    // The throw: arm back for `windup`, then it leaves the hand and flies at `speed` px/s (arcing `arc` px high at the
+    // top) and goes off where it lands. The arm stays out for `followThrough` more seconds.
+    throwing: { windup: 0.2, followThrough: 0.2, speed: 300, arc: 36, minFlight: 0.3 },
+    noise: 0,
+    reload: 0,
+  },
+
   fists: {
     name: "FISTS",
     melee: true,

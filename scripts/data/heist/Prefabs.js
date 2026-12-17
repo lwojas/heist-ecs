@@ -190,6 +190,16 @@ export const heistDefaults = {
     VisibilityVolumeComponent: {},
   },
 
+  thrown: {
+    Position: { x: 0, y: 0 },
+    ThrownComponent: {},
+  },
+
+  dispersal_zone: {
+    Position: { x: 0, y: 0 },
+    DispersalZoneComponent: {},
+  },
+
   light: {
     Position: { x: 0, y: 0 },
     LightSourceComponent: {},
