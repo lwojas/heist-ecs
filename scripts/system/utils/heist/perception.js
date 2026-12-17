@@ -98,6 +98,7 @@ export function addFact(knowledge, fact) {
     weaponId: fact.weaponId ?? null,
     vehicleId: fact.vehicleId ?? null,
     establishmentId: fact.establishmentId ?? null,
+    berserkId: fact.berserkId ?? null, // for a casualty: the berserk actor it belongs to (BodyComponent.berserkId)
     subjectId: fact.subjectId ?? null, // the body or car this is about, so one casualty is counted once
     severity,
     reported: false,

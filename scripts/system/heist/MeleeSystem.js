@@ -3,6 +3,8 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { now, nav, emit, entityManager, isAlive } from "../utils/heist/world.js";
 import { applyDamage } from "../utils/heist/combat.js";
 import { heldDef } from "../utils/heist/loadout.js";
+import { berserkMelee } from "../utils/heist/berserk.js";
+import { weapons } from "../../data/heist/Weapons.js";
 
 // Close combat for everyone: whoever sets AimComponent.wantsMelee swings what they hold (bare hands when
 // they hold nothing). A swing hits whoever is in a small box in front of the attacker at the moment the
@@ -24,7 +26,7 @@ export class MeleeSystem extends System {
         this.advance(attacker, holder, aim, dt);
         continue;
       }
-      const def = heldDef(holder);
+      const def = berserkMelee(attacker) ? weapons[berserkMelee(attacker)] : heldDef(holder); // a berserk swinger uses the blunt instrument, whatever is in hand
       if (!aim.wantsMelee || !def?.melee || !isAlive(attacker) || holder.cooldown > 0) continue;
       if (attacker.getComponent("BodyComponent")?.handsDisabled) continue;
       this.begin(attacker, holder, aim, def, t);
@@ -32,7 +34,7 @@ export class MeleeSystem extends System {
   }
 
   begin(attacker, holder, aim, def, t) {
-    holder.melee = { weaponId: holder.weaponId ?? "fists", t: 0, swing: -1, hit: Array(def.swings).fill(false) };
+    holder.melee = { weaponId: berserkMelee(attacker) ?? holder.weaponId ?? "fists", t: 0, swing: -1, hit: Array(def.swings).fill(false) };
     holder.cooldown = def.swings * def.swingTime + def.cooldown;
     holder.raised = true;
     holder.raisedUntil = t + def.swings * def.swingTime + 0.6;

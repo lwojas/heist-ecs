@@ -2,6 +2,8 @@ import { bodyRegions } from "../../../data/heist/Weapons.js";
 import { HeistEvents } from "../../../data/heist/HeistEvents.js";
 import { now, emit, log, spawn, entityManager } from "./world.js";
 import { isLawfulHarm } from "./law.js";
+import { isBerserk } from "./berserk.js";
+import { statusOf } from "./status.js";
 import { runConfig } from "../../../data/heist/RunConfig.js";
 
 export function getRun() {
@@ -102,12 +104,15 @@ export function killUnattributed(target) {
 }
 
 export function kill(target, shooter, from = null) {
+  const berserkId = statusOf(target, "berserk") ? target.id : shooter && isBerserk(shooter) ? shooter.id : null;
   const body = target.getComponent("BodyComponent");
   const actor = target.getComponent("ActorComponent");
   if (body) {
     body.dead = true;
     body.diedAt = now();
     body.killerFaction = shooter?.getComponent("ActorComponent")?.faction ?? null;
+    body.killedById = shooter?.id ?? null;
+    body.berserkId = berserkId;
   }
   const move = target.getComponent("MoveComponent");
   if (move) {

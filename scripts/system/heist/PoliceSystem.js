@@ -9,6 +9,7 @@ import { levelForHeat, allReports, addLead, pressurePoint } from "../utils/heist
 import { fileCase, caseFileFor } from "../utils/heist/caseFiles.js";
 import { predictPosition, forgetSuspect, closeIncident } from "../utils/heist/incidents.js";
 import { boardCar, carToReturnTo, isBoardable } from "../utils/heist/fleet.js";
+import { isBerserk } from "../utils/heist/berserk.js";
 import { dist, angleTo, rectContains } from "../utils/heist/geometry.js";
 import { random, randRange } from "../utils/heist/rng.js";
 
@@ -60,7 +61,7 @@ export class PoliceSystem extends System {
     const t = now();
     this.updatePostures(t);
     for (const officer of [...this.entities]) {
-      if (!isAlive(officer)) continue;
+      if (!isAlive(officer) || isBerserk(officer)) continue; // a berserk officer follows no orders (BerserkSystem)
       const task = officer.getComponent("PoliceTaskComponent");
       this.updateOfficer(officer, task, dt, t);
       const label = officer.getComponent("LabelComponent");

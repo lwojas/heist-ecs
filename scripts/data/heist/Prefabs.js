@@ -39,6 +39,7 @@ export const heistDefaults = {
     MoveComponent: { speed: 70, runMult: 1.9 },
     HealthComponent: { health: 40 },
     BodyComponent: {},
+    StatusComponent: {},
     PersonalityComponent: {},
     MindComponent: {},
     SightComponent: { range: 360, fov: 2.3 },
@@ -61,6 +62,7 @@ export const heistDefaults = {
     // Deliberately fragile: one head shot or two body shots (the player is far tougher)
     HealthComponent: { health: 40 },
     BodyComponent: {},
+    StatusComponent: {},
     SightComponent: { range: 420, fov: 2.2 },
     FlashlightComponent: {},
     LightSourceComponent: {

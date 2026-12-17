@@ -4,6 +4,7 @@ import { now, getPlayer, isAlive, nav, trace, entityManager } from "../utils/hei
 import { canSeePoint, isDodgy } from "../utils/heist/perception.js";
 import { dist, angleTo, angleDiff, clamp } from "../utils/heist/geometry.js";
 import { scoreReactions, chooseReaction, callThreshold, unexplainedSound, latestSound } from "../utils/heist/decision.js";
+import { isBerserk } from "../utils/heist/berserk.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { panicConfig } from "../../data/heist/Panic.js";
 
@@ -43,6 +44,7 @@ export class ReactionSystem extends System {
         mind.state = "unconscious"; // out cold: no reactions, no calls (nonlethal.js wakes them)
         continue;
       }
+      if (isBerserk(npc)) continue; // BerserkSystem has them: no panic, no calls, and their state is left as it was
       if (t < mind.nextThink) continue;
       mind.nextThink = t + 0.2 + random() * 0.1;
       this.think(npc, player, t);

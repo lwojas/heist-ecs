@@ -84,12 +84,12 @@ export class InformationSystem extends System {
         const police = e.getComponent("ActorComponent")?.faction === "police";
         // a body that police left (a lawful killing, Law.js) is found and gawked at, but there is nothing to report
         const lawful = !police && law.lawfulFactions.includes(body.killerFaction);
-        scenes.push({ id: e.id, type: police ? "officer_down" : "body", x: pos.x, y: pos.y, lawful });
+        scenes.push({ id: e.id, type: police ? "officer_down" : "body", x: pos.x, y: pos.y, lawful, berserkId: body.berserkId });
         continue;
       }
       const v = e.getComponent("VehicleComponent");
       if (v?.kind === "police" && v.crewLost && v.arrived && !v.leaving && !v.driverId && !manned.has(e.id)) {
-        scenes.push({ id: e.id, type: "officer_down", x: pos.x, y: pos.y });
+        scenes.push({ id: e.id, type: "officer_down", x: pos.x, y: pos.y, berserkId: v.crewBerserkId });
       }
     }
     return scenes;
@@ -104,7 +104,7 @@ export class InformationSystem extends System {
         this.noticeUnconscious(observer, knowledge, s, t);
         continue;
       }
-      const fact = addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id });
+      const fact = addFact(knowledge, { type: s.type, how: "saw", x: s.x, y: s.y, t, perpId: null, tags: [], subjectId: s.id, berserkId: s.berserkId });
       if (s.lawful) fact.reported = true; // already dealt with: nobody calls it in, and police who find it do not radio it
       // Make the discovery visible: a feed line and a short label over the finder
       const mind = observer.getComponent("MindComponent");

@@ -3,6 +3,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { weapons } from "../../data/heist/Weapons.js";
 import { panicConfig } from "../../data/heist/Panic.js";
 import { now, getPlayer, isAlive, nav, log, entityManager, emit } from "../utils/heist/world.js";
+import { isBerserk } from "../utils/heist/berserk.js";
 import { canSeePoint } from "../utils/heist/perception.js";
 import { setGoal, stopMoving, faceToward } from "../utils/heist/pathing.js";
 import { fileReport } from "../utils/heist/reports.js";
@@ -47,6 +48,7 @@ export class BehaviourSystem extends System {
         this.setLabel(npc, "");
         continue;
       }
+      if (isBerserk(npc)) continue; // BerserkSystem has them
       const mind = npc.getComponent("MindComponent");
       const holder = npc.getComponent("WeaponHolderComponent");
       const aim = npc.getComponent("AimComponent");

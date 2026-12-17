@@ -4,7 +4,7 @@ import { weapons } from "../../../data/heist/Weapons.js";
 // wind-up frame until the blow lands, then a strike frame, listed in the weapon's `poses`), or the
 // weapon's `heldPose` while it is just carried. Null means no melee frame: use the normal pose.
 export function meleePose(holder) {
-  const def = weapons[holder.weaponId ?? "fists"];
+  const def = weapons[holder.melee?.weaponId ?? holder.weaponId ?? "fists"];
   if (!def?.melee) return null;
   const swing = holder.melee;
   if (!swing || !def.poses) return def.heldPose ?? null;

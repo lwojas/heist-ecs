@@ -7,6 +7,8 @@ export class BodyComponent {
     this.handsDisabled = false;
     this.dead = false;
     this.killerFaction = null; // who killed them, once dead (a faction in Law.js `lawfulFactions` makes the body not worth reporting)
+    this.killedById = null; // who did it
+    this.berserkId = null; // the berserk actor this death belongs to: the killer, or themselves if they were berserk when they died (see incidents.js isAftermath)
     this.diedAt = null; // clock time of death (AftermathSystem removes old bodies that are off screen)
     // Out cold, not dead (isAlive is false for both). While set, `unconscious` says how long and where they lie:
     // { at, until, cause, byId, context, suspicious, attended }. Cleared by wake() in utils/heist/nonlethal.js,

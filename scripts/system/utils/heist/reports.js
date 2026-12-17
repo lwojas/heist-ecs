@@ -49,6 +49,7 @@ function addFactLeads(report, facts) {
   for (const f of facts) {
     if (!LEAD_TYPES.includes(f.type)) continue;
     addLead(report, f.x, f.y, f.t, f.type);
+    if (f.type === "body" || f.type === "officer_down") report.casualties[f.subjectId ?? `${Math.round(f.x)},${Math.round(f.y)}`] = f.berserkId ?? null;
     if (f.type === "body") countCasualty(report.knownBodies, f);
     if (f.type === "officer_down") countCasualty(report.knownOfficersDown, f);
     // Someone found out cold is a place to look and a body count for the threat, but not a death: no homicide

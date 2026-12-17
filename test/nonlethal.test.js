@@ -167,7 +167,7 @@ test("dart ammunition is limited and one kind", () => {
   grantWeapon(world.player, "dart_gun", nonLethal.dart.ammo);
   const holder = world.player.getComponent("WeaponHolderComponent");
   assert.equal(holder.mag + holder.reserve, nonLethal.dart.ammo);
-  assert.deepEqual(Object.keys(weapons).filter((id) => id.includes("dart")), ["dart_gun"]);
+  assert.deepEqual(Object.keys(weapons).filter((id) => weapons[id].nonlethal === "dart" && !weapons[id].status), ["dart_gun"]);
 });
 
 // ---- the taser --------------------------------------------------------------------------------------

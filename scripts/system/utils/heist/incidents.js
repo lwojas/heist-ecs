@@ -1,6 +1,7 @@
 import { policeConfig } from "../../../data/heist/Police.js";
 import { nonLethal } from "../../../data/heist/NonLethal.js";
-import { nav, log, trace } from "./world.js";
+import { nav, log, trace, entityManager } from "./world.js";
+import { isBerserk } from "./berserk.js";
 import { dist } from "./geometry.js";
 
 // An incident is a CrimeReportComponent. These helpers answer the questions
@@ -24,10 +25,20 @@ export function knowledgeState(report, t) {
 
 export const officersDown = (report) => Math.max(report.downedOfficerIds.length, report.knownOfficersDown.length);
 
+// Is this only the aftermath of a berserk spree? Every casualty known belongs to a berserk actor, and none of them is
+// berserk (and so dangerous) any more: dead, out, arrested or back to normal. Then there is nobody to catch and the
+// response is a disturbance's (a car and a foot unit), not a manhunt's. One casualty from anything else, or a
+// berserker still at it, and it is an ordinary incident.
+export function isAftermath(report) {
+  const ids = Object.values(report.casualties);
+  return ids.length > 0 && ids.every((id) => id && !(entityManager().getEntityById(id) && isBerserk(entityManager().getEntityById(id))));
+}
+
 // How dangerous an incident is, from what is known about it and (if police know who it is) about
 // the suspect's record. It never depends on who the suspect is, only on what they have done.
 export function threatOf(report, suspect = null) {
   const w = cfg.threat;
+  if (!report.identified && isAftermath(report)) return w.base; // a disturbance to look into, not a spree
   const off = suspect?.getComponent("OffenderComponent");
   return (
     w.base +

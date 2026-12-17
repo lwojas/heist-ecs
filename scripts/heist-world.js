@@ -40,6 +40,8 @@ import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
 import { UnconsciousSystem } from "./system/heist/UnconsciousSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
+import { StatusSystem } from "./system/heist/StatusSystem.js";
+import { BerserkSystem } from "./system/heist/BerserkSystem.js";
 import { MeleeSystem } from "./system/heist/MeleeSystem.js";
 import { BombSystem } from "./system/heist/BombSystem.js";
 import { RecoverySystem } from "./system/heist/RecoverySystem.js";
@@ -117,6 +119,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     vision: new VisionSystem(),
     information: new InformationSystem(),
     cctv: new CCTVSystem(),
+    status: new StatusSystem(),
     reaction: new ReactionSystem(),
     behaviour: new BehaviourSystem(),
     offence: new OffenceSystem(),
@@ -124,6 +127,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     police: new PoliceSystem(),
     director: new PoliceDirectorSystem(),
     unconscious: new UnconsciousSystem(),
+    berserk: new BerserkSystem(),
     mount: new PoliceMountSystem(),
     pathFollow: new PathFollowSystem(),
     blindness: new BlindnessSystem(),
@@ -211,6 +215,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.information.update(dt);
       s.cctv.update(dt);
       s.avoidance.release(); // actors get their own routes back before anything decides
+      s.status.update(); // expired statuses go before anyone decides
       s.reaction.update();
       s.behaviour.update(dt);
       s.offence.update(dt);
@@ -219,6 +224,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.arrest.update(dt);
       s.director.update(dt);
       s.unconscious.update(dt);
+      s.berserk.update(); // the last word on anyone berserk, before their goals are walked
       s.mount.update();
       s.avoidance.apply(); // then keep out of dispersal zones, just before PathFollowSystem steers
       s.pathFollow.update();

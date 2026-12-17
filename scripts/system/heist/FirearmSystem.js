@@ -5,7 +5,8 @@ import { now, nav, emit, entityManager, isAlive, log, svc } from "../utils/heist
 import { policeConfig } from "../../data/heist/Police.js";
 import { damageTransformer } from "../utils/heist/power.js";
 import { applyDamage } from "../utils/heist/combat.js";
-import { knockOut } from "../utils/heist/nonlethal.js";
+import { isActive } from "../utils/heist/status.js";
+import { knockOut, dartStatus } from "../utils/heist/nonlethal.js";
 import { pointSegment, dist } from "../utils/heist/geometry.js";
 import { random, pickWeighted } from "../utils/heist/rng.js";
 
@@ -115,7 +116,7 @@ export class FirearmSystem extends System {
     const reach = nav().rayHit(x, y, dx, dy, def.range);
     endX = x + dx * reach;
     endY = y + dy * reach;
-    const shooterIsPolice = shooter.getComponent("ActorComponent")?.faction === "police";
+    const shooterIsPolice = shooter.getComponent("ActorComponent")?.faction === "police" && !isActive(shooter, "berserk"); // a berserk officer hits colleagues too
     let best = null;
     let bestT = Infinity;
     for (const e of entityManager().world) {
@@ -123,8 +124,8 @@ export class FirearmSystem extends System {
       const hit = e.getComponent("HittableComponent");
       const actor = e.getComponent("ActorComponent");
       if (!hit && !actor) continue;
-      // Police never hit each other or their own cars: the shot passes through
-      if (shooterIsPolice && (actor?.faction === "police" || e.getComponent("VehicleComponent")?.kind === "police")) continue;
+      // Police never hit each other or their own cars: the shot passes through (unless the one hit is berserk)
+      if (shooterIsPolice && ((actor?.faction === "police" && !isActive(e, "berserk")) || e.getComponent("VehicleComponent")?.kind === "police")) continue;
       if (actor && !isAlive(e)) continue;
       if (hit?.kind === "light" && e.getComponent("LightSourceComponent").destroyed) continue; // shot out already: the bullet passes
       if (hit?.kind === "transformer" && e.getComponent("PowerSwitchComponent").destroyed) continue; // already wrecked: the bullet passes
@@ -157,7 +158,8 @@ export class FirearmSystem extends System {
       let region;
       if (aim.forcedTargetId === target.id && aim.forcedRegion && random() < 0.9) region = aim.forcedRegion;
       else region = pickWeighted(freeAimRegionOdds).region;
-      if (def.nonlethal) this.landed = knockOut(target, shooter, def.nonlethal, { region }) || this.landed;
+      if (def.status) this.landed = dartStatus(target, shooter, def.nonlethal, def.status) || this.landed;
+      else if (def.nonlethal) this.landed = knockOut(target, shooter, def.nonlethal, { region }) || this.landed;
       else applyDamage(target, shooter, region, damage);
     } else if (def.nonlethal) {
       // a tool that puts people to sleep does nothing to cars, lights or cameras

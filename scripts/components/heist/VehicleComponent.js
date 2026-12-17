@@ -47,6 +47,7 @@ export class VehicleComponent {
     this.retargetAt = 0;
     this.engagedUntil = -999; // as PoliceTaskComponent
     this.witnessOf = null;
+    this.crewBerserkId = null; // set with crewLost when a berserk actor killed the crew (see incidents.js isAftermath)
     this.crewLost = false; // one of the officers who rode in it was killed: parked and empty, it is evidence
     this.boardedAt = null; // when the first officer got in while parked; it drives off once the others have arrived
     this.boardReportId = null; // the incident those who got in were hunting, if any

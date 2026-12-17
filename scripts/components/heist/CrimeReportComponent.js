@@ -2,6 +2,7 @@ export class CrimeReportComponent {
   constructor(entity, data = {}) {
     this.entity = entity;
     this.id = data.id ?? "report";
+    this.casualties = {}; // known dead, by id (or place): the berserk actor each belongs to, or null (see incidents.js isAftermath)
     this.crimeType = data.crimeType ?? "unknown";
     this.location = data.location ?? null; // where the caller says it happened
     this.lastKnown = data.lastKnown ?? null; // { x, y, t } best guess at the suspect

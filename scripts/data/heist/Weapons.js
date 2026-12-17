@@ -57,6 +57,23 @@ export const weapons = {
     muzzle: { forward: 14, side: 5 }, // where the dart leaves the device in the right hand: px ahead of and to the right of the body centre (the held frame in characterArt.js is drawn to match)
     reload: nonLethal.dart.reload,
   },
+  // The dart gun's twin: same silent dart, but a hit applies a timed status (data/heist/Status.js) instead of
+  // putting the target to sleep. `status` names it; everything else about the tool is `nonlethal: "dart"`.
+  berserk_dart_gun: {
+    name: "BERSERK DART GUN",
+    nonlethal: "dart",
+    status: "berserk",
+    damage: 0,
+    pellets: 1,
+    auto: false,
+    magSize: nonLethal.dart.magSize,
+    cooldown: nonLethal.dart.cooldown,
+    spread: nonLethal.dart.spread,
+    range: nonLethal.dart.range,
+    noise: nonLethal.dart.noise,
+    muzzle: { forward: 14, side: 5 },
+    reload: nonLethal.dart.reload,
+  },
   taser: {
     name: "TASER",
     nonlethal: "taser",
@@ -129,6 +146,23 @@ export const weapons = {
     range: 30,
     noise: 0,
     poses: [["jabwind", "jab"]],
+    sounds: { swing: "punch_swing", hit: "punch_hit" },
+  },
+  // What a berserk civilian swings (StatusSystem/BerserkSystem; data/heist/Status.js `meleeWeapon`). Nobody owns it:
+  // it is never in a loadout, a crate or a shop, only the swing a berserk actor makes in place of their fists.
+  berserk_club: {
+    name: "BLUNT INSTRUMENT",
+    melee: true,
+    damage: 30, // three times the fists: two hits put down a civilian or an officer
+    reach: 34,
+    halfWidth: 16,
+    swings: 1,
+    swingTime: 0.3,
+    hitAt: 0.5,
+    cooldown: 0.5,
+    range: 34,
+    noise: 0,
+    poses: [["slashwind", "slash"]],
     sounds: { swing: "punch_swing", hit: "punch_hit" },
   },
   knife: {

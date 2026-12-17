@@ -8,6 +8,8 @@ import { openReports, fileReport, addLead } from "../utils/heist/reports.js";
 import { activeCaseFiles } from "../utils/heist/caseFiles.js";
 import { trackSuspect, recognitionRate, closeIncident, lastLeadAt } from "../utils/heist/incidents.js";
 import { carCanSee } from "../utils/heist/fleet.js";
+import { statusOf } from "../utils/heist/status.js";
+import { isBerserk } from "../utils/heist/berserk.js";
 import { dist, clamp } from "../utils/heist/geometry.js";
 
 const cfg = policeConfig;
@@ -36,6 +38,7 @@ export class PoliceWatchSystem extends System {
     const events = ServiceLocator.resolve("game", "EventSystem");
     events.on(HeistEvents.CRIME, (ev) => this.onCrime(ev));
     events.on(HeistEvents.KILLED, (ev) => this.onOfficerAttacked(ev, "officer_down"));
+    events.on(HeistEvents.KILLED, (ev) => this.onBerserkerDown(ev));
     events.on(HeistEvents.HIT, (ev) => this.onOfficerAttacked(ev, "officer_hit"));
   }
 
@@ -47,7 +50,7 @@ export class PoliceWatchSystem extends System {
     const near = cfg.witness.nearRadius;
     const out = [];
     for (const o of this.entities) {
-      if (!isAlive(o)) continue;
+      if (!isAlive(o) || isBerserk(o)) continue; // a berserk officer is not on the radio
       const p = o.getComponent("Position");
       const sees = (x, y) => canSeePoint(o, x, y);
       out.push({
@@ -74,7 +77,7 @@ export class PoliceWatchSystem extends System {
     const wanted = new Set([...reports.map((r) => r.suspectId), ...activeCaseFiles().map((c) => c.suspectId)].filter((id) => id !== null));
     return entityManager().world.filter((e) => {
       const actor = e.getComponent("ActorComponent");
-      if (!actor || actor.faction === "police" || !isAlive(e) || e.getComponent("OffenderComponent")?.arrestedAt != null) return false;
+      if (!actor || (actor.faction === "police" && !isBerserk(e)) || !isAlive(e) || e.getComponent("OffenderComponent")?.arrestedAt != null) return false;
       const off = e.getComponent("OffenderComponent");
       // Heat fades in seconds, but a report and a description do not: anyone who offended recently can be recognised
       return wanted.has(e.id) || (!!off && now() - off.lastOffenceAt < cfg.recognition.offenceMemorySeconds) || isDodgy(e);
@@ -85,7 +88,7 @@ export class PoliceWatchSystem extends System {
 
   update(dt) {
     const t = now();
-    for (const o of this.entities) if (isAlive(o)) this.reportFromFacts(o, t);
+    for (const o of this.entities) if (isAlive(o) && !isBerserk(o)) this.reportFromFacts(o, t);
     this.scanIn -= dt;
     if (this.scanIn > 0) return;
     this.scanIn = SCAN_SECONDS;
@@ -168,6 +171,18 @@ export class PoliceWatchSystem extends System {
     if (sawPerp) this.identify(perp, { report, at, by: sawPerp.name, dangerous: deadly });
   }
 
+  // A berserk suspect has died: whoever did it, the threat is over and so is the manhunt for them. There is nobody left
+  // to search for or predict, so their incidents close instead of running down to a search at the last known position.
+  onBerserkerDown(ev) {
+    const victim = entityManager().getEntityById(ev.targetId);
+    if (!victim || !statusOf(victim, "berserk")) return; // the status outlives death (isBerserk does not)
+    const t = now();
+    for (const e of openReports()) {
+      const r = comp(e);
+      if (r.suspectId === victim.id) closeIncident(r, t, "suspect down");
+    }
+  }
+
   // A colleague was shot or killed: that is a lead and a hostile contact on their incident
   onOfficerAttacked(ev, kind) {
     const victim = entityManager().getEntityById(ev.targetId);
@@ -175,7 +190,7 @@ export class PoliceWatchSystem extends System {
     const isCar = car?.kind === "police" && !car.disabled && car.cargo.length > 0;
     if (!isCar && victim?.getComponent("ActorComponent")?.faction !== "police") return;
     const shooter = ev.shooterId ? entityManager().getEntityById(ev.shooterId) : null;
-    if (!shooter || shooter.getComponent("ActorComponent")?.faction === "police") return;
+    if (!shooter || (shooter.getComponent("ActorComponent")?.faction === "police" && !isBerserk(shooter))) return; // colleagues do not shoot colleagues, a berserk one does
     const p = victim.getComponent("Position");
     const t = now();
     // A car's crew are its cargo, not entities: the car itself is the unit in contact
@@ -183,7 +198,10 @@ export class PoliceWatchSystem extends System {
     if (unit) unit.engagedUntil = t + cfg.engage.seconds;
     // An officer killed: the car they rode in is evidence now if it ends up empty
     const home = !isCar && kind === "officer_down" && unit?.carId ? entityManager().getEntityById(unit.carId)?.getComponent("VehicleComponent") : null;
-    if (home) home.crewLost = true;
+    if (home) {
+      home.crewLost = true;
+      home.crewBerserkId = isBerserk(shooter) ? shooter.id : home.crewBerserkId;
+    }
     let report = unit?.reportId ? entityManager().getEntityById(unit.reportId)?.getComponent("CrimeReportComponent") : null;
     if (report?.mergedInto) report = null;
     // A patrol unit shot with no incident yet: the radio call opens one

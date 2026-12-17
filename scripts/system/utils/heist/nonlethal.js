@@ -9,6 +9,7 @@ import { establishmentAt } from "./perception.js";
 import { openReports } from "./reports.js";
 import { dist } from "./geometry.js";
 import { randRange } from "./rng.js";
+import { applyStatus } from "./status.js";
 
 // Non-lethal harm and what it leaves behind. The state machine is
 //   normal -> unconscious -> recovering -> normal
@@ -97,6 +98,12 @@ export function knockOut(target, shooter, cause, { region = "torso" } = {}) {
   if (task) task.engagedUntil = -999;
 
   emit(HeistEvents.KNOCKED_OUT, { targetId: target.id, shooterId: shooter?.id ?? null, cause });
+  reportAssault(target, shooter, cfg);
+  return true;
+}
+
+// An unlawful non-lethal attack is an `assault` for anyone who sees it
+function reportAssault(target, shooter, cfg, verb = "knocked out") {
   const actor = target.getComponent("ActorComponent");
   const pos = target.getComponent("Position");
   if (shooter && actor && shooter !== target && !isLawfulHarm(shooter, target)) {
@@ -111,7 +118,14 @@ export function knockOut(target, shooter, cause, { region = "torso" } = {}) {
       alarmRadius: cfg.alarmRadius,
     });
   }
-  if (shooter?.hasComponent("PlayerComponent") && actor) log(`${actor.name} knocked out`, "combat");
+  if (shooter?.hasComponent("PlayerComponent") && actor) log(`${actor.name} ${verb}`, "combat");
+}
+
+// A dart that applies a timed status (Status.js) instead of putting the target out: the same silent, same assault
+// to anyone who sees it. Returns whether it took (not the player, not someone dead or already out cold).
+export function dartStatus(target, shooter, cause, status) {
+  if (!applyStatus(target, status, shooter?.id ?? null)) return false;
+  reportAssault(target, shooter, nonLethal[cause], status === "berserk" ? "went berserk" : `hit by ${status}`);
   return true;
 }
 

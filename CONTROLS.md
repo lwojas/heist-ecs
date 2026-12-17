@@ -8,6 +8,7 @@ The goal: raise **$2,500** in *deposited* cash before the bomb collar's **12:00*
 
 The **dart gun** and **taser** are fired with left click like a gun and each takes one weapon-wheel slot. A hit puts the target out cold (unconscious, not hurt). Neither counts as a drawn weapon: holding one does not frighten anyone or mark you as armed. Numbers are in `data/heist/NonLethal.js`.
 
+- **Berserk dart gun**: the same silent dart, but a hit makes the target violently aggressive for 60 seconds (a second hit resets the clock). A civilian beats the nearest person with a blunt instrument; an officer shoots, going for real threats before bystanders. Then they carry on as normal. Numbers in `data/heist/Status.js`. One sits in the test crates.
 - **Dart gun**: silent (no noise at all), long range, one kind of dart, limited ammunition. Out for about a minute and a half.
 - **Taser**: short range, loud crackle (people nearby may come and look; it is not heard as a gunshot), alarms anyone who sees it, out for about half a minute.
 
