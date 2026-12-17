@@ -41,6 +41,7 @@ import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
 import { MeleeSystem } from "./system/heist/MeleeSystem.js";
 import { BombSystem } from "./system/heist/BombSystem.js";
+import { RecoverySystem } from "./system/heist/RecoverySystem.js";
 import { AftermathSystem } from "./system/heist/AftermathSystem.js";
 import { FirearmSystem } from "./system/heist/FirearmSystem.js";
 import { MovementSystem } from "./system/heist/MovementSystem.js";
@@ -127,6 +128,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     interaction: new InteractionSystem(),
     roof: new RoofSystem(),
     aftermath: new AftermathSystem(),
+    recovery: new RecoverySystem(),
     run: new RunSystem(),
     arrest: new ArrestSystem(),
     actorSprite: new ActorSpriteSystem(),
@@ -211,6 +213,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.interaction.update(dt);
       s.roof.update(realDt);
       s.aftermath.update();
+      s.recovery.update(dt);
       s.run.update(dt, realDt);
     }
     s.actorSprite.update();

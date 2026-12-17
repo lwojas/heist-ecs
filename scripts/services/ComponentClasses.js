@@ -49,6 +49,7 @@ import { BombCollarComponent } from "../components/heist/BombCollarComponent.js"
 import { BombComponent } from "../components/heist/BombComponent.js";
 import { BuildingDamageComponent } from "../components/heist/BuildingDamageComponent.js";
 import { AftermathComponent } from "../components/heist/AftermathComponent.js";
+import { RecoveryComponent } from "../components/heist/RecoveryComponent.js";
 import { CCTVComponent } from "../components/heist/CCTVComponent.js";
 import { VisibilityVolumeComponent } from "../components/heist/VisibilityVolumeComponent.js";
 import { FlashlightComponent } from "../components/heist/FlashlightComponent.js";
@@ -143,6 +144,7 @@ export const componentClasses = {
   BombComponent: BombComponent,
   BuildingDamageComponent: BuildingDamageComponent,
   AftermathComponent: AftermathComponent,
+  RecoveryComponent: RecoveryComponent,
   CCTVComponent: CCTVComponent,
   LightSourceComponent: LightSourceComponent,
   EquipmentComponent: EquipmentComponent,

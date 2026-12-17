@@ -1,4 +1,5 @@
 import { NavGrid } from "./NavGrid.js";
+import { defaultRenewable } from "../../../data/heist/Recovery.js";
 import { WALL, FORECOURT, yardOf } from "../../../data/heist/Establishments.js";
 import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
@@ -596,22 +597,44 @@ export function spawnEstablishment(inst, tpl, city) {
       `${id}_transformer`,
     );
   }
-  for (const l of tpl.loot ?? []) {
+  const recovery = est.getComponent("RecoveryComponent");
+  (tpl.loot ?? []).forEach((l, i) => {
     const amount = randInt(l.amount[0], l.amount[1]);
     const prompt = l.kind === "cash" ? `TAKE CASH FROM ${l.name}` : `SMASH & GRAB ${l.name}`;
-    spawn("loot", {
-      Position: { x: x + l.at.x, y: y + l.at.y },
-      LootComponent: { kind: l.kind, name: l.name, amount: Math.round(amount / 10) * 10, takeTime: l.takeTime, noise: l.noise ?? 0, guard: l.guard, establishmentId: id },
-      InteractableComponent: { action: "take_loot", prompt, range: 58, holdTime: l.takeTime },
-    });
-  }
-  for (const s of tpl.searchables ?? []) {
-    spawn("searchable", {
-      Position: { x: x + s.at.x, y: y + s.at.y },
-      SearchableComponent: { table: s.table, name: s.name, establishmentId: id },
-      InteractableComponent: { action: "search", prompt: `SEARCH ${s.name}`, range: 44, holdTime: 1.2 },
-    });
-  }
+    const lootId = `${id}_loot_${i}`;
+    spawn(
+      "loot",
+      {
+        Position: { x: x + l.at.x, y: y + l.at.y },
+        LootComponent: {
+          kind: l.kind,
+          name: l.name,
+          amount: Math.round(amount / 10) * 10,
+          renewable: l.renewable ?? defaultRenewable[l.kind],
+          takeTime: l.takeTime,
+          noise: l.noise ?? 0,
+          guard: l.guard,
+          establishmentId: id,
+        },
+        InteractableComponent: { action: "take_loot", prompt, range: 58, holdTime: l.takeTime },
+      },
+      lootId,
+    );
+    recovery.lootIds.push(lootId);
+  });
+  (tpl.searchables ?? []).forEach((s, i) => {
+    const searchId = `${id}_search_${i}`;
+    spawn(
+      "searchable",
+      {
+        Position: { x: x + s.at.x, y: y + s.at.y },
+        SearchableComponent: { table: s.table, name: s.name, establishmentId: id },
+        InteractableComponent: { action: "search", prompt: `SEARCH ${s.name}`, range: 44, holdTime: 1.2 },
+      },
+      searchId,
+    );
+    recovery.searchableIds.push(searchId);
+  });
   // The roof sits above everything inside and fades when you step in
   if (typeof game !== "undefined" && game.cache?.addImage) {
     const roofTexture = drawRoofTexture(tpl.w, tpl.h, x + y, tpl.roof);
@@ -622,7 +645,10 @@ export function spawnEstablishment(inst, tpl, city) {
 
   for (const n of tpl.npcs ?? []) {
     const route = (n.route ?? []).map((p) => ({ x: x + p.x, y: y + p.y }));
-    const npc = spawnNpc(n.role, x + n.at.x, y + n.at.y, { establishmentId: id, route, facing: n.facing });
+    const slot = { role: n.role, at: { x: x + n.at.x, y: y + n.at.y }, route, facing: n.facing, npcId: null };
+    recovery.slots.push(slot);
+    const npc = spawnNpc(n.role, slot.at.x, slot.at.y, { establishmentId: id, route, facing: n.facing });
+    slot.npcId = npc.id;
     if (roles[n.role].staff) ec.staffIds.push(npc.id);
   }
 }

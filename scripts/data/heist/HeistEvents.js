@@ -18,6 +18,8 @@ export const HeistEvents = {
   BOMB_PLANTED: "G_BOMB_PLANTED", // { bombId, ownerId, x, y }
   BUILDING_DAMAGED: "G_BUILDING_DAMAGED", // { id, severity, x, y, first }: x, y is the blast it came from
   BUILDING_RECOVERED: "G_BUILDING_RECOVERED", // { id }
+  LOCATION_DEPLETED: "G_LOCATION_DEPLETED", // { id }: something was taken from, or someone removed from, a location
+  LOCATION_RECOVERED: "G_LOCATION_RECOVERED", // { id }: it is fully back in business (never shown to the player)
   AFTERMATH_CLEARED: "G_AFTERMATH_CLEARED", // { x, y, radius }: the clean-up crews finished (bodies gone)
   // Facts the economy reports; the mission system decides what they mean
   MONEY_STOLEN: "G_MONEY_STOLEN", // { actorId, amount, source }: cash came into an actor's hands from loot

@@ -97,6 +97,7 @@ export const heistDefaults = {
   establishment: {
     Position: { x: 0, y: 0 },
     EstablishmentComponent: {},
+    RecoveryComponent: {},
     BuildingDamageComponent: {},
   },
 
