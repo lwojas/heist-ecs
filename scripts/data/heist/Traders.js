@@ -14,6 +14,9 @@ export const traders = {
     role: "dealer",
     // Sim seconds from the first sale after a full shelf until everything is back to its `stock`
     refreshSeconds: 480,
+    // Sim seconds a dead or knocked-out trader stays missing, counted only while the player is away, before a
+    // replacement takes the spot with the same shelf
+    replaceSeconds: 300,
     offers: [
       { id: "shotgun", kind: "weapon", weaponId: "shotgun", price: 800, stock: 1 },
       { id: "smg", kind: "weapon", weaponId: "smg", price: 1200, stock: 1 },

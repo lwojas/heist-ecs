@@ -138,6 +138,34 @@ test("the trader being down, or the buyer dying, ends the visit and lifts the pa
   assert.ok(!world.missions.paused);
 });
 
+test("a trader who is killed is replaced, with the same shelf, once the player has been away long enough", () => {
+  const { world, trader, player, wallet, sys } = boot();
+  const home = trader.getComponent("TraderComponent").home;
+  wallet.cash = 5000;
+  sys.open(player, trader);
+  sys.buy("ammo_pistol");
+  sys.close();
+  trader.getComponent("BodyComponent").dead = true;
+  const all = () => world.entityManager.world.filter((e) => e.getComponent("TraderComponent"));
+  // near the spot: nothing comes
+  player.getComponent("Position").x = home.x + 30;
+  player.getComponent("Position").y = home.y;
+  run(world, traders.black_market.replaceSeconds + 30);
+  assert.equal(all().length, 1);
+  assert.ok(!isAliveE(all()[0]));
+  // far away: the clock runs
+  player.getComponent("Position").x = home.x + 2500;
+  run(world, traders.black_market.replaceSeconds + 5);
+  const [fresh] = all();
+  assert.equal(all().length, 1);
+  assert.ok(isAliveE(fresh));
+  assert.notEqual(fresh, trader);
+  assert.deepEqual(fresh.getComponent("TraderComponent").stock, trader.getComponent("TraderComponent").stock, "the shelf is handed over");
+  assert.deepEqual({ x: fresh.getComponent("Position").x, y: fresh.getComponent("Position").y }, home);
+  assert.ok(!world.entityManager.world.includes(trader), "the body is gone");
+});
+const isAliveE = (e) => !e.getComponent("BodyComponent").dead;
+
 test("spending cash sets back a money objective, never below zero", () => {
   const { world, trader, player, wallet, sys } = boot();
   const objective = () => world.missions.activeMain().objectives[0];

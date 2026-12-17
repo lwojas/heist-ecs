@@ -9,5 +9,7 @@ export class TraderComponent {
     this.traderId = data.traderId ?? "black_market";
     this.stock = structuredClone(data.stock ?? Object.fromEntries(traders[this.traderId].offers.map((o) => [o.id, o.stock])));
     this.restockAt = data.restockAt ?? null;
+    this.home = data.home ? { ...data.home } : null; // where they stand, and where a replacement will
+    this.vacantFor = 0; // sim seconds this trader has been down while the player was away
   }
 }

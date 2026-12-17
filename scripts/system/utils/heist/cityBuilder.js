@@ -688,17 +688,23 @@ function spawnTraders(layout) {
     const def = traders[site.trader];
     const at = site.at ?? traderSpot(layout, site.distance);
     spawn("trader_stall", { Position: { x: at.x + 24, y: at.y } });
-    withSeed(TRADER_SEED, () =>
-      spawnNpc(def.role, at.x, at.y, {
-        facing: Math.PI / 2,
-        uniqueId: `trader_${site.trader}`,
-        components: {
-          TraderComponent: { traderId: site.trader },
-          InteractableComponent: { action: "trade", prompt: `TRADE · ${def.name}`, range: 52 },
-        },
-      }),
-    );
+    spawnTrader(site.trader, at, { uniqueId: `trader_${site.trader}` });
   }
+}
+
+// One trader on their spot. `shelf` carries a predecessor's stock and restock time to whoever replaces them.
+export function spawnTrader(traderId, home, { uniqueId, shelf = {} } = {}) {
+  const def = traders[traderId];
+  return withSeed(TRADER_SEED, () =>
+    spawnNpc(def.role, home.x, home.y, {
+      facing: Math.PI / 2,
+      uniqueId,
+      components: {
+        TraderComponent: { traderId, home: { ...home }, ...shelf },
+        InteractableComponent: { action: "trade", prompt: `TRADE · ${def.name}`, range: 52 },
+      },
+    }),
+  );
 }
 
 function spawnWeaponCrates(locker) {

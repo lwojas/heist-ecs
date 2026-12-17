@@ -1,5 +1,9 @@
 import { System } from "../System.js";
-import { getPlayer, isAlive } from "../utils/heist/world.js";
+import { getPlayer, isAlive, svc, despawn } from "../utils/heist/world.js";
+import { traders } from "../../data/heist/Traders.js";
+import { recovery } from "../../data/heist/Recovery.js";
+import { dist } from "../utils/heist/geometry.js";
+import { spawnTrader } from "../utils/heist/cityBuilder.js";
 import { getMissions } from "../utils/heist/missions.js";
 import { offerRows, purchase, restockIfDue, traderDef } from "../utils/heist/trading.js";
 
@@ -60,11 +64,33 @@ export class TraderSystem extends System {
     return result;
   }
 
+  // A trader who is down is replaced on their spot once enough time has passed with the player far away, so
+  // nobody sees it happen. The replacement keeps the shelf, so killing a trader is not a way to restock.
+  replaceMissing() {
+    const at = getPlayer()?.getComponent("Position");
+    const dt = svc("Clock").dt;
+    for (const e of [...this.entities]) {
+      const tc = e.getComponent("TraderComponent");
+      if (!tc.home) continue;
+      if (isAlive(e)) {
+        tc.vacantFor = 0;
+        continue;
+      }
+      if (at && dist(at.x, at.y, tc.home.x, tc.home.y) > recovery.abandonDistance) tc.vacantFor += dt;
+      if (tc.vacantFor < traders[tc.traderId].replaceSeconds) continue;
+      // the body goes with them: a replacement must not arrive to find it
+      const shelf = { stock: tc.stock, restockAt: tc.restockAt };
+      despawn(e);
+      spawnTrader(tc.traderId, tc.home, { shelf });
+    }
+  }
+
   update(realDt) {
     const open = this.session;
     for (const trader of this.entities) {
       if (trader !== open?.trader) restockIfDue(trader); // the shelf never changes under the player's eyes
     }
+    this.replaceMissing();
     if (!open) return;
     const player = getPlayer();
     // a visit ends if whoever is trading, or whoever they trade with, can no longer do it
