@@ -114,7 +114,7 @@ export class MissionManager {
         if (o.status !== ACTIVE || o.type !== fact.type) continue;
         if (o.targetId != null && o.targetId !== fact.targetId) continue;
         if (o.target != null) {
-          o.current += fact.amount ?? 1;
+          o.current = Math.max(0, o.current + (fact.amount ?? 1));
           this.emit(HeistEvents.OBJECTIVE_PROGRESS, { missionId: m.id, objectiveId: o.id, current: o.current, target: o.target });
         }
         this.evaluate(m, o, o.target == null);

@@ -88,6 +88,7 @@ import { RunStateComponent } from "../components/heist/RunStateComponent.js";
 import { SearchableComponent } from "../components/heist/SearchableComponent.js";
 import { SightComponent } from "../components/heist/SightComponent.js";
 import { VehicleComponent } from "../components/heist/VehicleComponent.js";
+import { TraderComponent } from "../components/heist/TraderComponent.js";
 import { WalletComponent } from "../components/heist/WalletComponent.js";
 import { WantedComponent } from "../components/heist/WantedComponent.js";
 import { LoadoutComponent } from "../components/heist/LoadoutComponent.js";
@@ -185,6 +186,7 @@ export const componentClasses = {
   SearchableComponent: SearchableComponent,
   SightComponent: SightComponent,
   VehicleComponent: VehicleComponent,
+  TraderComponent: TraderComponent,
   WalletComponent: WalletComponent,
   WantedComponent: WantedComponent,
   LoadoutComponent: LoadoutComponent,

@@ -65,6 +65,8 @@ import { CCTVFxSystem } from "./system/heist/CCTVFxSystem.js";
 import { CollarLightSystem } from "./system/heist/CollarLightSystem.js";
 import { MissionSystem } from "./system/heist/MissionSystem.js";
 import { NarrativeSystem } from "./system/heist/NarrativeSystem.js";
+import { TraderSystem } from "./system/heist/TraderSystem.js";
+import { TraderView } from "./system/heist/TraderView.js";
 import { NarrativeView } from "./system/heist/NarrativeView.js";
 import { MissionManager } from "./system/utils/heist/missions.js";
 import { missionDefs } from "./data/heist/Missions.js";
@@ -142,9 +144,11 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     actorSprite: new ActorSpriteSystem(),
     mission: new MissionSystem(missions),
     narrative: new NarrativeSystem(),
+    trader: new TraderSystem(),
   };
   reg("FirearmSystem", systems.firearm);
   reg("VehicleSystem", systems.vehicle);
+  reg("TraderSystem", systems.trader);
 
   if (!headless) {
     systems.input = new HeistInputSystem();
@@ -164,6 +168,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     systems.hackView = new HackViewSystem();
     systems.hud = new HudSystem();
     systems.narrativeView = new NarrativeView(systems.narrative);
+    systems.traderView = new TraderView(systems.trader);
     systems.debug = new HeistDebugSystem();
 
     const vignette = game.add.sprite(0, 0, "vignette");
@@ -186,6 +191,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     const dt = clock.dt;
     const s = systems;
     if (!headless) game.physics.arcade.isPaused = paused;
+    s.trader.update(realDt); // before the gate: it is what lifts the pause, and restocks on the sim clock
     if (run().status === "playing") {
       s.mission.update(realDt);
       s.narrative.update(realDt);
@@ -246,6 +252,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     s.hackView?.update();
     s.hud?.update();
     s.narrativeView?.update();
+    s.traderView?.update();
     s.debug?.update();
   }
 

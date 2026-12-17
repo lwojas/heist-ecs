@@ -23,6 +23,7 @@ export const HeistEvents = {
   AFTERMATH_CLEARED: "G_AFTERMATH_CLEARED", // { x, y, radius }: the clean-up crews finished (bodies gone)
   // Facts the economy reports; the mission system decides what they mean
   MONEY_STOLEN: "G_MONEY_STOLEN", // { actorId, amount, source }: cash came into an actor's hands from loot
+  MONEY_SPENT: "G_MONEY_SPENT", // { actorId, amount, source }: cash left an actor's hands on something bought
   // Mission lifecycle (emitted by the mission manager, observed by HUD / progression)
   MISSION_STARTED: "G_MISSION_STARTED", // { id, category, giver }
   OBJECTIVE_STARTED: "G_OBJECTIVE_STARTED", // { missionId, objectiveId }

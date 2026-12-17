@@ -150,6 +150,12 @@ export const heistDefaults = {
   },
 
   // The state of one power group: no position, no sprite. PowerSystem creates one per group.
+  // A trader's open crate of stock, set beside them: the thing that tells you where to look
+  trader_stall: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "weapon_crate", layer: "fg1" },
+  },
+
   power_group: {
     PowerGroupComponent: {},
   },

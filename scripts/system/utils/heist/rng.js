@@ -15,6 +15,17 @@ let source = Math.random;
 export function seedRandom(seed) {
   source = mulberry32(seed);
 }
+// Runs `fn` on its own stream, so something added to the world draws nothing from the shared one and leaves
+// every other roll (and so every seeded replay) as it was
+export function withSeed(seed, fn) {
+  const outer = source;
+  source = mulberry32(seed);
+  try {
+    return fn();
+  } finally {
+    source = outer;
+  }
+}
 export const random = () => source();
 export const randRange = (a, b) => a + (b - a) * source();
 export const randInt = (a, b) => Math.floor(randRange(a, b + 1));

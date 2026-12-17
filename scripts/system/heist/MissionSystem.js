@@ -31,6 +31,10 @@ export class MissionSystem extends System {
     events.on(HeistEvents.MONEY_STOLEN, ({ actorId, amount }) => {
       if (actorId === "player") missions.report({ type: "money", amount });
     });
+    // Cash is both the currency and the progress towards a money objective, so spending it sets progress back
+    events.on(HeistEvents.MONEY_SPENT, ({ actorId, amount }) => {
+      if (actorId === "player") missions.report({ type: "money", amount: -amount });
+    });
     const scripted = (key, pause) => ({ id }) => this.enqueue(missions.get(id)[key], pause, id);
     events.on(HeistEvents.MISSION_STARTED, scripted("onStart", false));
     events.on(HeistEvents.MISSION_COMPLETED, scripted("onComplete", true));

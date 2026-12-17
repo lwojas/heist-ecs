@@ -72,7 +72,8 @@ export function grantWeapon(entity, weaponId, ammo = null) {
   const holder = entity.getComponent("WeaponHolderComponent");
   const loadout = reconcile(entity);
   if (!def || !holder) return false;
-  const total = def.melee ? 0 : ammo ?? def.magSize;
+  const spare = loadout?.spare[weaponId] ?? 0; // ammo bought before the weapon: it arrives with it
+  const total = def.melee ? 0 : (ammo ?? def.magSize) + spare;
   const owned = loadout?.slots.findIndex((s) => s.weaponId === weaponId) ?? -1;
   if (owned >= 0) {
     if (owned === loadout.active) holder.reserve += total;
@@ -86,6 +87,7 @@ export function grantWeapon(entity, weaponId, ammo = null) {
     holder.reload = 0;
     return true;
   }
+  if (spare) delete loadout.spare[weaponId];
   const mag = def.melee ? 0 : Math.min(def.magSize, total);
   loadout.slots.push({ weaponId, mag, reserve: Math.max(0, total - mag) });
   selectSlot(entity, loadout.slots.length - 1);
@@ -94,10 +96,15 @@ export function grantWeapon(entity, weaponId, ammo = null) {
 
 // Ammo for a particular weapon goes to that weapon even while it is stowed; with no weapon named, or
 // one that is not carried, it goes to whatever is in hand
-export function addAmmo(entity, weaponId, amount) {
+// `stockpile` keeps ammo for a weapon that is not carried yet (in LoadoutComponent.spare) instead of giving it to whatever is in hand.
+export function addAmmo(entity, weaponId, amount, { stockpile = false } = {}) {
   const holder = entity.getComponent("WeaponHolderComponent");
   const loadout = reconcile(entity);
   const slot = weaponId ? loadout?.slots.find((s) => s.weaponId === weaponId) : null;
+  if (stockpile && loadout && weaponId && !slot && holder.weaponId !== weaponId) {
+    loadout.spare[weaponId] = (loadout.spare[weaponId] ?? 0) + amount;
+    return;
+  }
   if (slot && slot.weaponId !== holder.weaponId) slot.reserve += amount;
   else if (!weapons[holder.weaponId]?.melee) holder.reserve += amount;
 }

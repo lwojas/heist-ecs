@@ -149,6 +149,10 @@ export class HeistInputSystem extends System {
       if (lmb && holder.weaponId && !heldDef(holder)?.placed && !heldDef(holder)?.nonlethal && !wheel) holder.raisedUntil = t + 1.2;
 
       if (this.reloadPressed && weapons[holder.weaponId]) svc("FirearmSystem").startReload(holder);
+      if (interactor.releaseFirst) {
+        this.waitForRelease = true;
+        interactor.releaseFirst = false;
+      }
       if (!k.interact.isDown) this.waitForRelease = false;
       interactor.holding = k.interact.isDown && !this.waitForRelease;
       if (this.precisionPressed && !e.getComponent("HackerComponent")?.active) {

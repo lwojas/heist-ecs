@@ -5,8 +5,9 @@ import { roles } from "../../../data/heist/Roles.js";
 import { weapons } from "../../../data/heist/Weapons.js";
 import { weaponCrates, itemCrates } from "../../../data/heist/WeaponCrates.js";
 import { items } from "../../../data/heist/Items.js";
+import { traders, traderSites } from "../../../data/heist/Traders.js";
 import { spawn, svc } from "./world.js";
-import { randRange, randInt } from "./rng.js";
+import { randRange, randInt, withSeed } from "./rng.js";
 import { palette, style } from "../../../data/heist/VisualStyle.js";
 import { paintRoof, drawRoofTexture } from "./textures.js";
 import { PITCH_RISE } from "./roofArt.js";
@@ -517,7 +518,8 @@ function rollPersonality(role) {
   };
 }
 
-export function spawnNpc(roleId, x, y, { establishmentId = null, route = [], facing, uniqueId } = {}) {
+// `components` adds to or overrides what the NPC is spawned with (a trader's shelf and its interaction)
+export function spawnNpc(roleId, x, y, { establishmentId = null, route = [], facing, uniqueId, components = {} } = {}) {
   const role = roles[roleId];
   const weapon = role.weapon ? weapons[role.weapon] : null;
   const alarmId =
@@ -537,6 +539,7 @@ export function spawnNpc(roleId, x, y, { establishmentId = null, route = [], fac
       AlarmAccessComponent: { kind: role.alarm, alarmId, reach: 70 },
       ...(role.phone ? { HackableComponent: { hacks: ["overload_phone"] } } : {}), // a phone is something to hack
       MoveComponent: { speed: role.routine === "walk" ? 62 : 70, facing: facing ?? 0 },
+      ...components,
     },
     uniqueId,
   );
@@ -665,6 +668,39 @@ function spawnItemCrates(locker) {
   }
 }
 
+// A secluded spot for a trader: the nearest pedestrian gap between buildings that is at least `distance` px from
+// the start (the narrowest ground the map keeps clear), failing that any such gap, failing that beside the second
+// stash locker. Never beside the player's start, so the way to it is part of the game.
+export function traderSpot(layout, distance) {
+  const far = (p) => Math.hypot(p.x - layout.playerStart.x, p.y - layout.playerStart.y);
+  const gaps = (layout.alleys ?? []).filter((a) => !a.vehicle).map((a) => ({ x: Math.round((a.x + a.w / 2) / 20) * 20, y: Math.round((a.y + a.h / 2) / 20) * 20, narrow: a.h >= a.w }));
+  const pool = gaps.filter((p) => p.narrow && far(p) >= distance);
+  const pick = (pool.length ? pool : gaps.filter((p) => far(p) >= distance)).sort((a, b) => far(a) - far(b))[0];
+  if (pick) return { x: pick.x, y: pick.y };
+  const locker = layout.deposits[1] ?? layout.deposits[0];
+  return { x: locker.x + 120, y: locker.y };
+}
+
+const TRADER_SEED = 0x7ade; // a trader rolls on its own stream, so adding one leaves every other roll as it was
+
+function spawnTraders(layout) {
+  for (const site of traderSites) {
+    const def = traders[site.trader];
+    const at = site.at ?? traderSpot(layout, site.distance);
+    spawn("trader_stall", { Position: { x: at.x + 24, y: at.y } });
+    withSeed(TRADER_SEED, () =>
+      spawnNpc(def.role, at.x, at.y, {
+        facing: Math.PI / 2,
+        uniqueId: `trader_${site.trader}`,
+        components: {
+          TraderComponent: { traderId: site.trader },
+          InteractableComponent: { action: "trade", prompt: `TRADE · ${def.name}`, range: 52 },
+        },
+      }),
+    );
+  }
+}
+
 function spawnWeaponCrates(locker) {
   if (!locker) return;
   for (const c of weaponCrates) {
@@ -729,6 +765,7 @@ export function spawnCity(layout, templates) {
       id,
     );
   }
+  spawnTraders(layout);
   spawnWeaponCrates(layout.deposits[0]);
   spawnItemCrates(layout.deposits[0]);
   spawn("run_state", { RunStateComponent: {} }, "run");

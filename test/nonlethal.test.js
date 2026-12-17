@@ -23,7 +23,7 @@ const { weaponCrates } = await import("../scripts/data/heist/WeaponCrates.js");
 const { nonLethal } = await import("../scripts/data/heist/NonLethal.js");
 
 const DT = 1 / 30;
-const boot = (seed = 5) => createHeistWorld({ headless: true, seed, map: "prototype" });
+const boot = (seed = 6) => createHeistWorld({ headless: true, seed, map: "prototype" });
 const run = (world, seconds) => {
   for (let i = 0; i < seconds / DT; i++) world.step(DT);
 };

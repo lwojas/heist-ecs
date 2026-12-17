@@ -20,6 +20,7 @@ export const interactionActions = {
   open_crate: openCrate,
   open_item_crate: openItemCrate,
   toggle_power: togglePower,
+  trade: (player, target) => svc("TraderSystem").open(player, target),
   enter_vehicle: (player, target) => svc("VehicleSystem").enter(player, target),
 };
 
@@ -41,6 +42,7 @@ export const interactionGuards = {
   deposit(player) {
     return player.getComponent("WalletComponent").cash > 0 ? null : "NO CASH TO DEPOSIT";
   },
+  trade: (player, target) => (isAlive(target) ? null : "TRADER DOWN"),
   enter_vehicle(player, target) {
     return target.getComponent("VehicleComponent").disabled ? "WRECKED" : null;
   },

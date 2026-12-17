@@ -6,6 +6,7 @@ export class LoadoutComponent {
     this.entity = entity;
     this.slots = structuredClone(data.slots ?? [{ weaponId: null, mag: 0, reserve: 0 }]);
     this.active = data.active ?? 0;
+    this.spare = structuredClone(data.spare ?? {}); // ammo by weapon id for weapons not carried yet; it joins the weapon when it is picked up
     this.wantsSlot = null; // request to switch, honoured by LoadoutSystem
     this.wheelOpen = false; // the HUD draws the wheel while this is set
     this.wheelHover = null; // slot the wheel would select

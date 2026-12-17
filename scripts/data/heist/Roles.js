@@ -63,6 +63,19 @@ export const roles = {
     routine: "stand",
     appearance: [],
   },
+  // The black market dealer (data/heist/Traders.js): stands his ground and is not on anyone's payroll or phone
+  dealer: {
+    label: "DEALER",
+    sprite: "pawn_dealer",
+    staff: false,
+    health: 40,
+    personality: { courage: [0.6, 0.8], aggression: [0.1, 0.3], compliance: [0.1, 0.3], civic: [0, 0.1] },
+    phone: false,
+    alarm: null,
+    weights: {},
+    routine: "stand",
+    appearance: [],
+  },
   pedestrian: {
     label: "PEDESTRIAN",
     sprite: "pawn_customer",

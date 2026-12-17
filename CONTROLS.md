@@ -13,6 +13,10 @@ The **dart gun** and **taser** are fired with left click like a gun and each tak
 
 Someone out cold is only a problem if they are found somewhere they should not be: a street, a shop floor, behind a till. A resident asleep at home is not. A find calls police out to wake them, and they stay in the area a while and leave. It never starts a manhunt on its own; being seen doing it still can.
 
+## Black market trader
+
+A dealer stands beside an open crate in a secluded gap between buildings. Press **E** next to him to open the trading screen; Click **BUY**, or use W/S and Enter; **Esc** or **CLOSE** leaves. Items you already own or are sold out of are greyed with the reason; ones you cannot afford show a greyed BUY. Ammo can be bought before the weapon and arrives with it. Stock is limited and comes back some minutes after the first sale. Purchases spend your carried cash, which also sets back progress on a money objective.
+
 ## Controls
 
 Keyboard and mouse, twin-stick style (`HeistInputSystem`).

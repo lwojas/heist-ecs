@@ -53,6 +53,7 @@ export const roleColors = {
   customer: { body: "#7a5a3a", trim: "#a07e56", legs: "#2c3446", shoe: "#16181c", skin: "#c99a74", hair: "#1c1612" },
   guard: { body: "#20315c", trim: "#3d5694", legs: "#161d33", shoe: "#0c0e14", skin: "#d2a984", hair: "#101216", hat: "#1b2a52", accent: "#c9ced8" },
   police: { body: "#1b2a4f", trim: "#6fa0ff", legs: "#141d38", shoe: "#0a0c12", skin: "#d8b08a", hair: "#15171c", hat: "#16213f", accent: "#e4e8f0" },
+  dealer: { body: "#2b2420", trim: "#5a4636", legs: "#15171c", shoe: "#0a0a0c", skin: "#c99a74", hair: "#141010", hat: "#1c1714", accent: "#b8892f" },
   resident: { body: "#6a4a5e", trim: "#946a84", legs: "#34303c", shoe: "#16151a", skin: "#c99a74", hair: "#3a2a20", long: true },
 };
 
