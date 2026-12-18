@@ -751,7 +751,9 @@ test("police called about a killing inside a shop search that shop first, and st
   const b = { x: 1000, y: 480, w: 260, h: 180 };
   let enteredBuilding = false;
   let farthest = 0;
-  for (let i = 0; i < 75 / DT; i++) {
+  // The search phase only: with nothing new (repeat finds of the same body do not count) the incident cools after
+  // `incident.staleAfter` (60 s) and units are released, so they rightly leave after that
+  for (let i = 0; i < 55 / DT; i++) {
     world.step(DT);
     for (const o of police(world)) {
       const p = o.getComponent("Position");

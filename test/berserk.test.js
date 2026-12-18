@@ -237,3 +237,20 @@ test("after a berserker's spree ends, finding the bodies does not call out every
   }
   assert.ok(reports.some((r) => isAftermath(r)), "found casualties of a finished frenzy are an aftermath");
 });
+
+test("finding a casualty police already know of does not re-date the incident", async () => {
+  const { fileReport } = await import("../scripts/system/utils/heist/reports.js");
+  const { lastLeadAt } = await import("../scripts/system/utils/heist/incidents.js");
+  const world = boot();
+  const fact = (t) => ({ type: "body", how: "saw", x: 900, y: 900, t, perpId: null, tags: [], subjectId: "body_a", severity: 0.8 });
+  const entity = fileReport({ source: "witness", facts: [fact(world.clock.now)] });
+  const r = entity.getComponent("CrimeReportComponent");
+  const first = lastLeadAt(r);
+  world.clock.now += 60;
+  assert.equal(fileReport({ source: "witness", facts: [fact(world.clock.now)] }), entity);
+  assert.equal(lastLeadAt(r), first, "a second finder adds no lead");
+  assert.equal(r.leads.length, 1);
+  world.clock.now += 1;
+  fileReport({ source: "witness", facts: [{ ...fact(world.clock.now), subjectId: "body_b", x: 905 }] });
+  assert.ok(lastLeadAt(r) > first, "a different casualty is news");
+});

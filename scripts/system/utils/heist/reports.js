@@ -39,19 +39,30 @@ export function pressurePoint(report) {
   return best;
 }
 
-// Casualties are counted from what was actually found, one per spot
+// Casualties are counted from what was actually found, one per spot. Returns whether this one was new.
 function countCasualty(list, f) {
   const same = (c) => (f.subjectId ? c.id === f.subjectId : !c.id && dist(c.x, c.y, f.x, f.y) < SAME_SPOT);
-  if (!list.some(same)) list.push({ id: f.subjectId, x: f.x, y: f.y });
+  if (list.some(same)) return false;
+  list.push({ id: f.subjectId, x: f.x, y: f.y });
+  return true;
 }
 
+// Returns whether any of the facts was news (anything but a casualty already counted)
 function addFactLeads(report, facts) {
+  let news = false;
   for (const f of facts) {
-    if (!LEAD_TYPES.includes(f.type)) continue;
-    addLead(report, f.x, f.y, f.t, f.type);
+    if (!LEAD_TYPES.includes(f.type)) {
+      news = true;
+      continue;
+    }
+    // Another witness finding a casualty police already know of is corroboration, not a new lead: it must not
+    // re-date the incident, or a body that keeps being found keeps the incident fresh for ever
+    const newCasualty = f.type === "body" ? countCasualty(report.knownBodies, f) : f.type === "officer_down" ? countCasualty(report.knownOfficersDown, f) : true;
+    if (newCasualty) {
+      news = true;
+      addLead(report, f.x, f.y, f.t, f.type);
+    }
     if (f.type === "body" || f.type === "officer_down") report.casualties[f.subjectId ?? `${Math.round(f.x)},${Math.round(f.y)}`] = f.berserkId ?? null;
-    if (f.type === "body") countCasualty(report.knownBodies, f);
-    if (f.type === "officer_down") countCasualty(report.knownOfficersDown, f);
     // Someone found out cold is a place to look and a body count for the threat, but not a death: no homicide
     if (f.type === "unconscious" && f.subjectId && !report.knownUnconscious.some((u) => u.id === f.subjectId)) {
       const stillOut = entityManager().getEntityById(f.subjectId)?.getComponent("BodyComponent")?.unconscious;
@@ -62,6 +73,7 @@ function addFactLeads(report, facts) {
   }
   // A caller outside rarely knows the building, but a body or shot at its walls points to it
   report.establishmentId ??= establishmentAt(report.leads[0]?.x ?? report.location.x, report.leads[0]?.y ?? report.location.y, pressureConfig.buildingMargin)?.id ?? null;
+  return news;
 }
 
 // Does this call tell the police something they didn't already have? Several
@@ -129,8 +141,8 @@ export function fileReport({ source, facts: allFacts, establishmentId = null, lo
     // Only a real sighting moves the suspect's last known position, not where the caller stood
     if (sightings[0] && (!r.lastKnown || lastKnown.t >= r.lastKnown.t)) r.lastKnown = lastKnown;
     r.severity = Math.max(r.severity, worst.severity);
-    r.updatedAt = t;
-    addFactLeads(r, facts);
+    // A repeat finding of a known casualty does not make the incident any younger
+    if (addFactLeads(r, facts)) r.updatedAt = t;
     emit(HeistEvents.REPORT_UPDATED, { report: existing });
     // Dispatch decides what a repeat call means: new information escalates, corroboration
     // makes the units already working the incident more focused
