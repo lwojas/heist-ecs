@@ -284,6 +284,38 @@ export function drawPickup() {
   return c;
 }
 
+// The chalk outline police leave round a body: the silhouette of the dead pawn sprite (characterArt.js drawDead, same
+// 64x48 frame and geometry, so it lies exactly where the body did) traced as a rough white line. The shapes are
+// drawn swollen in chalk, then the true shapes are cut out of them, leaving just the outline.
+export function drawChalkOutline() {
+  const c = canvas(64, 48);
+  const ctx = c.getContext("2d");
+  const cy = 24;
+  const limbs = [[24, cy - 3.6, 5.5, cy - 8.2, 5], [24, cy + 3.6, 8, cy + 8.6, 5], [40.5, cy - 9.6, 48.5, cy - 17.5, 4.1], [40.5, cy + 9.6, 32, cy + 15.5, 4.1]];
+  const blobs = [[23.5, cy, 5, 7.6, 0], [31, cy, 9.2, 7.6, 0], [40, cy, 5.8, 10.6, 0], [50.5, cy, 5.1, 5.1, 0], [3.8, cy - 8.8, 3.4, 2.5, -0.25], [6.2, cy + 9.4, 3.4, 2.5, 0.35]];
+  const shapes = (grow) => {
+    ctx.lineCap = "round";
+    for (const [x1, y1, x2, y2, w] of limbs) {
+      ctx.lineWidth = w + grow;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    for (const [x, y, rx, ry, rot] of blobs) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx + grow / 2, ry + grow / 2, rot, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  ctx.fillStyle = ctx.strokeStyle = "rgba(238,238,228,0.9)";
+  shapes(2.6);
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = ctx.strokeStyle = "#000";
+  shapes(0);
+  return c;
+}
+
 // A pad-mounted transformer, 40x20 on the ground: a grey steel box seen from above with a ribbed lid, three
 // ceramic bushings and a status lamp, its south face hanging below as the usual tapered trapezoid (double
 // doors and a warning plate, painted flat then tapered). The status lamp is drawn after the box is dimmed

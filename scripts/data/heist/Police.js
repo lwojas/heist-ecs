@@ -140,6 +140,12 @@ export const policeConfig = {
     interceptDistance: 260, // how far ahead of the heading a unit tries to cut off
     coneHalfAngle: 1.0, // search cone around the heading, radians
   },
+  // Police dealing with a body (BodyScenesSystem): an officer on the scene this close, with a clear line, for this long
+  // replaces it with a chalk outline. An aftermath incident (utils/heist/incidents.js isAftermath) closes `lingerSeconds`
+  // after its last body is dealt with. Any body an officer on the scene can see within `findRange` is theirs to deal with
+  // too, known to the incident or not (a body left by a lawful police killing is in no report); `bloodRadius` is how far
+  // round it the stains are cleaned.
+  bodyScene: { attendRange: 130, processSeconds: 6, lingerSeconds: 20, findRange: 300, bloodRadius: 34 },
   // Incident types with special handling
   incidentTypes: {
     explosion: { anonymous: true, scoreBonus: 0.3 }, // about the event, not the player

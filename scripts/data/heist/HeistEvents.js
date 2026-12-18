@@ -9,6 +9,7 @@ export const HeistEvents = {
   HIT: "G_ACTOR_HIT", // { targetId, shooterId, region, damage }
   KILLED: "G_ACTOR_KILLED", // { targetId, shooterId }
   KNOCKED_OUT: "G_ACTOR_KNOCKED_OUT", // { targetId, shooterId, cause: "dart" | "taser" }: put to sleep, not hurt
+  BODY_PROCESSED: "G_BODY_PROCESSED", // { x, y }: police replaced a body with a chalk outline (the blood under it is cleaned up)
   STATUS_APPLIED: "G_STATUS_APPLIED", // { targetId, byId, status, until }: a timed status began, or was reset to full length
   STATUS_ENDED: "G_STATUS_ENDED", // { targetId, status }: it ran out
   WOKE: "G_ACTOR_WOKE", // { targetId, byId }: came round (byId is who woke them, null if on their own)

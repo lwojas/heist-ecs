@@ -227,6 +227,7 @@ export class ReactionSystem extends System {
       if (p && dist(p.x, p.y, fact.x, fact.y) > panicConfig.gawkRange[0] * 0.9 && nav().lineClear(p.x, p.y, fact.x, fact.y)) spot = p;
     }
     mind.gawk = {
+      subjectId: fact.subjectId ?? null, // what they are watching: when it is gone (police cleared the body) so is the interest
       x: fact.x,
       y: fact.y,
       spot,

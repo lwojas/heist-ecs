@@ -52,6 +52,11 @@ export class ActorSpriteSystem extends System {
         this.setTexture(sprite, key);
         continue;
       }
+      const chalk = entity.getComponent("ChalkOutlineComponent");
+      if (chalk) {
+        sprite.rotation = chalk.angle;
+        continue;
+      }
       if (!move) continue;
       sprite.rotation = move.facing;
       const holder = entity.getComponent("WeaponHolderComponent");

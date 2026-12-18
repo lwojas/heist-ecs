@@ -40,6 +40,7 @@ import { PoliceDirectorSystem } from "./system/heist/PoliceDirectorSystem.js";
 import { UnconsciousSystem } from "./system/heist/UnconsciousSystem.js";
 import { PathFollowSystem } from "./system/heist/PathFollowSystem.js";
 import { LoadoutSystem } from "./system/heist/LoadoutSystem.js";
+import { BodyScenesSystem } from "./system/heist/BodyScenesSystem.js";
 import { StatusSystem } from "./system/heist/StatusSystem.js";
 import { BerserkSystem } from "./system/heist/BerserkSystem.js";
 import { MeleeSystem } from "./system/heist/MeleeSystem.js";
@@ -128,6 +129,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
     director: new PoliceDirectorSystem(),
     unconscious: new UnconsciousSystem(),
     berserk: new BerserkSystem(),
+    bodyScenes: new BodyScenesSystem(),
     mount: new PoliceMountSystem(),
     pathFollow: new PathFollowSystem(),
     blindness: new BlindnessSystem(),
@@ -224,6 +226,7 @@ export function createHeistWorld({ headless = false, seed = runConfig.seed, map 
       s.arrest.update(dt);
       s.director.update(dt);
       s.unconscious.update(dt);
+      s.bodyScenes.update(dt);
       s.berserk.update(); // the last word on anyone berserk, before their goals are walked
       s.mount.update();
       s.avoidance.apply(); // then keep out of dispersal zones, just before PathFollowSystem steers

@@ -203,6 +203,12 @@ export class BehaviourSystem extends System {
     const holder = npc.getComponent("WeaponHolderComponent");
     if (holder) holder.raised = false;
     if (!g || g.done) return;
+    // A body that is no longer there (police replaced it with a chalk outline, or it was cleared) is nothing to watch
+    const subject = g.subjectId ? entityManager().getEntityById(g.subjectId) : null;
+    if (g.subjectId && (!subject || (subject.hasComponent("BodyComponent") && !subject.getComponent("BodyComponent").dead))) {
+      g.done = true;
+      return;
+    }
     const pos = npc.getComponent("Position");
     if (t > g.until) {
       g.done = true;

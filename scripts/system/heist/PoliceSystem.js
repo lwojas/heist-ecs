@@ -261,6 +261,32 @@ export class PoliceSystem extends System {
     }
   }
 
+  // The nearest body this incident knows of that is still lying there and that no colleague is already going to
+  bodyToAttend(o, report, pos) {
+    let best = null;
+    let bestD = Infinity;
+    const cfgB = policeConfig.bodyScene;
+    // The ones the incident knows of, and any the officer can see nearby (a lawful police killing is in no report)
+    const candidates = new Set(Object.keys(report.casualties));
+    for (const e of entityManager().world) {
+      const p = e.getComponent("Position");
+      if (e.getComponent("BodyComponent")?.dead && e.hasComponent("ActorComponent") && p && dist(pos.x, pos.y, p.x, p.y) <= cfgB.findRange && canSeePoint(o, p.x, p.y)) candidates.add(e.id);
+    }
+    for (const id of candidates) {
+      const e = entityManager().getEntityById(id);
+      const body = e?.getComponent("BodyComponent");
+      if (!body?.dead || e.hasComponent("PlayerComponent") || e.hasComponent("TraderComponent") || report.processed[id] !== undefined) continue;
+      if (this.entities.some((c) => c !== o && c.getComponent("PoliceTaskComponent").target?.bodyId === id && isAlive(c))) continue;
+      const bp = e.getComponent("Position");
+      const d = dist(pos.x, pos.y, bp.x, bp.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { id, pos: bp };
+      }
+    }
+    return best;
+  }
+
   search(o, task, report, pos, dt, t) {
     if (!report) return;
     if (!report.searchPoints.length || pressurePoint(report).t > report.pointsFor + 1) this.buildSearchPoints(report);
@@ -290,6 +316,15 @@ export class PoliceSystem extends System {
       }
     }
 
+    // A body this incident knows of and nobody has dealt with yet comes before more searching (BodyScenesSystem
+    // does the rest once they are there)
+    if (!task.target) {
+      const body = this.bodyToAttend(o, report, pos);
+      if (body) {
+        const spot = nav().nearestFree(body.pos.x, body.pos.y) ?? body.pos;
+        task.target = { x: spot.x, y: spot.y, inside: false, wait: 0, bodyId: body.id };
+      }
+    }
     if (!task.target) {
       if (report.nextPoint >= report.searchPoints.length) {
         if (report.round < 2 && report.status === "open") {
@@ -312,7 +347,12 @@ export class PoliceSystem extends System {
       task.target = { x: point.x, y: point.y, inside: point.inside, wait: 0 };
     }
     const target = task.target;
-    task.label = `${report.urgency >= pressureConfig.urgentSkipQuestioningAt ? "URGENT: " : ""}${target.inside ? "SEARCHING INTERIOR" : "SEARCHING AREA"}`;
+    task.label = target.bodyId ? "SECURING BODY" : `${report.urgency >= pressureConfig.urgentSkipQuestioningAt ? "URGENT: " : ""}${target.inside ? "SEARCHING INTERIOR" : "SEARCHING AREA"}`;
+    // Dealt with (by them or a colleague): on to the next thing
+    if (target.bodyId && !entityManager().getEntityById(target.bodyId)?.getComponent("BodyComponent")?.dead) {
+      task.target = null;
+      return;
+    }
     if (dist(pos.x, pos.y, target.x, target.y) > 28 && !target.stuck) {
       // Arrived (or gave up: unreachable, say behind rubble) while still far away. This has to be checked
       // before asking again, because asking resets `arrived`.
@@ -326,7 +366,8 @@ export class PoliceSystem extends System {
       target.wait += dt;
       // Look around while searching
       o.getComponent("MoveComponent").facing += dt * 1.6;
-      if (target.wait > 2.2 * (1 - (1 - pressureConfig.urgentWaitScale) * report.urgency)) task.target = null;
+      const waitFor = target.bodyId ? policeConfig.bodyScene.processSeconds + 2 : 2.2 * (1 - (1 - pressureConfig.urgentWaitScale) * report.urgency);
+      if (target.wait > waitFor) task.target = null;
     }
   }
 

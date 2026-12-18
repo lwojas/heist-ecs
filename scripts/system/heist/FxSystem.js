@@ -4,6 +4,7 @@ import { HeistEvents } from "../../data/heist/HeistEvents.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { entityManager, now } from "../utils/heist/world.js";
 import { coveredByRoof } from "./RoofSystem.js";
+import { policeConfig } from "../../data/heist/Police.js";
 import { headlights, bloodFx, sleepFx } from "../../data/heist/VisualStyle.js";
 import { sprayFor, killBurst, speedBox, stainBlobs, poolRadius, stainRadius, pick } from "../utils/heist/bloodFx.js";
 import { random } from "../utils/heist/rng.js";
@@ -60,6 +61,12 @@ export class FxSystem extends System {
     events.on(HeistEvents.HIT, (ev) => this.onHit(ev));
     events.on(HeistEvents.KILLED, (ev) => this.onKilled(ev));
     events.on(HeistEvents.KNOCKED_OUT, (ev) => this.onKnockedOut(ev));
+    // Police mark the spot and clean up round it: the blood under the body goes
+    events.on(HeistEvents.BODY_PROCESSED, ({ x, y }) => {
+      this.stains = this.stains.filter((s) => Math.hypot(s.x - x, s.y - y) > policeConfig.bodyScene.bloodRadius);
+      this.stainGfx.clear();
+      this.stainsDirty = true;
+    });
     // The clean-up crews wash the area down along with taking the bodies away
     events.on(HeistEvents.AFTERMATH_CLEARED, ({ x, y, radius }) => {
       this.stains = this.stains.filter((s) => Math.hypot(s.x - x, s.y - y) > radius);

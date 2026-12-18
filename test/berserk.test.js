@@ -13,6 +13,7 @@ const { ServiceLocator } = await import("../scripts/services/ServiceLocator.js")
 const { grantWeapon } = await import("../scripts/system/utils/heist/loadout.js");
 const { applyStatus, statusOf } = await import("../scripts/system/utils/heist/status.js");
 const { isBerserk } = await import("../scripts/system/utils/heist/berserk.js");
+const { isAlive } = await import("../scripts/system/utils/heist/world.js");
 const { kill } = await import("../scripts/system/utils/heist/combat.js");
 const { knockOut } = await import("../scripts/system/utils/heist/nonlethal.js");
 const { threatOf, isAftermath } = await import("../scripts/system/utils/heist/incidents.js");
@@ -253,4 +254,54 @@ test("finding a casualty police already know of does not re-date the incident", 
   world.clock.now += 1;
   fileReport({ source: "witness", facts: [{ ...fact(world.clock.now), subjectId: "body_b", x: 905 }] });
   assert.ok(lastLeadAt(r) > first, "a different casualty is news");
+});
+
+test("police dealing with a body replace it with a chalk outline nobody sees, and the aftermath closes", () => {
+  const world = boot();
+  const cop = officers(world)[0];
+  applyStatus(cop, "berserk", world.player.id);
+  run(world, 90);
+  const chalk = em(world).filter((e) => e.hasComponent("ChalkOutlineComponent"));
+  assert.ok(chalk.length, "bodies were marked");
+  for (const c of chalk) {
+    assert.equal(c.hasComponent("BodyComponent") || c.hasComponent("ActorComponent"), false, "an outline is scenery");
+    assert.ok(!world.entityManager.getEntityById(c.getComponent("ChalkOutlineComponent").forId), "the body is gone");
+  }
+  const reports = em(world).map((e) => e.getComponent("CrimeReportComponent")).filter(Boolean);
+  assert.ok(reports.some((r) => Object.keys(r.processed).length));
+  assert.equal(reports.filter((r) => r.status === "open" && isAftermath(r)).length, 0, "a finished aftermath is closed");
+});
+
+test("a body left by a police killing near the scene is outlined too, and the incident waits for it", () => {
+  const world = boot();
+  const cop = officers(world)[0];
+  const [civ] = civilians(world);
+  applyStatus(cop, "berserk", world.player.id);
+  run(world, 20);
+  const open = em(world).map((e) => e.getComponent("CrimeReportComponent")).find((r) => r && r.status === "open" && r.suspectId === null && Object.keys(r.casualties).length);
+  assert.ok(open, "there is a scene");
+  // someone shot dead by an officer (lawful, so in no report) a little way from where it is being worked
+  const where = Object.keys(open.casualties).map((id) => em(world).find((e) => e.id === id)).filter(Boolean).map((e) => e.getComponent("Position"))[0] ?? open.location;
+  const shooter = officers(world).find((o) => isAlive(o) && o !== cop);
+  at(civ, where.x + 60, where.y + 40);
+  civ.getComponent("MoveComponent").frozen = true;
+  kill(civ, shooter);
+  run(world, 120);
+  assert.ok(em(world).some((e) => e.hasComponent("ChalkOutlineComponent") && e.getComponent("ChalkOutlineComponent").forId === civ.id), "it was outlined");
+});
+
+test("people watching a body stop when police replace it with a chalk outline", () => {
+  const world = boot();
+  const cop = officers(world)[0];
+  applyStatus(cop, "berserk", world.player.id);
+  let watchedAfterChalk = 0;
+  for (let i = 0; i < 30 * 150; i++) {
+    world.step(DT);
+    const chalked = em(world).filter((e) => e.hasComponent("ChalkOutlineComponent")).map((e) => e.getComponent("ChalkOutlineComponent").forId);
+    for (const e of civilians(world)) {
+      const g = e.getComponent("MindComponent").gawk;
+      if (e.getComponent("MindComponent").state === "gawk" && g && !g.done && chalked.includes(g.subjectId)) watchedAfterChalk++;
+    }
+  }
+  assert.equal(watchedAfterChalk, 0);
 });

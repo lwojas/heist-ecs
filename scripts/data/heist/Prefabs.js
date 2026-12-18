@@ -188,6 +188,13 @@ export const heistDefaults = {
     InteractableComponent: { action: "pickup", prompt: "PICK UP", range: 38 },
   },
 
+  // Where police dealt with a body (BodyScenesSystem): scenery on the ground, under everyone
+  chalk_outline: {
+    Position: { x: 0, y: 0 },
+    SpriteComponent: { spriteKey: "chalk_outline", layer: "fg0" },
+    ChalkOutlineComponent: {},
+  },
+
   alarm: {
     Position: { x: 0, y: 0 },
     AlarmComponent: {},
